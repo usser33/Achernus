@@ -2,6 +2,12 @@
 
 ![Achernus: Next-generation workspace for Obsidian](docs/achernus-cover.jpg)
 
+[![Latest Release](https://img.shields.io/github/v/release/usser33/Achernus?display_name=tag&style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
+[![Downloads](https://img.shields.io/github/downloads/usser33/Achernus/total?style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
+[![Stars](https://img.shields.io/github/stars/usser33/Achernus?style=for-the-badge&logo=github)](https://github.com/usser33/Achernus)
+[![License](https://img.shields.io/github/license/usser33/Achernus?style=for-the-badge)](LICENSE)
+[![Obsidian](https://img.shields.io/badge/Obsidian-1.7.2%2B-7C3AED?style=for-the-badge&logo=obsidian)](https://obsidian.md)
+
 **Next-generation** plugin, an all-in-one, local-first operations workspace for Obsidian. Plan projects, organize tasks, coordinate schedules, manage relationships, write and connect notes, track focused work, and understand progress from one integrated workspace.
 
 ## Screenshots
@@ -224,4 +230,4 @@ Third-party code and inspiration are documented in [THIRD_PARTY_NOTICES.md](./TH
 
 ## Development status
 
-Current source version: **1.8.0**. Achernus is actively developed, and future releases may add features, refine interfaces, or change compatibility. Back up your vault and Achernus workspace before installing development builds or upgrading between pre-release packages.
+Current source version: **1.8.1**. Achernus is actively developed, and future releases may add features, refine interfaces, or change compatibility. Back up your vault and Achernus workspace before installing development builds or upgrading between pre-release packages.
