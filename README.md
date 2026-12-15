@@ -6,9 +6,9 @@
 
 ## Screenshots
 
-![Achernus Dashboard](docs/Screenshot1.png)
+![Achernus Dashboard](docs/Screenshot1.jpeg)
 
-![Achernus Workspace](docs/Screenshot2.png)
+![Achernus Workspace](docs/Screenshot2.jpeg)
 
 Achernus combines task and project management, knowledge workflows, CRM, time tracking, dashboards, and analytics while keeping its workspace records in your local Obsidian installation.
 
