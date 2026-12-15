@@ -1,0 +1,40 @@
+{
+  "databaseNamespaceId": "01865c01-4094-4ec1-9293-c140672839c7",
+  "writingRhythm": {
+    "settings": {
+      "dailyGoal": 300,
+      "unit": "words"
+    },
+    "days": []
+  },
+  "workspaceTelemetrySettings": {
+    "mode": "auto",
+    "gaugesMinimized": false,
+    "weeklyGaugeMinimized": false,
+    "milestoneGaugeMinimized": false
+  },
+  "workspaceLockSettings": {
+    "enabled": true,
+    "salt": "PFlbDzlaoxi5YGP6FF7wwQ==",
+    "verifier": "vjR7maUWqY7Hy5WaySmyorj8ABPgdd4PJ8Vn1RqcEFA=",
+    "iterations": 310000,
+    "lockOnStartup": true,
+    "idleTimeoutMinutes": 0
+  },
+  "appearanceSettings": {
+    "accent": "#bfc4cc",
+    "background": "#090b10",
+    "sidebar": "#0d1017",
+    "surface": "#111722",
+    "surfaceRaised": "#151d29",
+    "text": "#edf0f7",
+    "textMuted": "#9aa5ba",
+    "border": "#9dabca"
+  },
+  "astronomyLocation": {
+    "name": "Buenos Aires",
+    "latitude": -36.5532275,
+    "longitude": -56.6883085
+  },
+  "workspaceSkin": "emerald-citadel"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "task-workspace",
+  "name": "Achernus",
+  "version": "1.8.0",
+  "minAppVersion": "1.5.0",
+  "description": "Next-generation: a local-first Obsidian workspace for tasks, projects, boards, calendars, Gantt, CRM, notes, goals, Pomodoro, time tracking and analytics.",
+  "author": "usser33",
+  "isDesktopOnly": false
+}
