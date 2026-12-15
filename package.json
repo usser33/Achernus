@@ -1,0 +1,50 @@
+{
+  "name": "task-workspace",
+  "version": "1.8.0",
+  "private": true,
+  "description": "Next-generation: a local-first Obsidian workspace for tasks, projects, boards, calendars, Gantt, CRM, notes, goals, Pomodoro, time tracking and analytics.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node scripts/build-css.mjs && node esbuild.config.mjs",
+    "build": "node scripts/build-css.mjs && tsc --noEmit && node esbuild.config.mjs production",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:activity-health": "node --test tests/activity-health.test.mjs tests/vault-notes-activity.test.mjs",
+    "test:timezones": "node scripts/test-timezones.mjs",
+    "test:time": "node --test tests/time-tracking.test.mjs",
+    "test:analytics": "node --test tests/analytics.test.mjs",
+    "test:studio": "node --test tests/dashboard-layout.test.mjs",
+    "test:task-views": "node --test tests/task-view-config.test.mjs",
+    "test:project-dashboard": "node --test tests/project-fields.test.mjs tests/project-workspace-validation.test.mjs tests/project-insights.test.mjs tests/project-operations.test.mjs",
+    "test:project-operations": "node --test tests/project-operations.test.mjs",
+    "test:aura": "node --test tests/aura-metrics.test.mjs",
+    "test:time-dashboard": "node --test tests/time-dashboard.test.mjs",
+    "test:notes-dashboard": "node --test tests/notes-dashboard.test.mjs",
+    "test:brand": "node --test tests/brand-logo.test.mjs",
+    "test:task-ids": "node --test tests/task-issue-keys.test.mjs tests/task-record.test.mjs",
+    "test:crm": "node --test tests/crm-analytics.test.mjs",
+    "test:global-goals": "node --test tests/global-goals.test.mjs",
+    "test:milestones": "node --test tests/milestone-management.test.mjs tests/project-insights.test.mjs tests/project-operations.test.mjs tests/project-workspace-validation.test.mjs",
+    "test:gantt": "node --test tests/gantt.test.mjs tests/gantt-ui.test.mjs",
+    "test:task-header": "node --test tests/task-manager-header.test.mjs tests/task-header-modular-design.test.mjs",
+    "test:topbar": "node --test tests/topbar-workspace.test.mjs tests/task-manager-header.test.mjs tests/task-header-modular-design.test.mjs",
+    "test:task-heatmap": "node --test tests/task-activity-heatmap.test.mjs",
+    "test:sidebar-progress": "node --test tests/sidebar-task-progress.test.mjs",
+    "test:writing-rhythm": "node --test tests/writing-rhythm.test.mjs",
+    "test:quick-launcher": "node --test tests/quick-launcher.test.mjs tests/quick-launcher-ui.test.mjs"
+  },
+  "dependencies": {
+    "dexie": "^4.0.11",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.17",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "esbuild": "^0.25.5",
+    "obsidian": "latest",
+    "typescript": "^5.8.3"
+  },
+  "author": "usser33"
+}

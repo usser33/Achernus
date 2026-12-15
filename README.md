@@ -1,0 +1,227 @@
+# Achernus
+
+![Achernus — Next-generation workspace for Obsidian](docs/achernus-cover.jpg)
+
+**Next-generation** — an all-in-one, local-first operations workspace for Obsidian. Plan projects, organize tasks, coordinate schedules, manage relationships, write and connect notes, track focused work, and understand progress from one integrated workspace.
+
+## Screenshots
+
+![Achernus Dashboard](docs/Screenshot1.png)
+
+![Achernus Workspace](docs/Screenshot2.png)
+
+Achernus combines task and project management, knowledge workflows, CRM, time tracking, dashboards, and analytics while keeping its workspace records in your local Obsidian installation.
+
+## Features
+
+### 1. Overview and workspace command center
+
+- A central Overview with project overview, task totals, completion status, quick actions, upcoming focus, today's activity, and workspace summaries.
+- A workspace task-completion tile in the sidebar, showing completed non-archived tasks against all non-archived tasks. Aura awards one point per currently completed task, with 100 points per level.
+- An Aura sidebar with completion points and level, today's due tasks, weekly progress, month/year progress, and Writing Rhythm.
+- A dedicated **Today Tasks** section that distinguishes pending and completed tasks due on the current local calendar day.
+- A centered top toolbar with global search, the running timer, Quick Note, quick actions, appearance access, and workspace controls.
+
+### 2. Tasks, Inbox, and task views
+
+- A dedicated Inbox for capturing tasks before assigning them to projects or organizing them further.
+- Task Manager views in table, card, compact, and grouped layouts.
+- Configurable task statuses, priority labels, task types, tags, assignees, start dates, due dates, and project relationships.
+- Task issue keys, descriptions, subtasks, task dependencies, recurrence, and custom properties (text, number, date, checkbox, and URL).
+- Search, sorting, pagination, column visibility, quick filters, and saved task views.
+- Quick filters for overdue, due soon, undated, unassigned, no-project, and completed tasks.
+- Bulk selection and task updates, with task records shared across the Inbox, Task Manager, Boards, Calendar, Gantt, and project workspaces.
+- An embedded **Calendar & Scheduler** activity heatmap with 12-month, 6-month, 3-month, and custom date ranges. Its cells are calculated from the scheduled tasks in the current filtered Task Manager view; it does not seed sample activity.
+
+### 3. Projects and project workspaces
+
+Each project has a dedicated workspace with nine areas:
+
+- **Overview:** project summary, progress, task counts, team, goals, milestones, and project-level information.
+- **Tasks:** project-linked tasks, filters, sorting, task types, assignees, tags, and bulk operations.
+- **Goals:** measurable goals and OKRs with key results, owners, target values, linked tasks, and progress.
+- **Milestones:** dated delivery points, progress tracking, linked tasks, owners, and prerequisite dependencies.
+- **CRM:** project-related contacts, companies, and commercial activity.
+- **Fields:** project-specific custom fields.
+- **Metrics:** project metrics and recorded value history.
+- **Team:** project members, roles, lead designation, weekly capacity, assignments, workload, and tracked time.
+- **Notes:** Markdown documents linked to the project.
+
+Project workspaces also support project colors and cover images, plus progress and delivery summaries.
+
+### 4. Boards
+
+- Create and manage multiple Kanban boards.
+- Board columns are based on shared task statuses; add, remove, and reorder columns per board.
+- Filter a board by project, priority, and tag.
+- Drag task cards between status columns. Cards remain the same canonical task records used elsewhere in Achernus; boards do not create duplicate tasks.
+
+### 5. Calendar & Scheduler and Gantt
+
+- Calendar month, week, and day views for scheduled tasks.
+- Navigate date ranges and filter by project, status, and priority.
+- Drag tasks from the unscheduled list onto calendar dates to schedule them.
+- Create tasks directly on a selected date and open existing tasks from calendar entries.
+- A Gantt timeline with day, week, and month scales; date-aware task bars; task groups; and an unscheduled-task area. Drag tasks onto the timeline, move existing bars, or resize their start and due dates directly on the chart.
+
+### 6. Global Goals and milestones
+
+- Create workspace-wide goals with categories, owners, priorities, target dates, measurement units, current values, and target values.
+- Connect strategic objectives to projects and their goals.
+- Track key results and progress, inspect goal distribution by project, and review upcoming deadlines, at-risk objectives, and recent updates.
+- Project milestones can use manual progress or linked-task progress and can depend on prerequisite milestones.
+
+### 7. CRM
+
+A built-in CRM with five main areas:
+
+- **Dashboard:** pipeline, customer-base, follow-up, and recent-activity summaries.
+- **Pipeline:** manage opportunities in Kanban or table form, filter by stage and currency, and move deals between stages.
+- **Contacts:** people, roles, contact details, lifecycle stages, owners, and follow-up dates.
+- **Companies:** company profiles and relationship information.
+- **Activities:** log calls, emails, meetings, notes, and task-related interactions, with links to contacts, companies, opportunities, projects, and tasks.
+
+CRM reports cover pipeline value and stage distribution, weighted forecasts, deal ageing, stale opportunities, won/lost sales, monthly sales, top wins, owner performance, and activity trends.
+
+### 8. General Notes and Notes Dashboard
+
+- A General Notes library for Achernus-managed Markdown documents in the vault.
+- Create, open, rename, categorize, tag, pin, search, filter, and sort notes.
+- Link notes to projects and related tasks through note metadata.
+- Edit the original Markdown files directly in Obsidian; Achernus does not use a separate proprietary note format.
+- Notes Dashboard analyzes project-linked Markdown documents by project, category, size, creation month, and recent activity. It includes storage visualizations, largest-document lists, and project-link integrity indicators. General notes and unrelated vault files are excluded from its project-note statistics.
+
+### 9. Time Tracking, Pomodoro, and Forest
+
+- Start and stop a live timer and associate tracked time with tasks and projects.
+- Add, edit, and delete manual time entries.
+- Review tracked time by period, project, and task, including recently tracked sessions and task completion context.
+- Pomodoro focus sessions with 15-, 25-, 45-, and 60-minute presets, task association, a focus intention, live countdown, and progress ring.
+- Completed focus sessions grow a persistent tree in the personal Forest. Interrupted sessions retain the real time worked but do not grow a tree.
+- An immersive fullscreen focus display with a days/hours/minutes/seconds countdown, session context, progress, forest scene, and focus statistics. Closing the display does not stop the Pomodoro.
+- Pomodoro entries feed Time Tracking, Analytics, and Workspace Telemetry without counting the same minutes twice.
+
+### 10. Analytics
+
+- Workspace reports for 7-day, 30-day, 90-day, and all-time periods, with an optional project filter.
+- Task creation and completion trends, completion rate, active/completed/overdue tasks, and status and priority distributions.
+- Tracked-time trends, time by project, most-worked tasks, estimated-versus-tracked time measures, and Pomodoro focus summaries.
+- Export the current analytics report as CSV.
+
+### 11. Workspace Studio and custom dashboards
+
+- Create multiple personal dashboards, rename, duplicate, and delete them.
+- Add widgets from a reusable widget library, including focus lists, task summaries, upcoming work, project progress, time summaries, recent updates, priority breakdowns, and completion trends.
+- Edit dashboard layouts by dragging widgets, changing width and height, moving them, renaming them, adjusting item limits where supported, and removing them.
+- Dashboard layouts and widget settings are saved locally.
+
+### 12. Workspace Telemetry and Mission Gauges
+
+- A persistent bottom dock that remains available while navigating between Achernus modules.
+- Expanded, compact, minimized, and automatic display modes.
+- Task Telemetry for completion activity and weekly delivery; Project Telemetry for active projects, goals, and milestones; Focus Telemetry for Pomodoro activity and forest growth.
+- A local clock and weekly trajectory with date navigation, daily inspection, task completion information, and milestone markers.
+- Two independent floating Mission Gauges for Weekly Delivery and Milestone Progress. Each can be minimized separately.
+
+### 13. Sanctuary and Writing Rhythm
+
+- **Sanctuary:** a low-distraction weekly summary with task completion, remaining work, completed Pomodoro trees, tracked time, focus streak, weekly score, and a shortcut to the next milestone or dated task.
+- **Writing Rhythm:** daily word or character goals, current streak, weekly progress, and an activity heatmap, surfaced in the productivity sidebar.
+
+### 14. Astronomy Clock and Entropy Garden
+
+- **Astronomy Clock:** an offline local-time instrument showing calculated solar altitude and path, sunrise, solar noon, sunset, daylight duration, and an approximate lunar phase/illumination. Users may enter coordinates manually or explicitly request device-location detection. Coordinates are stored locally and are not sent to a remote astronomy service. Values are for dashboard context, not navigation or scientific instrumentation.
+- **Entropy Garden:** an ambient view with 32 animated lava lamps across four shelves, varied palettes, and fluid-shape motion. Animation pauses when the Obsidian document is hidden and respects reduced-motion preferences. It is decorative only; it does not measure physical entropy or generate cryptographic randomness.
+
+### 15. Appearance and Emerald Citadel
+
+- The standard silver-black Achernus identity and the experimental **Emerald Citadel** skin.
+- Emerald Citadel brings an obsidian, aged-bronze, and spectral-emerald gothic-fortress visual system to the workspace, including the panoramic welcome scene, ornamental frames, side pilasters, lanterns, and specialist module detailing.
+- Global Appearance includes color presets, individual color controls, and a user-selected PNG, JPEG, or WebP workspace background with adjustable opacity.
+- Switching skins changes the Achernus interface without changing tasks, projects, notes, or workspace data. The saved custom palette is preserved when returning to the standard identity.
+- Achernus appearance settings do not replace or modify the Obsidian theme itself.
+
+### 16. Quick Launcher and global actions
+
+- Open the keyboard-first Quick Launcher with `Ctrl/Cmd+Shift+K` (reassignable in Obsidian Hotkeys) or from the top-bar menu.
+- Create tasks, projects, Markdown notes, and Quick Capture notes from a command-style input.
+- Search Achernus tasks, projects, notes, Obsidian Markdown files, file contents, headings, tags, folders, open editors, modules, and Obsidian commands using search prefixes: `:` for modules/commands, `>` for file contents, `^` for headings, `#` for tags, `/` for folders, and `=` for open Markdown editors.
+- The top-bar global search uses `Ctrl/Cmd+K` and searches tasks, projects, and indexed note titles/categories/tags.
+- Quick Note creates and opens a Markdown note in the Achernus notes library.
+
+### 17. Activity History and Data Health
+
+- **Activity History:** a searchable, filterable chronological log of meaningful task, project, board, time-entry, dashboard, tag, saved-view, note, and system events. The view loads the latest 2,000 records. It records changes from the installed version onward; it does not reconstruct historical events retroactively.
+- **Data Health:** a read-only diagnostic scan of workspace records, relationships, project links, and Achernus-managed Markdown notes. It reports findings and suggested reviews but does not repair, modify, or delete data.
+
+### 18. Workspace Lock
+
+- Optional password gate for the Achernus interface, with manual locking and configurable inactivity auto-lock.
+- Password setup, password change, and password-confirmed disabling.
+- Obsidian remains available while the Achernus interface is locked; time tracking continues and due Pomodoro sessions can still complete.
+
+**Security boundary:** Workspace Lock is an interface access gate, not encryption. It does not encrypt the vault, Markdown notes, IndexedDB database, plugin settings, or backups. Someone with direct access to the underlying files or developer tools may still inspect workspace data. Use device-level security and appropriate encrypted storage for sensitive information.
+
+## Data, storage, and backups
+
+- Achernus task, project, board, CRM, goal, milestone, time-entry, activity, dashboard, and related workspace records are stored locally in an IndexedDB database for the current Obsidian installation.
+- Achernus-managed notes are regular Markdown files stored in the vault under `Achernus/Notes`, with project relationships and note metadata in frontmatter.
+- Obsidian Sync does **not** synchronize Achernus' IndexedDB workspace database. To move the workspace database between installations, use Achernus' workspace backup and restore commands.
+- Exported JSON backups are stored in the vault's `Achernus Backups` folder and include the workspace snapshot and managed Markdown notes. Restoring a backup creates a safety backup of the current workspace first.
+- JSON backups are not encrypted by this feature. Store and share them accordingly.
+- No Achernus cloud account is required. Astronomy location calculations are performed locally; the selected coordinates are not sent to a remote astronomy service.
+
+## Installation
+
+### Community Plugins
+
+After Achernus is accepted into the Obsidian Community Plugins directory:
+
+1. Open **Settings → Community plugins → Browse**.
+2. Search for **Achernus**.
+3. Select **Install**, then enable the plugin.
+
+### Manual installation
+
+1. Download the release files: `main.js`, `manifest.json`, `styles.css`, and the complete `assets` folder.
+2. In your vault, create `.obsidian/plugins/task-workspace/` if it does not already exist.
+3. Copy the release files and `assets` folder into that directory, merging the folder if it already exists.
+4. Reload Obsidian and enable **Achernus** in **Settings → Community plugins**.
+
+Keep the plugin ID folder named `task-workspace`; it is intentionally retained for continuity with existing Achernus installations.
+
+## Build from source
+
+Requires Node.js and npm. On Windows PowerShell:
+
+```powershell
+npm.cmd install
+npm.cmd test
+npm.cmd run build
+```
+
+On macOS or Linux:
+
+```bash
+npm install
+npm test
+npm run build
+```
+
+The production build generates `main.js` and the standalone `styles.css` in the project root. Keep the `assets` directory alongside those release files.
+
+## Compatibility
+
+- Minimum Obsidian version declared by the manifest: **1.5.0**.
+- `isDesktopOnly` is `false`; the manifest does not restrict installation to desktop.
+- Responsive layouts and reduced-motion handling are included. Verify the current release on the Obsidian versions and devices you use before relying on it for critical work.
+
+## License
+
+Achernus is distributed under the [MIT License](./LICENSE). See the license file for the full permission and attribution terms.
+
+Third-party code and inspiration are documented in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md); separate third-party license notices remain in their respective folders.
+
+## Development status
+
+Current source version: **1.8.0**. Achernus is actively developed, and future releases may add features, refine interfaces, or change compatibility. Back up your vault and Achernus workspace before installing development builds or upgrading between pre-release packages.
