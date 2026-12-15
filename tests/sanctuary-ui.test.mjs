@@ -18,7 +18,7 @@ test("Sanctuary is registered as a first-class workspace sidebar view", () => {
   assert.match(launcher, /id: "sanctuary"/);
 });
 
-test("Sanctuary renders the requested weekly metrics and replaces app usage with next checkpoint", async () => {
+test("Sanctuary renders the requested weekly metrics and uses an embedded optimized background", async () => {
   assert.match(view, /Tareas completadas/);
   assert.match(view, /Tareas pendientes/);
   assert.match(view, /Árboles crecidos/);
@@ -34,13 +34,20 @@ test("Sanctuary renders the requested weekly metrics and replaces app usage with
   assert.match(styles, /\.tw-sanctuary-vignette \{[^}]*z-index: 1/s);
   const main = await readFile(new URL("../src/main.ts", import.meta.url), "utf8");
   const viewModule = await readFile(new URL("../src/platform/obsidian/TaskWorkspaceView.tsx", import.meta.url), "utf8");
-  assert.match(main, /getResourcePath\(\`\$\{pluginDirectory\}\/assets\/sanctuary-background\.png\`\)/);
+  const build = await readFile(new URL("../esbuild.config.mjs", import.meta.url), "utf8");
+  assert.match(main, /import sanctuaryBackgroundUrl from "\.\.\/assets\/sanctuary-background\.webp"/);
+  assert.match(build, /"\.webp": "dataurl"/);
+  assert.doesNotMatch(main, /getResourcePath\(\`\$\{pluginDirectory\}\/assets\/sanctuary-background\.png\`\)/);
   assert.match(viewModule, /sanctuaryBackgroundUrl=\{this\.sanctuaryBackgroundUrl\}/);
   assert.match(app, /sanctuaryBackgroundUrl=\{sanctuaryBackgroundUrl\}/);
   assert.ok(fs.existsSync(new URL("../assets/sanctuary-background.png", import.meta.url)));
   const sanctuaryPng = await readFile(new URL("../assets/sanctuary-background.png", import.meta.url));
   assert.equal(sanctuaryPng.readUInt32BE(16), 1672, "Sanctuary background width must preserve the reference canvas");
   assert.equal(sanctuaryPng.readUInt32BE(20), 941, "Sanctuary background height must preserve the reference canvas");
+  const sanctuaryWebp = await readFile(new URL("../assets/sanctuary-background.webp", import.meta.url));
+  assert.equal(sanctuaryWebp.toString("ascii", 0, 4), "RIFF");
+  assert.equal(sanctuaryWebp.toString("ascii", 8, 12), "WEBP");
+  assert.ok(sanctuaryWebp.length < sanctuaryPng.length / 10, "optimized WebP should keep the embedded release bundle compact");
   assert.match(view, /onSelectProject/);
   assert.match(view, /onSelectTask/);
 });

@@ -1,14 +1,14 @@
 # Achernus
 
-![Achernus: Next-generation workspace for Obsidian](docs/achernus-cover.jpg)
+![Achernus — Next-generation workspace for Obsidian](docs/achernus-cover.jpg)
 
-**Next-generation**, an all-in-one, local-first operations workspace for Obsidian. Plan projects, organize tasks, coordinate schedules, manage relationships, write and connect notes, track focused work, and understand progress from one integrated workspace.
+**Next-generation** — an all-in-one, local-first operations workspace for Obsidian. Plan projects, organize tasks, coordinate schedules, manage relationships, write and connect notes, track focused work, and understand progress from one integrated workspace.
 
 ## Screenshots
 
-![Achernus Dashboard](docs/Screenshot1.jpeg)
+![Achernus Dashboard](docs/Screenshot1.png)
 
-![Achernus Workspace](docs/Screenshot2.jpeg)
+![Achernus Workspace](docs/Screenshot2.png)
 
 Achernus combines task and project management, knowledge workflows, CRM, time tracking, dashboards, and analytics while keeping its workspace records in your local Obsidian installation.
 
@@ -183,9 +183,9 @@ After Achernus is accepted into the Obsidian Community Plugins directory:
 
 ### Manual installation
 
-1. Download the release files: `main.js`, `manifest.json`, `styles.css`, and the complete `assets` folder.
+1. Download the release files: `main.js`, `manifest.json`, and `styles.css`.
 2. In your vault, create `.obsidian/plugins/task-workspace/` if it does not already exist.
-3. Copy the release files and `assets` folder into that directory, merging the folder if it already exists.
+3. Copy the three release files into that directory, replacing older versions when updating.
 4. Reload Obsidian and enable **Achernus** in **Settings → Community plugins**.
 
 Keep the plugin ID folder named `task-workspace`; it is intentionally retained for continuity with existing Achernus installations.
@@ -208,7 +208,7 @@ npm test
 npm run build
 ```
 
-The production build generates `main.js` and the standalone `styles.css` in the project root. Keep the `assets` directory alongside those release files.
+The production build generates `main.js` and the standalone `styles.css` in the project root. The build embeds Achernus' built-in logo, Sanctuary artwork, and Emerald Citadel images/SVGs into `main.js`; a separate `assets` folder is not required for a standard installation. Keep `assets/` in the source repository because those files are the inputs used by the build. User-uploaded workspace backgrounds are created at runtime inside the plugin's own data directory.
 
 ## Compatibility
 

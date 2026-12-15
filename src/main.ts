@@ -23,6 +23,12 @@ import type { WorkspaceTelemetrySettings } from "./domain/overview/workspace-tel
 import { normalizeWorkspaceLockSettings, WorkspaceLockService } from "./domain/security/workspace-lock.mjs";
 import { parsePomodoroEntryNote } from "./domain/time-tracking/pomodoro.mjs";
 import { normalizeAstronomyLocation, type AstronomyLocation } from "./domain/overview/astronomy-clock.mjs";
+import brandLogoUrl from "../assets/black-flash-logo.png";
+import sanctuaryBackgroundUrl from "../assets/sanctuary-background.webp";
+import emeraldCitadelPanoramaUrl from "../assets/skins/emerald-citadel/fortress-panorama.webp";
+import emeraldCitadelFrameUrl from "../assets/skins/emerald-citadel/bronze-frame-9slice.svg";
+import emeraldCitadelPillarUrl from "../assets/skins/emerald-citadel/sidebar-pilaster.svg";
+import emeraldCitadelLanternUrl from "../assets/skins/emerald-citadel/emerald-lantern.svg";
 
 export default class TaskWorkspacePlugin extends Plugin {
   private persistence: DexiePersistenceAdapter | null = null;
@@ -191,12 +197,10 @@ export default class TaskWorkspacePlugin extends Plugin {
       callback: () => { if (workspaceLockService.isLocked()) { new Notice("Unlock Achernus before restoring a workspace backup."); return; } backupManager.openRestorePicker(); }
     });
 
-    const brandLogoUrl = this.app.vault.adapter.getResourcePath(`${pluginDirectory}/assets/black-flash-logo.png`);
-    const sanctuaryBackgroundUrl = this.app.vault.adapter.getResourcePath(`${pluginDirectory}/assets/sanctuary-background.png`);
-    const emeraldCitadelPanoramaUrl = this.app.vault.adapter.getResourcePath(`${pluginDirectory}/assets/skins/emerald-citadel/fortress-panorama.webp`);
-    const emeraldCitadelFrameUrl = this.app.vault.adapter.getResourcePath(`${pluginDirectory}/assets/skins/emerald-citadel/bronze-frame-9slice.svg`);
-    const emeraldCitadelPillarUrl = this.app.vault.adapter.getResourcePath(`${pluginDirectory}/assets/skins/emerald-citadel/sidebar-pilaster.svg`);
-    const emeraldCitadelLanternUrl = this.app.vault.adapter.getResourcePath(`${pluginDirectory}/assets/skins/emerald-citadel/emerald-lantern.svg`);
+    // These built-in resources are embedded into main.js by esbuild's dataurl
+    // loader. Obsidian installs only main.js, manifest.json and styles.css, so
+    // release-time visuals must not depend on a separately downloaded assets/ folder.
+    // User-uploaded custom backgrounds remain runtime files and are resolved below.
     const customBackgroundUrl = appearanceSettings.customBackgroundPath
       ? this.app.vault.adapter.getResourcePath(`${pluginDirectory}/${appearanceSettings.customBackgroundPath}`)
       : null;

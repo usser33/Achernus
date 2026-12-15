@@ -19,10 +19,13 @@ test("sidebar brand uses the bundled Black Flash emblem rather than the letter t
   assert.match(app, /<span>\uFFFD{10}<\/span>/, "sidebar brand subtitle should contain exactly ten Unicode replacement characters");
 });
 
-test("logo URL is resolved from the installed plugin assets directory", async () => {
+test("logo is embedded in the production bundle rather than resolved from an installed assets directory", async () => {
   const main = await read("src/main.ts");
   const view = await read("src/platform/obsidian/TaskWorkspaceView.tsx");
-  assert.match(main, /getResourcePath\(`\$\{pluginDirectory\}\/assets\/black-flash-logo\.png`\)/);
+  const build = await read("esbuild.config.mjs");
+  assert.match(main, /import brandLogoUrl from "\.\.\/assets\/black-flash-logo\.png"/);
+  assert.match(build, /"\.png": "dataurl"/);
+  assert.doesNotMatch(main, /getResourcePath\(`\$\{pluginDirectory\}\/assets\/black-flash-logo\.png`\)/);
   assert.match(main, /saveAppearanceSettings, workspaceTelemetrySettings, saveWorkspaceTelemetrySettings, astronomyLocation, saveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, customBackgroundUrl, uploadAppearanceBackground, deleteAppearanceBackground\)/);
   assert.match(view, /brandLogoUrl=\{this\.brandLogoUrl\}/);
   assert.match(view, /emeraldCitadelPanoramaUrl=\{this\.emeraldCitadelPanoramaUrl\}/);

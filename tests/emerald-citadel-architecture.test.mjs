@@ -16,9 +16,13 @@ const frame = await readFile(new URL("../assets/skins/emerald-citadel/bronze-fra
   assert.ok(build.indexOf("src/styles/skins/emerald-citadel-dashboard.css") < build.indexOf("src/styles/skins/emerald-citadel-architecture.css"));
 });
 
-test("Obsidian resolves the pilaster and lantern assets and passes them to the React root", () => {
-  assert.match(main, /getResourcePath\(`\$\{pluginDirectory\}\/assets\/skins\/emerald-citadel\/sidebar-pilaster\.svg`\)/);
-  assert.match(main, /getResourcePath\(`\$\{pluginDirectory\}\/assets\/skins\/emerald-citadel\/emerald-lantern\.svg`\)/);
+test("pilaster and lantern SVGs are embedded in main.js and passed to the React root", async () => {
+  const esbuild = await readFile(new URL("../esbuild.config.mjs", import.meta.url), "utf8");
+  const declarations = await readFile(new URL("../src/types/static-assets.d.ts", import.meta.url), "utf8");
+  assert.match(main, /import emeraldCitadelPillarUrl from "\.\.\/assets\/skins\/emerald-citadel\/sidebar-pilaster\.svg"/);
+  assert.match(main, /import emeraldCitadelLanternUrl from "\.\.\/assets\/skins\/emerald-citadel\/emerald-lantern\.svg"/);
+  assert.match(esbuild, /"\.svg": "dataurl"/);
+  assert.match(declarations, /declare module "\*\.svg"/);
   assert.match(host, /emeraldCitadelPillarUrl=\{this\.emeraldCitadelPillarUrl\}/);
   assert.match(host, /emeraldCitadelLanternUrl=\{this\.emeraldCitadelLanternUrl\}/);
   assert.match(app, /"--ec-pillar-image": `url\(\$\{JSON\.stringify\(emeraldCitadelPillarUrl\)\}\)`/);

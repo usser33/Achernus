@@ -1,6 +1,6 @@
 # Public release checklist
 
-The public-facing README, manifest metadata, package metadata, and MIT license are prepared. Achernus has **not** been published to GitHub or submitted to the Obsidian Community Plugins directory.
+The public-facing README, manifest metadata, package metadata, and MIT license are prepared. The public source repository exists at https://github.com/usser33/Achernus. No GitHub Release has been published yet, and Achernus has not been submitted to the Obsidian Community Plugins directory.
 
 ## Required before submission
 
@@ -9,12 +9,15 @@ The public-facing README, manifest metadata, package metadata, and MIT license a
 - [x] Keep the existing plugin ID `task-workspace` for installation and local-data continuity.
 - [x] Add the required `isDesktopOnly` manifest field and align `manifest.json` with `package.json`.
 - [x] Document the implemented modules, features, storage model, backup behavior, and Workspace Lock security boundary in `README.md`.
-- [ ] Create or select the public GitHub repository and push the complete source tree.
-- [ ] Run `npm.cmd install`, commit the generated `package-lock.json` for reproducible installs, then run `npm.cmd test` and `npm.cmd run build` on the release source.
+- [x] Embed built-in logo, Sanctuary, and Emerald Citadel media into `main.js` with esbuild's `dataurl` loader; community installation must not depend on a separate `assets/` folder.
+- [x] Keep user-uploaded workspace backgrounds as runtime-created files under the plugin assets namespace; create that folder on demand.
+- [x] Create the public GitHub repository and push the initial source tree.
+- [ ] Commit and push the built-in asset bundling changes from this preparation update.
+- [ ] Run `npm.cmd install`, commit the generated `package-lock.json` for reproducible installs, then run `npm.cmd test` and `npm.cmd run build` on the release source. Confirm `main.js` embeds the built-in media and no extra static asset attachments are needed.
 - [ ] Test the generated build inside Obsidian, including a fresh vault and an upgrade over the existing `task-workspace` installation.
 - [x] Add README references for `docs/Screenshot1.png` and `docs/Screenshot2.png` directly below the opening paragraph. The screenshot files themselves are intentionally not included in this preparation ZIP; add them to `docs/` before pushing.
 - [ ] Add the final `Screenshot1.png` and `Screenshot2.png` files to `docs/` and review their rendering on GitHub.
-- [ ] Create a GitHub release tagged `1.8.0`, matching `manifest.json`, and attach the production release files.
+- [ ] Create a GitHub release tagged `1.8.0`, matching `manifest.json`, and attach `main.js`, `manifest.json`, and `styles.css` only.
 - [ ] Submit the repository through the Obsidian Community directory and address review feedback.
 
 ## Identity decisions

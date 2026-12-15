@@ -8,6 +8,11 @@ const context = await esbuild.context({
   external: ["obsidian"],
   format: "cjs",
   target: "es2020",
+  loader: {
+    ".png": "dataurl",
+    ".webp": "dataurl",
+    ".svg": "dataurl"
+  },
   outfile: "main.js",
   sourcemap: production ? false : "inline",
   minify: production,

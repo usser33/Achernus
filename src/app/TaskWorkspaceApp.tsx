@@ -138,8 +138,9 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   const [savedCustomBackgroundUrl, setSavedCustomBackgroundUrl] = useState<string | null>(initialCustomBackgroundUrl);
   const [telemetrySettings, setTelemetrySettings] = useState<WorkspaceTelemetrySettings>(initialTelemetrySettings);
   const appearanceStyle = useMemo(() => appearanceToCssVariables(appearanceDraft) as unknown as React.CSSProperties, [appearanceDraft]);
-  // Skin assets are resolved by Obsidian's adapter, not by relative CSS URLs.
-  // This keeps resources working in desktop/mobile vault paths and bundled webviews.
+  // Built-in skin resources are embedded as data URLs by esbuild, so community
+  // installs do not depend on separate files beside main.js. Only user-uploaded
+  // custom backgrounds remain runtime resources resolved by Obsidian's adapter.
   const skinAwareAppearanceStyle = useMemo(() => ({
     ...appearanceStyle,
     "--ec-panorama-image": `url(${JSON.stringify(emeraldCitadelPanoramaUrl)})`,

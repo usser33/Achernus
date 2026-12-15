@@ -5908,10 +5908,10 @@
 
 
 /* ========================================================================== 
-   EMERALD CITADEL — STAGE 3: RESOURCE-RESOLVED PANORAMA + ORNATE FRAMES
-   URLs are supplied by Obsidian's getResourcePath() through root CSS tokens.
-   This is essential in the Obsidian webview; relative CSS asset URLs are not
-   consistently resolved when styles.css is loaded by the plugin host.
+   EMERALD CITADEL — STAGE 3: EMBEDDED PANORAMA + ORNATE FRAMES
+   URLs are supplied as data URLs from esbuild's asset loader through root CSS
+   tokens. The visual assets are therefore part of main.js and do not require
+   extra files to be downloaded or installed beside the plugin entry point.
    ========================================================================== */
 .tw-root[data-skin="emerald-citadel"] .tw-skin-atmosphere {
   background-image:

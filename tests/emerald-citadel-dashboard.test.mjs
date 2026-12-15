@@ -16,17 +16,17 @@ test("Emerald Citadel Dashboard styles are isolated to the active skin", () => {
   assert.ok(selectorLines.every((line) => line.startsWith('.tw-root[data-skin="emerald-citadel"]')));
 });
 
-test("Welcome and project hero consume the adapter-resolved fortress panorama", () => {
+test("Welcome and project hero consume the embedded fortress panorama", () => {
   assert.match(css, /\.tw-welcome-panel[\s\S]*?var\(--ec-panorama-image, none\)/);
   assert.match(css, /\.tw-project-hero:not\(\.has-cover\)[\s\S]*?var\(--ec-panorama-image, none\)/);
   assert.match(overview, /className="tw-welcome-panel"/);
   assert.match(overview, /className=\{`tw-project-hero/);
-  assert.match(main, /getResourcePath\(`\$\{pluginDirectory\}\/assets\/skins\/emerald-citadel\/fortress-panorama\.webp`\)/);
+  assert.match(main, /import emeraldCitadelPanoramaUrl from "\.\.\/assets\/skins\/emerald-citadel\/fortress-panorama\.webp"/);
   assert.match(host, /emeraldCitadelPanoramaUrl=\{this\.emeraldCitadelPanoramaUrl\}/);
   assert.match(app, /"--ec-panorama-image": `url\(\$\{JSON\.stringify\(emeraldCitadelPanoramaUrl\)\}\)`/);
 });
 
-test("primary Dashboard panels use the adapter-resolved scalable gothic 9-slice frame", () => {
+test("primary Dashboard panels use the embedded scalable gothic 9-slice frame", () => {
   assert.match(css, /border-image-source:\s*var\(--ec-frame-image, none\)/);
   assert.match(css, /border-image-slice:\s*48 fill/);
   assert.match(css, /border-image-width:\s*16px/);
@@ -34,7 +34,7 @@ test("primary Dashboard panels use the adapter-resolved scalable gothic 9-slice 
   assert.match(frame, /width="128" height="128" viewBox="0 0 128 128"/);
   assert.match(frame, /id="corner"/);
   assert.match(frame, /acantus|heraldic|rivets|gothic/i);
-  assert.match(main, /bronze-frame-9slice\.svg`\)/);
+  assert.match(main, /import emeraldCitadelFrameUrl from "\.\.\/assets\/skins\/emerald-citadel\/bronze-frame-9slice\.svg"/);
   assert.match(host, /emeraldCitadelFrameUrl=\{this\.emeraldCitadelFrameUrl\}/);
   assert.match(app, /"--ec-frame-image": `url\(\$\{JSON\.stringify\(emeraldCitadelFrameUrl\)\}\)`/);
 });
