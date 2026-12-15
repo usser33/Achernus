@@ -1,6 +1,6 @@
 {
   "name": "task-workspace",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "description": "Next-generation: a local-first workspace for tasks, projects, boards, calendars, Gantt, CRM, notes, goals, Pomodoro, time tracking and analytics.",
   "main": "main.js",
