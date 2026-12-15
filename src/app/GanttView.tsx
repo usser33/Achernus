@@ -3,7 +3,6 @@ import type { PriorityDefinition, Project, Task, TaskStatusDefinition } from "..
 import {
   getGanttBarBounds,
   getGanttWindow,
-  getTaskGanttRange,
   differenceInCalendarDays,
   placeUnscheduledTask,
   resizeGanttTask,

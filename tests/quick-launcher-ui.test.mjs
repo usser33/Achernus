@@ -4,11 +4,12 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("Quick Launcher is exposed as a configurable keyboard command and More-menu action", async () => {
+test("Quick Launcher is exposed as a user-configurable command and More-menu action", async () => {
   const main = await read("../src/main.ts");
   const app = await read("../src/app/TaskWorkspaceApp.tsx");
   assert.match(main, /id:\s*"open-quick-launcher"/);
-  assert.match(main, /modifiers:\s*\["Mod",\s*"Shift"\],\s*key:\s*"k"/);
+  assert.match(main, /name:\s*"Open Quick Launcher"/);
+  assert.doesNotMatch(main, /hotkeys:\s*\[/);
   assert.match(app, /achernus:open-quick-launcher/);
   assert.match(app, /Quick Launcher/);
 });

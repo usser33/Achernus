@@ -47,21 +47,23 @@ export function AstronomyClock({ location, onSaveLocation }: Props) {
       return;
     }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(async (position) => {
-      const timezoneName = Intl.DateTimeFormat().resolvedOptions().timeZone || "Device location";
-      const cityGuess = timezoneName.split("/").pop()?.replace(/_/g, " ") ?? "Device location";
-      const next = { name: cityGuess, latitude: position.coords.latitude, longitude: position.coords.longitude };
-      try {
-        await onSaveLocation(next);
-        setName(next.name);
-        setLatitude(next.latitude.toFixed(5));
-        setLongitude(next.longitude.toFixed(5));
-        setSettingsOpen(false);
-      } catch {
-        setError("Could not save the detected location. Try again.");
-      } finally {
-        setLocating(false);
-      }
+    navigator.geolocation.getCurrentPosition((position) => {
+      void (async () => {
+        const timezoneName = Intl.DateTimeFormat().resolvedOptions().timeZone || "Device location";
+        const cityGuess = timezoneName.split("/").pop()?.replace(/_/g, " ") ?? "Device location";
+        const next = { name: cityGuess, latitude: position.coords.latitude, longitude: position.coords.longitude };
+        try {
+          await onSaveLocation(next);
+          setName(next.name);
+          setLatitude(next.latitude.toFixed(5));
+          setLongitude(next.longitude.toFixed(5));
+          setSettingsOpen(false);
+        } catch {
+          setError("Could not save the detected location. Try again.");
+        } finally {
+          setLocating(false);
+        }
+      })();
     }, (geoError) => {
       setLocating(false);
       setError(geoError.code === geoError.PERMISSION_DENIED
@@ -171,7 +173,7 @@ export function AstronomyClock({ location, onSaveLocation }: Props) {
 
       {!location && <div className="tw-astronomy-location-prompt"><span>⌖</span><div><strong>Set your observation point</strong><small>Solar position, sunrise and sunset require latitude and longitude.</small></div><button type="button" onClick={locateDevice} disabled={locating}>{locating ? "Locating…" : "Detect device location"}</button></div>}
 
-      {settingsOpen && <form className="tw-astronomy-location-settings" onSubmit={saveManualLocation}>
+      {settingsOpen && <form className="tw-astronomy-location-settings" onSubmit={(event) => { void saveManualLocation(event); }}>
         <div className="tw-astronomy-location-settings-heading"><div><strong>OBSERVATION LOCATION</strong><small>Coordinates are stored locally in Achernus settings.</small></div><button type="button" onClick={locateDevice} disabled={locating}>{locating ? "Locating…" : "⌖ Detect"}</button></div>
         <div className="tw-astronomy-location-fields">
           <label>Location name<input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Buenos Aires" maxLength={64}/></label>
@@ -179,7 +181,7 @@ export function AstronomyClock({ location, onSaveLocation }: Props) {
           <label>Longitude<input value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="−58.3816" inputMode="decimal"/></label>
         </div>
         {error && <p className="tw-astronomy-error" role="alert">{error}</p>}
-        <div className="tw-astronomy-location-actions"><button type="submit" disabled={saving}>{saving ? "Saving…" : "Save location"}</button>{location && <button type="button" className="is-muted" onClick={clearLocation} disabled={saving}>Clear saved location</button>}</div>
+        <div className="tw-astronomy-location-actions"><button type="submit" disabled={saving}>{saving ? "Saving…" : "Save location"}</button>{location && <button type="button" className="is-muted" onClick={() => { void clearLocation(); }} disabled={saving}>Clear saved location</button>}</div>
       </form>}
     </section>
   );

@@ -104,6 +104,10 @@ function createFakeApp() {
         const frontmatter = noteDocument.parseNoteDocumentFrontmatter(file.content) ?? {};
         callback(frontmatter);
         await vault.modify(file, serializeFrontmatterAndBody(frontmatter, noteDocument.extractNoteDocumentBody(file.content)));
+      },
+      async trashFile(file) {
+        files.delete(file.path);
+        emit(vaultListeners, "delete", file);
       }
     }
   };

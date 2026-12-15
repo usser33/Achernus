@@ -27,7 +27,7 @@ test("Locked workspace blocks backup and quick launcher commands while Obsidian 
   assert.match(main, /Unlock Achernus before exporting a workspace backup/);
   assert.match(main, /Unlock Achernus before restoring a workspace backup/);
   assert.match(main, /Unlock Achernus before opening Quick Launcher/);
-  assert.match(main, /lock-achernus-workspace/);
+  assert.match(main, /lock-workspace/);
 });
 
 test("Background Pomodoro completion continues when Workspace Lock unmounts the interface", async () => {

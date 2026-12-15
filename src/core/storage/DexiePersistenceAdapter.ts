@@ -15,7 +15,6 @@ import type {
   ProjectMilestone,
   ProjectCrmActivity,
   ProjectNote,
-  ProjectTaskType,
   ProjectWorkspaceData,
   RecurrenceRule,
   SavedView,

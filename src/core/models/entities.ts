@@ -474,7 +474,7 @@ export interface SyncChange {
   operation: SyncOperation;
   localUpdatedAt: number;
   syncStatus: "pending" | "synced";
-  payload: unknown | null;
+  payload: unknown;
 }
 
 export interface WorkspaceSnapshot {

@@ -198,7 +198,7 @@ export function QuickLauncher(props: Props) {
           const explorerView = explorer?.view as unknown as { revealInFolder?: (file: unknown) => void } | undefined;
           if (explorer && folderFile && explorerView?.revealInFolder) {
             explorerView.revealInFolder(folderFile);
-            app.workspace.revealLeaf(explorer);
+            void app.workspace.revealLeaf(explorer);
           } else {
             const firstFile = app.vault.getMarkdownFiles().find((file) => file.path.startsWith(`${folder.path}/`));
             if (firstFile) void app.workspace.openLinkText(firstFile.path, "", true);
@@ -218,7 +218,7 @@ export function QuickLauncher(props: Props) {
         if (!file) continue;
         const title = view.getDisplayText?.() ?? file.basename;
         const s = score(`${title} ${file.path}`);
-        if (!q || s >= 0) add({ id: `editor:${file.path}`, kind: "OPEN EDITOR", title, subtitle: file.path, icon: "▣", run: () => { app.workspace.revealLeaf(leaf); onClose(); } }, s);
+        if (!q || s >= 0) add({ id: `editor:${file.path}`, kind: "OPEN EDITOR", title, subtitle: file.path, icon: "▣", run: () => { void app.workspace.revealLeaf(leaf); onClose(); } }, s);
       }
       return rows.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 20);
     }

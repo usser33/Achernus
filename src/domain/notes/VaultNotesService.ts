@@ -193,6 +193,7 @@ export class VaultNotesService {
   async updateNoteMetadata(note: VaultNote, input: UpdateVaultNoteMetadataInput): Promise<VaultNote> {
     const file = await this.resolveFile(note);
     await this.withSuppressedFileEvents([file.path], () => this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+      if (!isRecord(frontmatter)) return;
       frontmatter[NOTE_ID_KEY] = note.id;
       frontmatter[PROJECT_ID_KEY] = note.projectId;
       frontmatter[CATEGORY_KEY] = normalizeText(input.category ?? note.category, "General");
@@ -231,7 +232,7 @@ export class VaultNotesService {
 
   async deleteNote(note: VaultNote): Promise<void> {
     const file = await this.resolveFile(note);
-    await this.withSuppressedFileEvents([file.path], () => this.app.vault.trash(file, true));
+    await this.withSuppressedFileEvents([file.path], () => this.app.fileManager.trashFile(file));
     this.notes = this.notes.filter((item) => item.id !== note.id);
     this.lastLoggedModification.delete(note.id);
     await this.activity?.record("note", note.id, "note.deleted", { title: note.title, projectId: note.projectId, filePath: file.path });
@@ -555,6 +556,10 @@ function toVaultNote(file: TFile, frontmatter: Record<string, unknown>, raw: str
     filePath: file.path,
     sizeBytes: file.stat.size
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function normalizeText(value: unknown, fallback: string): string {

@@ -6,7 +6,7 @@ import { formatDuration, formatMinutes } from "../domain/tasks/time-tracking.mjs
 import { getPomodoroEntryLabel, getPomodoroUserNote, parsePomodoroEntryNote, summarizePomodoroEntries, createPomodoroEntryNote, splitPomodoroCountdown } from "../domain/time-tracking/pomodoro.mjs";
 import {
   buildTimeTrackingDashboard, formatTrackingDelta, shiftTimeTrackingAnchor,
-  type TimeTrackingDashboardPeriod, type TimeTrackingDashboardReport
+  type TimeTrackingDashboardPeriod
 } from "../domain/time-tracking/time-dashboard.mjs";
 
 interface Props {
@@ -99,15 +99,14 @@ export function TimeManagementView({
 
   useEffect(() => {
     if (!pomodoroFullscreen) return;
-    const previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    document.body.classList.add("tw-pomodoro-fullscreen-active");
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setPomodoroFullscreen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousBodyOverflow;
+      document.body.classList.remove("tw-pomodoro-fullscreen-active");
     };
   }, [pomodoroFullscreen]);
 
@@ -270,7 +269,7 @@ export function TimeManagementView({
     const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const anchorElement = document.createElement("a");
+    const anchorElement = document.body.createEl("a");
     anchorElement.href = url;
     anchorElement.download = `achernus-time-tracking-${new Date(now).toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(anchorElement); anchorElement.click(); anchorElement.remove(); URL.revokeObjectURL(url);

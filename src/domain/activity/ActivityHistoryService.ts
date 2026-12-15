@@ -43,17 +43,20 @@ export class ActivityHistoryService {
   }
 }
 
+function isMetadataPrimitive(value: unknown): value is string | number | boolean | null {
+  return value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
 function normalizeMetadata(value: Record<string, unknown>): Record<string, unknown> {
   const normalized: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value).slice(0, 30)) {
-    if (entry === null || ["string", "number", "boolean"].includes(typeof entry)) {
+    if (isMetadataPrimitive(entry)) {
       normalized[key] = typeof entry === "string" ? entry.slice(0, 500) : entry;
     } else if (Array.isArray(entry)) {
-      normalized[key] = entry.slice(0, 30).map((item) =>
-        item === null || ["string", "number", "boolean"].includes(typeof item)
-          ? (typeof item === "string" ? item.slice(0, 160) : item)
-          : String(item).slice(0, 160)
-      );
+      normalized[key] = entry.slice(0, 30).map((item: unknown) => {
+        if (isMetadataPrimitive(item)) return typeof item === "string" ? item.slice(0, 160) : item;
+        return String(item).slice(0, 160);
+      });
     }
   }
   return normalized;

@@ -137,7 +137,7 @@ export function CalendarView({ tasks, projects, statuses, priorities, search, on
           </div>;
         })}
       </div>
-    </div> : mode === "day" ? <DayTimeline day={cursor} tasks={tasksForDay(cursor)} statuses={statuses} priorities={priorities} projects={projects} onSelectTask={onSelectTask} onCreateTask={onCreateTask} onDropTask={handleDrop} setDraggingTaskId={setDraggingTaskId} setDropDateKey={setDropDateKey} dropDateKey={dropDateKey} /> : <div className="tw-calendar-time-grid is-week-view">
+    </div> : mode === "day" ? <DayTimeline day={cursor} tasks={tasksForDay(cursor)} statuses={statuses} priorities={priorities} projects={projects} onSelectTask={onSelectTask} onCreateTask={onCreateTask} onDropTask={(event, day, hour, allDay) => { void handleDrop(event, day, hour, allDay); }} setDraggingTaskId={setDraggingTaskId} setDropDateKey={setDropDateKey} dropDateKey={dropDateKey} /> : <div className="tw-calendar-time-grid is-week-view">
       {days.map((day) => {
         const dayTasks = tasksForDay(day);
         const key = dateKey(day);

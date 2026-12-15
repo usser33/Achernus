@@ -25,6 +25,7 @@ test("public manifest contains all required Obsidian plugin fields", () => {
   assert.match(manifest.id, /^[a-z]+(?:-[a-z]+)*$/);
   assert.ok(manifest.description.length <= 250);
   assert.ok(manifest.description.endsWith("."));
+  assert.doesNotMatch(manifest.description, /\bobsidian\b/i);
 });
 
 test("package metadata matches the Obsidian manifest", () => {

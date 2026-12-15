@@ -79,7 +79,7 @@ export function AnalyticsView({ tasks, projects, entries, statuses, priorities, 
     const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
+    const anchor = document.body.createEl("a");
     anchor.href = url;
     anchor.download = `achernus-analytics-${period}-${new Date().toISOString().slice(0, 10)}.csv`;
     anchor.click();

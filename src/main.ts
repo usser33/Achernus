@@ -187,13 +187,13 @@ export default class TaskWorkspacePlugin extends Plugin {
 
     this.addCommand({
       id: "export-workspace-backup",
-      name: "Export Achernus backup",
+      name: "Export workspace backup",
       callback: () => { if (workspaceLockService.isLocked()) { new Notice("Unlock Achernus before exporting a workspace backup."); return; } void backupManager.exportBackup(); }
     });
 
     this.addCommand({
       id: "restore-workspace-backup",
-      name: "Restore Achernus backup",
+      name: "Restore workspace backup",
       callback: () => { if (workspaceLockService.isLocked()) { new Notice("Unlock Achernus before restoring a workspace backup."); return; } backupManager.openRestorePicker(); }
     });
 
@@ -215,21 +215,20 @@ export default class TaskWorkspacePlugin extends Plugin {
     });
 
     this.addCommand({
-      id: "lock-achernus-workspace",
-      name: "Lock Achernus workspace",
+      id: "lock-workspace",
+      name: "Lock workspace",
       callback: () => workspaceLockService.lock()
     });
 
     this.addCommand({
-      id: "open-task-workspace",
-      name: "Open Achernus",
-      callback: () => this.activateWorkspace()
+      id: "open-workspace",
+      name: "Open workspace",
+      callback: () => { void this.activateWorkspace(); }
     });
 
     this.addCommand({
       id: "open-quick-launcher",
-      name: "Open Achernus Quick Launcher",
-      hotkeys: [{ modifiers: ["Mod", "Shift"], key: "k" }],
+      name: "Open Quick Launcher",
       callback: async () => {
         if (workspaceLockService.isLocked()) { new Notice("Unlock Achernus before opening Quick Launcher."); return; }
         await this.activateWorkspace();

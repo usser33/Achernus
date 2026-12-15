@@ -26,7 +26,6 @@ interface Props {
   onNavigate: (module: ModuleId) => void;
   onSelectProject: (id: string) => void;
   onSelectTask: (id: string) => void;
-  onToggleTask: (task: Task) => void;
   onCreateTask: (projectId?: string | null) => void;
   onCreateProject: () => void;
   onProjectCrmAction: (projectId: string, action: CrmQuickAction) => void;
@@ -40,7 +39,7 @@ interface Props {
 
 export function OverviewView(props: Props) {
   const { tasks, projects, completedStatusIds, statuses, priorities, timeEntries, projectWorkspaceService, loading,
-    onNavigate, onSelectProject, onSelectTask, onToggleTask, onCreateTask, onCreateProject, onProjectCrmAction,
+    onNavigate, onSelectProject, onSelectTask, onCreateTask, onCreateProject, onProjectCrmAction,
     writingRhythmData, onSetWritingGoal, onSetWritingUnit, onOpenWritingFile, astronomyLocation, onSaveAstronomyLocation } = props;
   const activeProjects = useMemo(() => projects.filter((project) => project.archivedAt === null && project.status !== "completed"), [projects]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(activeProjects[0]?.id ?? null);

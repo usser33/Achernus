@@ -1031,6 +1031,7 @@
 
 /* ===== src/styles/time-management.css ===== */
 /* Time Management */
+body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-time-page { max-width: 1480px; }
 .tw-time-heading-actions { display: flex; align-items: center; gap: 9px; }
 .tw-secondary-button { border: 1px solid var(--tw-border); color: #c6cede; background: var(--tw-surface-raised); border-radius: 8px; padding: 9px 12px; font-size: 11px; cursor: pointer; }

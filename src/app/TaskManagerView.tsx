@@ -20,7 +20,6 @@ const BUILTIN_TYPES = [
 ];
 const COLUMNS = TASK_VIEW_COLUMNS;
 type ColumnId = TaskColumnId;
-type ViewMode = TaskViewMode;
 type GroupBy = TaskGroupBy;
 type SortBy = TaskSortBy;
 type QuickFilter = TaskQuickFilter;
@@ -64,7 +63,9 @@ export function TaskManagerView(props: Props) {
         const data = await projectWorkspaceService.load(id);
         return [id, { members: data.teamMembers, taskTypes: data.taskTypes }] as const;
       } catch { return [id, { members: [], taskTypes: [] }] as const; }
-    })).then((entries) => { if (active) setWorkspaceByProject(Object.fromEntries(entries)); });
+    })).then((entries) => { if (active) setWorkspaceByProject(Object.fromEntries(entries)); }).catch((cause) => {
+      if (active) setError(cause instanceof Error ? cause.message : "Could not load project workspace details.");
+    });
     return () => { active = false; };
   }, [tasks, projectWorkspaceService]);
 

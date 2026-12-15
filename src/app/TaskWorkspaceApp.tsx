@@ -241,9 +241,6 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   }, [search, tasks, projects, notes]);
   const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
   const selectedProject = projects.find((project) => project.id === selectedProjectId) ?? null;
-  const activeTasks = tasks.filter((task) => !completedStatusIds.has(task.status) && task.status !== "cancelled" && task.archivedAt === null);
-  const completedTasks = tasks.filter((task) => completedStatusIds.has(task.status));
-  const overdueTasks = activeTasks.filter((task) => task.dueAt !== null && task.dueAt < startOfToday());
   const filteredTasks = useMemo(() => {
     const query = search.trim().toLowerCase();
     let rows = tasks.filter((task) => task.archivedAt === null);
@@ -277,7 +274,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   }, []);
 
   useEffect(() => {
-    const handleShortcut = (event: globalThis.KeyboardEvent) => {
+    const handleShortcut = (event: WindowEventMap["keydown"]) => {
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         document.querySelector<HTMLInputElement>(".tw-topbar-search input")?.focus();
@@ -591,7 +588,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
         <div className={`tw-content ${selectedTask ? "has-inspector" : ""}`}>
           <section className="tw-canvas">
             {error && <div className="tw-error" role="alert">{error}<button type="button" className="tw-error-dismiss" onClick={() => setError(null)}>Dismiss</button></div>}
-            {activeModule === "overview" && <OverviewView tasks={tasks} projects={projects} completedStatusIds={completedStatusIds} statuses={statuses} priorities={priorities} timeEntries={timeEntries} projectWorkspaceService={projectWorkspaceService} loading={loading} onNavigate={setActiveModule} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} onToggleTask={toggleTask} onCreateTask={(projectId) => openTaskComposer(projectId ?? null)} onCreateProject={() => setShowProjectComposer(true)} onProjectCrmAction={openProjectCrmAction} writingRhythmData={writingRhythmData} onSetWritingGoal={(value) => writingRhythmService.setDailyGoal(value)} onSetWritingUnit={(unit) => writingRhythmService.setUnit(unit)} onOpenWritingFile={onOpenWritingFile} astronomyLocation={astronomyLocation} onSaveAstronomyLocation={persistAstronomyLocation} />}
+            {activeModule === "overview" && <OverviewView tasks={tasks} projects={projects} completedStatusIds={completedStatusIds} statuses={statuses} priorities={priorities} timeEntries={timeEntries} projectWorkspaceService={projectWorkspaceService} loading={loading} onNavigate={setActiveModule} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} onCreateTask={(projectId) => openTaskComposer(projectId ?? null)} onCreateProject={() => setShowProjectComposer(true)} onProjectCrmAction={openProjectCrmAction} writingRhythmData={writingRhythmData} onSetWritingGoal={(value) => writingRhythmService.setDailyGoal(value)} onSetWritingUnit={(unit) => writingRhythmService.setUnit(unit)} onOpenWritingFile={onOpenWritingFile} astronomyLocation={astronomyLocation} onSaveAstronomyLocation={persistAstronomyLocation} />}
             {activeModule === "entropy-garden" && <EntropyGardenView />}
             {activeModule === "sanctuary" && (
               <SanctuaryView
@@ -609,7 +606,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
                 sanctuaryBackgroundUrl={sanctuaryBackgroundUrl}
               />
             )}
-            {(activeModule === "tasks" || activeModule === "inbox") && <TaskManagerView title={activeModule === "inbox" ? "Inbox" : "Tasks"} subtitle={activeModule === "inbox" ? "Capture tasks before organizing them." : "Manage and organize all your tasks in one place."} tasks={filteredTasks} projects={projects} tags={tags} taskTagLinks={taskTagLinks} completedStatusIds={completedStatusIds} statuses={statuses} priorities={priorities} projectWorkspaceService={projectWorkspaceService} taskService={taskService} loading={loading} onToggle={toggleTask} onSelect={selectTask} onCreate={() => openTaskComposer()} onRefresh={refreshWorkspace} />}
+            {(activeModule === "tasks" || activeModule === "inbox") && <TaskManagerView title={activeModule === "inbox" ? "Inbox" : "Tasks"} subtitle={activeModule === "inbox" ? "Capture tasks before organizing them." : "Manage and organize all your tasks in one place."} tasks={filteredTasks} projects={projects} tags={tags} taskTagLinks={taskTagLinks} completedStatusIds={completedStatusIds} statuses={statuses} priorities={priorities} projectWorkspaceService={projectWorkspaceService} taskService={taskService} loading={loading} onToggle={(task) => { void toggleTask(task); }} onSelect={selectTask} onCreate={() => openTaskComposer()} onRefresh={refreshWorkspace} />}
             {activeModule === "projects" && !selectedProject && <ProjectManager projects={filteredProjects} tasks={tasks} completedStatusIds={completedStatusIds} loading={loading} onSelect={selectProject} onCreate={() => setShowProjectComposer(true)} />}
             {activeModule === "projects" && selectedProject && <ProjectDashboard project={selectedProject} notesService={notesService} tasks={tasks} statuses={statuses} priorities={priorities} projectService={projectService} projectWorkspaceService={projectWorkspaceService} taskService={taskService} initialTab={projectInitialTab} initialCrmAction={projectInitialCrmAction ?? undefined} onInitialActionHandled={() => setProjectInitialCrmAction(null)} onBack={() => { setSelectedProjectId(null); setSelectedTaskId(null); }} onRefresh={refreshWorkspace} onSelectTask={selectTask} onDelete={() => void deleteSelectedProject()} />}
             {activeModule === "goals" && <GlobalGoalsView service={globalGoalsService} projectWorkspaceService={projectWorkspaceService} projects={projects} tasks={tasks} statuses={statuses} onSelectProject={(id, tab) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab(tab ?? "tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} onSelectTask={selectTask} />}
@@ -652,7 +649,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
 
       {showComposer && (
         <div className="tw-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setShowComposer(false); setComposerProjectId(null); setComposerDueDate(null); } }}>
-          <form className="tw-composer" onSubmit={createTask}>
+          <form className="tw-composer" onSubmit={(event) => { void createTask(event); }}>
             <div className="tw-composer-top"><span>QUICK CAPTURE</span><button type="button" className="tw-icon-button" onClick={() => { setShowComposer(false); setComposerProjectId(null); setComposerDueDate(null); }} aria-label="Close">×</button></div>
             <h2>Create a task</h2>
             {composerProjectId && <div className="tw-context-note">Adding to {projects.find((project) => project.id === composerProjectId)?.name ?? "selected project"}</div>}
@@ -665,7 +662,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
 
       {showBoardComposer && (
         <div className="tw-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowBoardComposer(false); }}>
-          <form className="tw-composer" onSubmit={createBoard}>
+          <form className="tw-composer" onSubmit={(event) => { void createBoard(event); }}>
             <div className="tw-composer-top"><span>BOARD CREATION</span><button type="button" className="tw-icon-button" onClick={() => setShowBoardComposer(false)} aria-label="Close">×</button></div>
             <h2>Create a board</h2>
             <label className="tw-field-label">Board name<input className="tw-field-input" autoFocus value={newBoardName} onChange={(event) => setNewBoardName(event.target.value)} placeholder="e.g. Product launch" maxLength={80} required /></label>
@@ -677,7 +674,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
 
       {showProjectComposer && (
         <div className="tw-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowProjectComposer(false); }}>
-          <form className="tw-composer" onSubmit={createProject}>
+          <form className="tw-composer" onSubmit={(event) => { void createProject(event); }}>
             <div className="tw-composer-top"><span>PROJECT CREATION</span><button type="button" className="tw-icon-button" onClick={() => setShowProjectComposer(false)} aria-label="Close">×</button></div>
             <h2>Create a project</h2>
             <label className="tw-field-label">Project name<input className="tw-field-input" autoFocus value={newProjectName} onChange={(event) => setNewProjectName(event.target.value)} placeholder="e.g. Website redesign" maxLength={100} required /></label>
@@ -735,7 +732,6 @@ function TaskEditor({ task, tasks, projects, taskService, onClose, onSaved, onDe
   const [customFields, setCustomFields] = useState<Record<string, unknown>>({ ...task.customFields });
   const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([]);
   const [priorities, setPriorities] = useState<PriorityDefinition[]>([]);
-  const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([]);
   const [fields, setFields] = useState<TaskFieldDefinition[]>([]);
   const [tags, setTags] = useState<Array<{ id: string; name: string; color: string | null }>>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
@@ -904,7 +900,7 @@ function TaskEditor({ task, tasks, projects, taskService, onClose, onSaved, onDe
   return (
     <aside className="tw-inspector tw-task-editor">
       <div className="tw-inspector-head"><span>TASK EDITOR</span><button type="button" className="tw-icon-button" onClick={onClose} aria-label="Close task editor">×</button></div>
-      <form className="tw-editor-form" onSubmit={save}>
+      <form className="tw-editor-form" onSubmit={(event) => { void save(event); }}>
         <div className="tw-inspector-body">
           <div className="tw-inspector-label">TASK DETAILS</div>
           {task.issueKey && <div className="tw-task-issue-panel"><span>PERMANENT TASK ID</span><strong>{task.issueKey}</strong></div>}
@@ -1085,7 +1081,7 @@ function ProjectEditor({ project, tasks, statuses, projectService, onClose, onSa
 
   return <aside className="tw-inspector tw-project-editor">
     <div className="tw-inspector-head"><span>PROJECT INSPECTOR</span><button type="button" className="tw-icon-button" onClick={onClose} aria-label="Close project inspector">×</button></div>
-    <form onSubmit={save}>
+    <form onSubmit={(event) => { void save(event); }}>
       <div className="tw-inspector-body">
         <div className="tw-project-inspector-mark" style={{ background: project.color ?? "#827aff" }} />
         <div className="tw-inspector-label">PROJECT DETAILS</div>
@@ -1222,7 +1218,7 @@ function BoardManager({ boards, tasks, projects, statuses, priorities, tags, tas
   return <div className="tw-page tw-board-page">
     <div className="tw-page-heading tw-board-heading">
       <div><div className="tw-eyebrow">WORKSPACE / VISUAL TASK FLOW</div><h1>{board.name}</h1><p>{board.description || "Move tasks through your workflow. Every card is connected to the shared task database."}</p></div>
-      <div className="tw-board-actions"><select className="tw-field-input tw-board-select" aria-label="Select board" value={board.id} onChange={(event) => setSelectedBoardId(event.target.value)}>{boards.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="tw-small-button" onClick={renameBoard}>Rename</button><button className="tw-small-button" onClick={onCreateBoard}>＋ Board</button><button className="tw-danger-button tw-board-delete" onClick={() => void deleteBoard()}>Delete</button></div>
+      <div className="tw-board-actions"><select className="tw-field-input tw-board-select" aria-label="Select board" value={board.id} onChange={(event) => setSelectedBoardId(event.target.value)}>{boards.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="tw-small-button" onClick={() => { void renameBoard(); }}>Rename</button><button className="tw-small-button" onClick={onCreateBoard}>＋ Board</button><button className="tw-danger-button tw-board-delete" onClick={() => void deleteBoard()}>Delete</button></div>
     </div>
     <div className="tw-board-toolbar">
       <label className="tw-board-filter">Project<select className="tw-field-input" value={board.filters.projectId ?? ""} onChange={(event) => void updateFilters({ projectId: event.target.value || null })}><option value="">All projects</option><option value="unassigned">Unassigned</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
@@ -1257,7 +1253,7 @@ function BoardManager({ boards, tasks, projects, statuses, priorities, tags, tas
       })}
     </div>
     <div className="tw-board-column-add">
-      <form onSubmit={addStatus} className="tw-board-add-status"><input className="tw-field-input" value={newStatusName} onChange={(event) => setNewStatusName(event.target.value)} placeholder="Create a new status…" maxLength={40}/><button className="tw-small-button" type="submit" disabled={busy || !newStatusName.trim()}>＋ Create column</button></form>
+      <form onSubmit={(event) => { void addStatus(event); }} className="tw-board-add-status"><input className="tw-field-input" value={newStatusName} onChange={(event) => setNewStatusName(event.target.value)} placeholder="Create a new status…" maxLength={40}/><button className="tw-small-button" type="submit" disabled={busy || !newStatusName.trim()}>＋ Create column</button></form>
       {availableStatuses.length > 0 && <div className="tw-board-add-existing"><select className="tw-field-input" value={newColumnStatusId} onChange={(event) => setNewColumnStatusId(event.target.value)}><option value="">Add an existing status…</option>{availableStatuses.map((status) => <option key={status.id} value={status.id}>{status.label}</option>)}</select><button className="tw-small-button" disabled={!newColumnStatusId || busy} onClick={() => void addExistingColumn()}>Add</button></div>}
       <p>Columns represent shared task statuses. Removing a column only removes it from this board; it does not delete the status or tasks.</p>
     </div>
