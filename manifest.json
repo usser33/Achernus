@@ -1,9 +1,0 @@
-{
-  "id": "task-workspace",
-  "name": "Achernus",
-  "version": "1.8.1",
-  "minAppVersion": "1.7.2",
-  "description": "Next-generation: a local-first workspace for tasks, projects, boards, calendars, Gantt, CRM, notes, goals, Pomodoro, time tracking and analytics.",
-  "author": "usser33",
-  "isDesktopOnly": false
-}
