@@ -1,0 +1,67 @@
+/* ==========================================================================
+   ACHERNUS SKIN SELECTOR
+   Generic Appearance UI. These controls are available independently of the
+   currently active skin; selecting a card only changes the persisted skin id.
+   ========================================================================== */
+/* Appearance selector cards are intentionally preview-only and never affect data. */
+.tw-appearance-skins-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.tw-appearance-skin-card {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  gap: 8px 12px;
+  padding: 11px;
+  color: var(--tw-text);
+  text-align: left;
+  background: var(--tw-surface);
+  border: 1px solid var(--tw-border);
+  border-radius: 9px;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+.tw-appearance-skin-card:hover { border-color: var(--tw-accent-border); transform: translateY(-1px); }
+.tw-appearance-skin-card.is-active { border-color: var(--tw-accent); box-shadow: 0 0 0 1px var(--tw-accent-border), 0 8px 24px rgba(0, 0, 0, .16); }
+.tw-appearance-skin-card:disabled { opacity: .68; cursor: wait; }
+.tw-appearance-skin-preview {
+  position: relative;
+  grid-row: 1 / span 3;
+  width: 112px;
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  overflow: hidden;
+  background: linear-gradient(90deg, #090c12 0 24%, #111925 24% 100%);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 5px;
+}
+.tw-appearance-skin-preview > i { width: 63%; height: 7px; display: block; background: rgba(190, 196, 208, .2); border-radius: 2px; }
+.tw-appearance-skin-preview > i:nth-child(2) { width: 85%; height: 20px; background: rgba(190, 196, 208, .12); border: 1px solid rgba(190, 196, 208, .2); }
+.tw-appearance-skin-preview > i:nth-child(3) { width: 72%; height: 12px; background: rgba(190, 196, 208, .16); }
+.tw-appearance-skin-preview > b { position: absolute; right: 8px; top: 8px; width: 16px; height: 16px; background: #bfc4cc; border-radius: 3px; }
+.tw-appearance-skin-preview[data-skin-preview="emerald-citadel"] {
+  background: linear-gradient(90deg, #060d08 0 24%, #0d1a10 24% 100%);
+  border-color: rgba(177, 158, 91, .56);
+  box-shadow: inset 0 0 13px rgba(0, 0, 0, .8);
+}
+.tw-appearance-skin-preview[data-skin-preview="emerald-citadel"] > i { background: rgba(178, 160, 97, .24); }
+.tw-appearance-skin-preview[data-skin-preview="emerald-citadel"] > i:nth-child(2) { background: linear-gradient(135deg, rgba(39, 83, 42, .7), rgba(7, 16, 9, .95)); border-color: rgba(181, 162, 96, .55); }
+.tw-appearance-skin-preview[data-skin-preview="emerald-citadel"] > i:nth-child(3) { background: rgba(103, 228, 124, .16); }
+.tw-appearance-skin-preview[data-skin-preview="emerald-citadel"] > b { background: #74ef7d; box-shadow: 0 0 10px rgba(104, 231, 123, .78); }
+.tw-appearance-skin-copy { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.tw-appearance-skin-copy strong { font-size: 11px; }
+.tw-appearance-skin-copy small { color: var(--tw-text-muted); font-size: 9px; line-height: 1.45; }
+.tw-appearance-skin-edition { justify-self: start; padding: 3px 6px; color: var(--tw-text-dim); background: var(--tw-surface-raised); border: 1px solid var(--tw-border); border-radius: 3px; font-size: 7px; font-weight: 800; letter-spacing: .1em; }
+.tw-appearance-skin-edition.is-experimental { color: #9be6a0; border-color: rgba(104, 231, 123, .28); background: rgba(104, 231, 123, .07); }
+.tw-appearance-skin-selected { position: absolute; right: 9px; bottom: 9px; color: var(--tw-accent-light); font-size: 8px; font-weight: 750; }
+.tw-appearance-skin-error { margin: 8px 0 0; color: var(--tw-red); font-size: 9px; }
+
+@media (max-width: 760px) {
+  .tw-appearance-skins-grid { grid-template-columns: 1fr; }
+}
+
+.tw-appearance-skin-note { margin: 10px 0 0; color: var(--tw-text-muted); font-size: 8px; line-height: 1.5; }

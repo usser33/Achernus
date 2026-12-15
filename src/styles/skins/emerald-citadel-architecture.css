@@ -1,0 +1,367 @@
+/* ========================================================================== 
+   EMERALD CITADEL — STAGE 4: GOTHIC ARCHITECTURE & HERALDIC DETAIL
+   Side pilasters, emerald lanterns, deeper bronze relief and console trim.
+   Strictly scoped to the experimental skin; no functional layout is replaced.
+   ========================================================================== */
+
+/* The navigation rail becomes a narrow piece of fortress architecture. */
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  border-right: 0;
+  background:
+    linear-gradient(90deg, rgba(187, 157, 82, .08), transparent 12%, transparent 88%, rgba(187, 157, 82, .07)),
+    radial-gradient(ellipse at 50% 12%, rgba(65, 112, 49, .15), transparent 45%),
+    linear-gradient(180deg, #0b160d 0%, #071009 48%, #040906 100%);
+  box-shadow: inset 1px 0 0 rgba(233, 216, 156, .09), inset -1px 0 0 rgba(0, 0, 0, .9), 10px 0 28px rgba(0, 0, 0, .4);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar::before,
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+  background-image: var(--ec-pillar-image, none);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  opacity: .92;
+  filter: drop-shadow(0 0 4px rgba(0, 0, 0, .8));
+  pointer-events: none;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar::before { left: 0; }
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar::after { right: 0; transform: scaleX(-1); }
+.tw-root[data-skin="emerald-citadel"] .tw-brand,
+.tw-root[data-skin="emerald-citadel"] .tw-nav-scroll,
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar-footer {
+  position: relative;
+  z-index: 1;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-brand {
+  min-height: 76px;
+  padding-right: 24px;
+  padding-left: 22px;
+  background:
+    linear-gradient(180deg, rgba(37, 43, 25, .32), transparent 68%),
+    linear-gradient(90deg, rgba(7, 13, 8, .98), rgba(16, 25, 13, .96), rgba(5, 10, 7, .98));
+  border-bottom: 0;
+  box-shadow: inset 0 1px 0 rgba(237, 221, 157, .14), inset 0 -7px 14px rgba(0, 0, 0, .28);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-brand::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  bottom: 0;
+  left: 18px;
+  height: 3px;
+  background:
+    radial-gradient(ellipse at 50% 50%, #c6ed91 0 2px, #75633b 2.6px 4px, transparent 4.8px),
+    linear-gradient(90deg, transparent, #725e35 12%, #d4bd79 50%, #725e35 88%, transparent);
+  opacity: .9;
+  pointer-events: none;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-brand-mark {
+  border: 1px solid rgba(204, 184, 117, .72);
+  outline: 1px solid rgba(35, 28, 14, .95);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px rgba(222, 202, 132, .18), 0 0 16px rgba(97, 218, 93, .16), inset 0 0 9px #000;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-brand-copy strong {
+  color: #f0e9c2;
+  letter-spacing: .18em;
+  text-shadow: 0 1px 2px #000, 0 0 12px rgba(203, 226, 132, .14);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-brand-copy span {
+  color: #a4a06d;
+  letter-spacing: .14em;
+  text-shadow: 0 1px 3px #000;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-scroll {
+  padding: 18px 19px 16px;
+  scrollbar-color: rgba(157, 137, 76, .42) transparent;
+  scrollbar-width: thin;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-section {
+  margin-bottom: 18px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 3px 8px;
+  color: #b6a66e;
+  font-size: 8px;
+  letter-spacing: .2em;
+  text-shadow: 0 1px 4px #000;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-heading::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  background: linear-gradient(135deg, #d5c17c, #756036 60%, #1d2616);
+  border: 1px solid rgba(239, 222, 158, .7);
+  box-shadow: 0 0 6px rgba(121, 226, 104, .16);
+  transform: rotate(45deg);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-heading::after {
+  content: "";
+  height: 1px;
+  flex: 1 1 auto;
+  background: linear-gradient(90deg, rgba(178, 155, 88, .56), transparent);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-item {
+  position: relative;
+  min-height: 38px;
+  margin: 3px 0;
+  padding-right: 9px;
+  padding-left: 10px;
+  color: #c5c9aa;
+  background:
+    linear-gradient(90deg, rgba(171, 147, 80, .09), transparent 22%, transparent 78%, rgba(171, 147, 80, .06)),
+    linear-gradient(180deg, rgba(22, 32, 19, .93), rgba(5, 11, 7, .96));
+  border: 1px solid rgba(154, 132, 74, .32);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(245, 226, 157, .075), inset 0 -1px 0 rgba(0, 0, 0, .72), 0 3px 7px rgba(0, 0, 0, .27);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-item::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border: 1px solid #9d8954;
+  background: #303321;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5);
+  transform: translateY(-50%) rotate(45deg);
+  opacity: .72;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-item::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 4px;
+  bottom: 8px;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(178, 155, 88, .6), transparent);
+  opacity: .72;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-item-content { gap: 9px; }
+.tw-root[data-skin="emerald-citadel"] .tw-nav-glyph {
+  color: #a5b483;
+  font-size: 14px;
+  text-shadow: 0 0 6px rgba(130, 202, 104, .12);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-item:hover {
+  color: #f0f2d5;
+  background: linear-gradient(100deg, rgba(49, 79, 37, .78), rgba(7, 18, 9, .96));
+  border-color: rgba(189, 168, 99, .68);
+  box-shadow: inset 0 1px 0 rgba(241, 224, 159, .1), 0 0 11px rgba(105, 219, 91, .11), 0 4px 9px rgba(0, 0, 0, .32);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-item.is-active {
+  color: #efffd8;
+  background:
+    linear-gradient(90deg, rgba(93, 145, 59, .2), transparent 28%, transparent 75%, rgba(104, 231, 123, .12)),
+    linear-gradient(180deg, rgba(37, 88, 40, .92), rgba(7, 25, 11, .98));
+  border-color: rgba(167, 237, 125, .86);
+  box-shadow: inset 0 1px 0 rgba(244, 246, 190, .2), inset 0 0 0 1px rgba(0, 0, 0, .48), 0 0 14px rgba(104, 231, 123, .18);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-item.is-active::before {
+  background: #a9f58a;
+  border-color: #f2efb8;
+  box-shadow: 0 0 8px rgba(124, 245, 115, .7);
+  opacity: 1;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-nav-count {
+  color: #efffd9;
+  background: linear-gradient(145deg, #315f32, #101e11);
+  border: 1px solid rgba(177, 209, 119, .55);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(247, 255, 206, .12), 0 0 7px rgba(104, 231, 123, .1);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar-task-progress {
+  min-height: 108px;
+  padding: 11px 12px 10px;
+  background:
+    linear-gradient(135deg, rgba(36, 48, 28, .96), rgba(5, 11, 7, .98) 64%),
+    #071009;
+  border: 1px solid rgba(193, 171, 103, .7);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(251, 235, 171, .15), inset 0 0 0 2px rgba(0, 0, 0, .52), 0 6px 16px rgba(0, 0, 0, .37);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar-task-progress::after {
+  right: 12px;
+  left: 12px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #d3be79 20%, #a9f18c 50%, #d3be79 80%, transparent);
+  box-shadow: 0 1px 5px rgba(112, 228, 105, .2);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar-task-progress-track {
+  height: 5px;
+  border: 1px solid rgba(191, 171, 107, .3);
+  border-radius: 0;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar-task-progress-meta {
+  padding-top: 2px;
+  border-top: 1px solid rgba(174, 151, 86, .22);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar-footer {
+  min-height: 44px;
+  padding-right: 20px;
+  padding-left: 20px;
+  color: #9da17a;
+  background: linear-gradient(180deg, rgba(11, 18, 10, .94), rgba(3, 7, 5, .98));
+  border-top: 1px solid rgba(183, 157, 86, .42);
+  box-shadow: inset 0 1px 0 rgba(234, 213, 149, .06);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar-version { color: #87794d; }
+
+/* Two hanging lanterns mark the portal into the workspace. They are artwork,
+   not controls, and sit outside the main click targets. */
+.tw-root[data-skin="emerald-citadel"] .tw-main {
+  position: relative;
+  isolation: isolate;
+  background-image: radial-gradient(ellipse at 98% 2%, rgba(58, 137, 52, .1), transparent 30%);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-main::before,
+.tw-root[data-skin="emerald-citadel"] .tw-main::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  width: 38px;
+  height: 78px;
+  background-image:
+    radial-gradient(ellipse at 50% 52%, rgba(70, 238, 104, .32), transparent 68%),
+    var(--ec-lantern-image, none);
+  background-position: center, center;
+  background-repeat: no-repeat;
+  background-size: 145% 125%, contain;
+  filter: drop-shadow(0 0 8px rgba(77, 233, 93, .3)) drop-shadow(0 5px 6px rgba(0, 0, 0, .8));
+  opacity: .92;
+  pointer-events: none;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-main::before { top: 100px; left: 2px; }
+.tw-root[data-skin="emerald-citadel"] .tw-main::after { top: -5px; right: 8px; width: 46px; height: 92px; opacity: .98; }
+
+/* The toolbar is finished like a continuous bronze lintel. */
+.tw-root[data-skin="emerald-citadel"] .tw-topbar {
+  position: relative;
+  border-bottom: 0;
+  background:
+    linear-gradient(180deg, rgba(18, 27, 15, .99), rgba(4, 9, 6, .98)),
+    #050a07;
+  box-shadow: inset 0 1px 0 rgba(240, 222, 156, .12), 0 5px 15px rgba(0, 0, 0, .3);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-topbar::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #56472a, #d0b878 10%, #5b4d2d 22%, transparent 34%, transparent 66%, #5b4d2d 78%, #d0b878 90%, #56472a);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .7);
+  pointer-events: none;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-topbar::after {
+  content: "";
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  width: 12px;
+  height: 7px;
+  background: linear-gradient(135deg, #d5c17c, #6a5933 58%, #172213);
+  border: 1px solid rgba(239, 221, 151, .72);
+  box-shadow: 0 0 8px rgba(104, 231, 123, .18);
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-topbar > * { position: relative; z-index: 1; }
+
+/* Deepen the relief on the Dashboard frame: dark cast shadow, bright cut edge,
+   inner patina and a second inset line. */
+.tw-root[data-skin="emerald-citadel"] :is(
+  .tw-prime-project-panel,
+  .tw-quick-actions-panel,
+  .tw-task-status-panel,
+  .tw-aura-card
+) {
+  border-image-slice: 54 fill;
+  border-image-width: 18px;
+  border-width: 18px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 183, .2),
+    inset 0 0 0 1px rgba(180, 153, 83, .16),
+    inset 0 0 24px rgba(0, 0, 0, .64),
+    0 2px 0 rgba(0, 0, 0, .72),
+    0 12px 25px rgba(0, 0, 0, .43);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-prime-stat-card {
+  border: 9px solid transparent;
+  border-image-source: var(--ec-frame-image, none);
+  border-image-slice: 54 fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 239, 177, .13), inset 0 0 16px rgba(0, 0, 0, .48), 0 7px 17px rgba(0, 0, 0, .4);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-prime-stat-card::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 3px;
+  border: 1px solid rgba(205, 181, 111, .2);
+  box-shadow: inset 0 1px 5px rgba(0, 0, 0, .58);
+  pointer-events: none;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-prime-stat-card > * { position: relative; z-index: 1; }
+.tw-root[data-skin="emerald-citadel"] .tw-today-progress-card {
+  border: 1px solid rgba(196, 173, 104, .72);
+  box-shadow: inset 0 1px 0 rgba(247, 230, 164, .16), inset 0 0 0 1px rgba(0, 0, 0, .66), 0 5px 13px rgba(0, 0, 0, .4);
+}
+
+/* The persistent lower console joins the same plated construction. */
+.tw-root[data-skin="emerald-citadel"] .tw-telemetry-dock {
+  border: 12px solid transparent;
+  border-image-source: var(--ec-frame-image, none);
+  border-image-slice: 54 fill;
+  border-image-width: 12px;
+  border-image-repeat: stretch;
+  border-top-width: 15px;
+  border-top-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(246, 228, 160, .16), inset 0 0 18px rgba(0, 0, 0, .5), 0 -10px 28px rgba(0, 0, 0, .42);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-telemetry-dock.is-minimized {
+  border-top-width: 9px;
+  border-image-width: 9px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-telemetry-task-side { border-right-color: rgba(190, 165, 98, .42); }
+.tw-root[data-skin="emerald-citadel"] .tw-telemetry-project-side { border-left-color: rgba(190, 165, 98, .42); }
+.tw-root[data-skin="emerald-citadel"] .tw-telemetry-side-heading,
+.tw-root[data-skin="emerald-citadel"] .tw-telemetry-center-topline { text-shadow: 0 1px 4px #000; }
+
+/* Compact navigation keeps the carved rail without crowding the glyphs. */
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar.is-compact::before,
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar.is-compact::after { width: 12px; opacity: .84; }
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar.is-compact .tw-nav-scroll { padding-right: 13px; padding-left: 13px; }
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar.is-compact .tw-brand { padding-right: 13px; padding-left: 13px; }
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar.is-compact .tw-nav-item::before { left: 3px; width: 3px; height: 3px; }
+.tw-root[data-skin="emerald-citadel"] .tw-sidebar.is-compact .tw-nav-item::after { display: none; }
+
+@media (max-width: 840px) {
+  .tw-root[data-skin="emerald-citadel"] .tw-main::before,
+  .tw-root[data-skin="emerald-citadel"] .tw-main::after { display: none; }
+  .tw-root[data-skin="emerald-citadel"] .tw-sidebar::before,
+  .tw-root[data-skin="emerald-citadel"] .tw-sidebar::after { width: 12px; }
+  .tw-root[data-skin="emerald-citadel"] .tw-nav-scroll { padding-right: 13px; padding-left: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-root[data-skin="emerald-citadel"] .tw-nav-item,
+  .tw-root[data-skin="emerald-citadel"] .tw-prime-stat-card { transition: none !important; }
+}
