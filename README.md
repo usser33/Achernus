@@ -1,8 +1,8 @@
 # Achernus
 
-![Achernus — Next-generation workspace for Obsidian](docs/achernus-cover.jpg)
+![Achernus: Next-generation workspace for Obsidian](docs/achernus-cover.jpg)
 
-**Next-generation** — an all-in-one, local-first operations workspace for Obsidian. Plan projects, organize tasks, coordinate schedules, manage relationships, write and connect notes, track focused work, and understand progress from one integrated workspace.
+**Next-generation**, an all-in-one, local-first operations workspace for Obsidian. Plan projects, organize tasks, coordinate schedules, manage relationships, write and connect notes, track focused work, and understand progress from one integrated workspace.
 
 ## Screenshots
 
