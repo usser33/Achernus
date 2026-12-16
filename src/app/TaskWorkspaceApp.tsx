@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import React, { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { App } from "obsidian";
 import type {
   ActivityRecord,
@@ -447,7 +447,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
     openTaskComposer(activeModule === "projects" && selectedProject ? selectedProject.id : null, activeModule === "calendar" ? toDateInput(Date.now()) : null);
   };
 
-  const handleGlobalSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const handleGlobalSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
       setShowGlobalSearch(false);
       setSearch("");
@@ -516,7 +516,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             </div>
           ))}
         </div>
-        <div className="tw-sidebar-footer"><span className="tw-live-dot" />{!sidebarCompact && <span>LOCAL DATABASE</span>}{!sidebarCompact && <span className="tw-sidebar-version">v1.8.0</span>}</div>
+        <div className="tw-sidebar-footer"><span className="tw-live-dot" />{!sidebarCompact && <span>LOCAL DATABASE</span>}{!sidebarCompact && <span className="tw-sidebar-version">v1.8.2</span>}</div>
       </aside>
 
       <main className="tw-main">

@@ -13,7 +13,7 @@ test("public manifest identifies Achernus and its author", () => {
   assert.equal(manifest.name, "Achernus");
   assert.equal(manifest.author, "usser33");
   assert.equal(manifest.id, "task-workspace");
-  assert.equal(manifest.version, "1.8.0");
+  assert.equal(manifest.version, "1.8.2");
 });
 
 test("public manifest contains all required Obsidian plugin fields", () => {
@@ -39,8 +39,20 @@ test("public README documents the Workspace Lock security boundary", () => {
   assert.match(readme, /Workspace Lock is an interface access gate, not encryption\./);
 });
 
-test("public README starts with the requested tagline and documents the workspace modules", () => {
-  assert.match(readme, /^# Achernus\s+!\[Achernus — Next-generation workspace for Obsidian\]\(docs\/achernus-cover\.jpg\)\s+\*\*Next-generation\*\*/);
+test("public README opens with the Achernus identity and documents the workspace modules", () => {
+  // Validate the README elements independently instead of requiring one exact
+  // whitespace/line-break layout. This avoids false failures across CRLF/LF,
+  // blank-line, and Markdown formatting changes while preserving the content checks.
+  const normalizedReadme = readme.replace(/^\uFEFF/, "").trimStart();
+  const introduction = normalizedReadme.split(/^##\s+/m, 1)[0];
+  assert.match(normalizedReadme, /^# Achernus(?:\r?\n|$)/);
+
+  const coverMatch = introduction.match(/!\[[^\]]*Achernus[^\]]*\]\(docs\/achernus-cover\.jpg\)/);
+  const taglineMatch = introduction.match(/\*\*Next-generation\*\*/);
+  assert.ok(coverMatch, "README introduction must include docs/achernus-cover.jpg with Achernus alt text");
+  assert.ok(taglineMatch, "README introduction must include the **Next-generation** tagline");
+  assert.ok(coverMatch.index < taglineMatch.index, "README cover should appear before the tagline");
+
   for (const feature of [
     "Inbox", "Task Manager", "Projects", "Boards", "Calendar & Scheduler", "Gantt",
     "Global Goals", "CRM", "General Notes", "Notes Dashboard", "Time Tracking",

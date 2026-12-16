@@ -39,7 +39,7 @@ export class TaskWorkspaceView extends ItemView {
   }
 
   getIcon(): string {
-    return "check-square";
+    return "castle";
   }
 
   async onOpen(): Promise<void> {

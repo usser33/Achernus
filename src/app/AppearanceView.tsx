@@ -121,7 +121,7 @@ export function AppearanceView({ value, savedValue, activeSkin, onSelectSkin, ba
       <section className="tw-appearance-section tw-appearance-skins-section">
         <div className="tw-appearance-section-heading">
           <div><h2>Visual skins</h2><p>Change the workspace identity without changing your projects, tasks or data.</p></div>
-          <span className="tw-appearance-background-status">{activeSkin === "achernus" ? "STANDARD IDENTITY" : "EXPERIMENTAL SKIN ACTIVE"}</span>
+          <span className="tw-appearance-background-status">{activeSkin === "emerald-citadel" ? "DEFAULT SKIN ACTIVE" : "ALTERNATIVE IDENTITY"}</span>
         </div>
         <div className="tw-appearance-skins-grid">
           {WORKSPACE_SKINS.map((skin) => (
@@ -136,7 +136,7 @@ export function AppearanceView({ value, savedValue, activeSkin, onSelectSkin, ba
             </button>
           ))}
         </div>
-        <p className="tw-appearance-skin-note">An experimental skin supplies its own visual palette while active. Your saved custom palette is preserved and returns automatically when you switch back to the standard Achernus identity.</p>
+        <p className="tw-appearance-skin-note">Each skin supplies its own visual identity. Your saved custom palette is preserved and returns automatically when you switch back to the silver-black Achernus identity.</p>
         {skinError && <p className="tw-appearance-skin-error" role="alert">{skinError}</p>}
       </section>
 

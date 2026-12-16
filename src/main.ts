@@ -13,7 +13,7 @@ import { createVaultDatabaseName } from "./platform/obsidian/vaultNamespace";
 import { ActivityHistoryService } from "./domain/activity/ActivityHistoryService";
 import { DataHealthService } from "./domain/health/DataHealthService";
 import { normalizeAppearanceSettings, type AppearanceSettings } from "./domain/appearance/appearance-settings.mjs";
-import { normalizeWorkspaceSkin, type WorkspaceSkinId } from "./domain/skins/skin-registry.mjs";
+import { getInitialWorkspaceSkin, normalizeWorkspaceSkin, type WorkspaceSkinId } from "./domain/skins/skin-registry.mjs";
 import { VaultNotesService } from "./domain/notes/VaultNotesService";
 import { CrmService } from "./domain/crm/CrmService";
 import { GlobalGoalsService } from "./domain/goals/GlobalGoalsService";
@@ -44,6 +44,7 @@ export default class TaskWorkspacePlugin extends Plugin {
     const adapterWithBasePath = this.app.vault.adapter as unknown as { getBasePath?: () => string };
     const desktopVaultPath = adapterWithBasePath.getBasePath?.();
     const savedPluginData = (await this.loadData()) as Record<string, unknown> | null;
+    const isFirstInstall = !savedPluginData || Object.keys(savedPluginData).length === 0;
     let mobileNamespace = savedPluginData?.databaseNamespaceId;
     if (typeof mobileNamespace !== "string" || mobileNamespace.length === 0) {
       mobileNamespace = createId();
@@ -54,7 +55,7 @@ export default class TaskWorkspacePlugin extends Plugin {
     const pluginDirectory = (this.manifest.dir ?? `.obsidian/plugins/${this.manifest.id}`).replace(/^\/+/, "");
     const pluginAssetsDirectory = `${pluginDirectory}/assets`;
     let appearanceSettings = normalizeAppearanceSettings(savedPluginData?.appearanceSettings);
-    let workspaceSkin = normalizeWorkspaceSkin(savedPluginData?.workspaceSkin);
+    let workspaceSkin = getInitialWorkspaceSkin(savedPluginData?.workspaceSkin, isFirstInstall);
     let workspaceTelemetrySettings = normalizeWorkspaceTelemetrySettings(savedPluginData?.workspaceTelemetrySettings);
     let astronomyLocation = normalizeAstronomyLocation(savedPluginData?.astronomyLocation);
     const workspaceLockSettings = normalizeWorkspaceLockSettings(savedPluginData?.workspaceLockSettings);
@@ -72,6 +73,16 @@ export default class TaskWorkspacePlugin extends Plugin {
       await savePluginDataPatch({ workspaceSkin: normalized });
       workspaceSkin = normalized;
     };
+    // Persist the first-run default before the initial database namespace can
+    // make this installation look like an existing one on the next launch.
+    if (savedPluginData?.workspaceSkin !== workspaceSkin) {
+      await savePluginDataPatch({ workspaceSkin });
+    }
+    // Persist the initial choice so the first-run Emerald default remains stable
+    // after the database namespace is written on the first launch.
+    if (savedPluginData?.workspaceSkin !== workspaceSkin) {
+      await savePluginDataPatch({ workspaceSkin });
+    }
     const saveAppearanceSettings = async (settings: AppearanceSettings): Promise<void> => {
       const previousBackground = appearanceSettings.customBackgroundPath;
       const normalized = normalizeAppearanceSettings(settings);

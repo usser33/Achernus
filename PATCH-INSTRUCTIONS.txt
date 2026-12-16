@@ -1,0 +1,31 @@
+ACHERNUS 1.8.2 — SOURCE PATCH
+
+This is a merge patch for the existing Achernus repository, not a complete project archive.
+Extract the ZIP into the root of the current Achernus repository and preserve the folder structure. Allow the included files to replace files at the same paths.
+
+Included changes:
+- Obsidian ribbon and workspace view use the Lucide "castle" icon.
+- Standard silver-black skin sidebar layout: the workspace shell is clipped to the host viewport, the navigation region scrolls independently, and the lower status footer remains anchored.
+- Emerald Citadel becomes the first-run default. Existing installations without a saved skin selection retain the former silver-black skin; explicit saved choices are preserved. The first-run choice is persisted.
+- Emerald Citadel is identified as the default skin in Appearance.
+- Regression tests for the icon, sidebar layout, skin initialization/persistence and release metadata.
+- Updated generated styles.css, manifest.json and package.json for version 1.8.2.
+
+Before building:
+1. Open PowerShell in the repository root.
+2. Run: npm.cmd install
+3. Run: npm.cmd test
+4. Run: npm.cmd run build
+
+The package-lock.json is intentionally not included: keep the lockfile from your current repository and let npm.cmd install synchronize it with package.json.
+
+Release files:
+- Use the freshly generated main.js.
+- Use the included manifest.json (it retains the existing PayPal fundingUrl).
+- Use the freshly generated styles.css (the included copy is already generated from the patched CSS sources).
+
+Important:
+- Do not replace the whole repository with this patch ZIP.
+- Existing Achernus data is not migrated or deleted by these changes.
+- Existing user skin preferences remain unchanged.
+- The source tests pass, but this environment could not complete dependency installation, so main.js has not been compiled here. Compile locally with the commands above before publishing.
