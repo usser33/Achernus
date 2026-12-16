@@ -1,0 +1,49 @@
+ACHERNUS — WORKSPACE TELEMETRY CONTAINER FIX
+Incremental source patch for the current 1.8.2 codebase
+
+WHAT THIS FIXES
+- Removes the ResizeObserver that measured the telemetry dock itself.
+- Moves responsive layout rules to CSS container queries on the stable
+  .tw-telemetry-stack container, whose width follows the active Obsidian view pane.
+- Makes the dock width explicitly fill its host pane and constrains it to 100%.
+- Applies the same pane-based responsive sizing to the floating Mission Gauges.
+- Keeps responsive behavior tied to the actual Achernus pane, not the full
+  application window, so left/right Obsidian sidebars can open independently.
+
+FILES IN THIS PATCH
+- src/app/WorkspaceTelemetryBar.tsx
+- src/styles/workspace-telemetry.css
+- tests/workspace-telemetry-ui.test.mjs
+- tests/workspace-mission-gauges.test.mjs
+- styles.css (regenerated standalone stylesheet)
+- RELEASE-NOTES-TELEMETRY-CONTAINER-FIX.md
+
+APPLY
+1. Extract this ZIP into the root of the current Achernus repository.
+2. Allow the listed files to be overwritten.
+3. Run in Windows PowerShell:
+
+   npm.cmd test
+   npm.cmd run build
+
+The patch includes the regenerated styles.css. The build command will regenerate
+it again and compile main.js from the current repository's installed dependencies.
+Do not publish or replace main.js until npm.cmd run build completes successfully.
+
+NO VERSION METADATA IS CHANGED
+This patch deliberately does not change manifest.json, package.json or the lockfile.
+If 1.8.2 has already been released publicly, publish this fix under the next patch
+version (for example 1.8.3). If 1.8.2 has not yet been released, it can be folded
+into that release instead.
+
+VALIDATION
+The complete Node test suite passed: 472 tests, 0 failures.
+The CSS build completed and generated styles.css.
+The plugin was not runtime-tested inside Obsidian in this environment. After
+building, test all four native-sidebars combinations:
+- left open / right open
+- left closed / right closed
+- left open / right closed
+- left closed / right open
+Also test resizing the Obsidian window while Workspace Telemetry is expanded,
+compact and minimized.

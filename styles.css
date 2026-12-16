@@ -3536,7 +3536,10 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
   position: relative;
   z-index: 2;
   flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
   color: var(--tw-telemetry-ink);
   background:
     linear-gradient(rgba(146, 160, 181, .025) 1px, transparent 1px),
@@ -3638,7 +3641,7 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-telemetry-dock.is-minimized .tw-telemetry-mode-button { margin-left: auto; }
 .tw-telemetry-expand-button { font-size: 17px !important; line-height: 1; }
 
-@media (max-width: 1120px) {
+@container tw-telemetry (max-width: 1120px) {
   .tw-telemetry-dock.is-expanded { grid-template-columns: minmax(125px, .72fr) minmax(285px, 1.9fr) minmax(145px, .8fr); padding-inline: 12px; }
   .tw-telemetry-center { padding-inline: 10px; }
   .tw-telemetry-side { padding-right: 9px; }
@@ -3651,7 +3654,7 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
   .tw-telemetry-dock.is-compact { grid-template-columns: minmax(135px, 1fr) repeat(4, minmax(75px, .7fr)) auto; }
   .tw-telemetry-dock.is-compact .tw-telemetry-compact-metric:nth-of-type(5) { display: none; }
 }
-@media (max-width: 820px) {
+@container tw-telemetry (max-width: 820px) {
   .tw-telemetry-dock.is-expanded { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 9px; padding: 9px 12px 10px; }
   .tw-telemetry-center { grid-column: 1 / -1; grid-row: 1; padding: 0 5px 8px; border-bottom: 1px solid var(--tw-telemetry-line); }
   .tw-telemetry-task-side { grid-column: 1; grid-row: 2; border-right: 1px solid var(--tw-telemetry-line); }
@@ -3665,7 +3668,7 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
   .tw-telemetry-dock.is-compact .tw-telemetry-compact-metric:nth-of-type(4), .tw-telemetry-dock.is-compact .tw-telemetry-compact-metric:nth-of-type(5) { display: none; }
   .tw-telemetry-compact-identity { font-size: 7px; letter-spacing: .08em; }
 }
-@media (max-width: 560px) {
+@container tw-telemetry (max-width: 560px) {
   .tw-telemetry-dock.is-expanded { grid-template-columns: 1fr 1fr; }
   .tw-telemetry-center-topline { align-items: flex-start; flex-direction: column; }
   .tw-telemetry-controls { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
@@ -3858,47 +3861,66 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 @keyframes tw-telemetry-dock-in { from { opacity: .88; } to { opacity: 1; } }
 @keyframes tw-telemetry-inspector-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 
-/* The dock measures its own available width: Obsidian sidebars can change it independently of the window. */
-.tw-telemetry-dock.is-width-medium.is-expanded {
-  grid-template-columns: minmax(145px, .86fr) minmax(300px, 2.25fr) minmax(160px, .9fr);
-  padding-inline: 12px;
+/* Responsive layout is driven by the stable Obsidian-pane container, not by
+   measuring the dock whose own grid is being changed. This removes the
+   ResizeObserver feedback loop during native left/right sidebar transitions. */
+@container tw-telemetry (min-width: 900px) and (max-width: 1119px) {
+  .tw-telemetry-dock.is-expanded {
+    grid-template-columns: minmax(145px, .86fr) minmax(300px, 2.25fr) minmax(160px, .9fr);
+    padding-inline: 12px;
+  }
+  .tw-telemetry-dock .tw-telemetry-center { padding-inline: 10px; }
 }
-.tw-telemetry-dock.is-width-medium .tw-telemetry-center { padding-inline: 10px; }
-.tw-telemetry-dock.is-width-narrow.is-expanded {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  row-gap: 9px;
-  padding: 9px 12px 10px;
+@container tw-telemetry (min-width: 660px) and (max-width: 899px) {
+  .tw-telemetry-dock.is-expanded {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 9px;
+    padding: 9px 12px 10px;
+  }
+  .tw-telemetry-dock .tw-telemetry-center {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 0 5px 8px;
+    border-bottom: 1px solid var(--tw-telemetry-line);
+  }
+  .tw-telemetry-dock .tw-telemetry-task-side { grid-column: 1; grid-row: 2; border-right: 1px solid var(--tw-telemetry-line); }
+  .tw-telemetry-dock .tw-telemetry-project-side { grid-column: 2; grid-row: 2; border-left: 0; padding-left: 12px; }
+  .tw-telemetry-dock .tw-telemetry-side { min-height: 94px; padding-top: 2px; }
+  .tw-telemetry-dock .tw-telemetry-next-milestone { display: none; }
+  .tw-telemetry-dock.is-compact { grid-template-columns: minmax(110px, 1fr) repeat(3, minmax(68px, .7fr)) auto; gap: 5px; padding-inline: 10px; }
+  .tw-telemetry-dock.is-compact .tw-telemetry-compact-metric:nth-of-type(5) { display: none; }
 }
-.tw-telemetry-dock.is-width-narrow .tw-telemetry-center {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  padding: 0 5px 8px;
-  border-bottom: 1px solid var(--tw-telemetry-line);
+@container tw-telemetry (max-width: 659px) {
+  .tw-telemetry-dock.is-expanded { grid-template-columns: minmax(0, 1fr); }
+  .tw-telemetry-dock .tw-telemetry-center { grid-column: 1; grid-row: 1; }
+  .tw-telemetry-dock .tw-telemetry-task-side { grid-column: 1; grid-row: 2; border-right: 0; border-bottom: 1px solid var(--tw-telemetry-line); padding: 4px 2px 9px; }
+  .tw-telemetry-dock .tw-telemetry-project-side { grid-column: 1; grid-row: 3; border-left: 0; padding: 8px 2px 3px; }
+  .tw-telemetry-dock .tw-telemetry-day-inspector { grid-template-columns: 1fr; }
+  .tw-telemetry-dock .tw-telemetry-day-task-list { flex-wrap: wrap; }
+  .tw-telemetry-dock .tw-telemetry-day-task-list > button { max-width: 100%; }
+  .tw-telemetry-dock.is-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-inline: 7px; }
+  .tw-telemetry-dock.is-compact .tw-telemetry-compact-identity { display: none; }
+  .tw-telemetry-dock.is-compact .tw-telemetry-compact-actions { grid-column: 1 / -1; justify-content: flex-end; }
+  .tw-telemetry-dock.is-minimized { gap: 8px; padding-inline: 8px; }
+  .tw-telemetry-dock.is-minimized .tw-telemetry-minimized-brand { font-size: 6px !important; }
 }
-.tw-telemetry-dock.is-width-narrow .tw-telemetry-task-side { grid-column: 1; grid-row: 2; border-right: 1px solid var(--tw-telemetry-line); }
-.tw-telemetry-dock.is-width-narrow .tw-telemetry-project-side { grid-column: 2; grid-row: 2; border-left: 0; padding-left: 12px; }
-.tw-telemetry-dock.is-width-narrow .tw-telemetry-side { min-height: 94px; padding-top: 2px; }
-.tw-telemetry-dock.is-width-narrow .tw-telemetry-next-milestone { display: none; }
-.tw-telemetry-dock.is-width-small.is-expanded { grid-template-columns: minmax(0, 1fr); }
-.tw-telemetry-dock.is-width-small .tw-telemetry-center { grid-column: 1; grid-row: 1; }
-.tw-telemetry-dock.is-width-small .tw-telemetry-task-side { grid-column: 1; grid-row: 2; border-right: 0; border-bottom: 1px solid var(--tw-telemetry-line); padding: 4px 2px 9px; }
-.tw-telemetry-dock.is-width-small .tw-telemetry-project-side { grid-column: 1; grid-row: 3; border-left: 0; padding: 8px 2px 3px; }
-.tw-telemetry-dock.is-width-small .tw-telemetry-day-inspector { grid-template-columns: 1fr; }
-.tw-telemetry-dock.is-width-small .tw-telemetry-day-task-list { flex-wrap: wrap; }
-.tw-telemetry-dock.is-width-small .tw-telemetry-day-task-list > button { max-width: 100%; }
-.tw-telemetry-dock.is-width-narrow.is-compact { grid-template-columns: minmax(110px, 1fr) repeat(3, minmax(68px, .7fr)) auto; gap: 5px; padding-inline: 10px; }
-.tw-telemetry-dock.is-width-narrow.is-compact .tw-telemetry-compact-metric:nth-of-type(5) { display: none; }
-.tw-telemetry-dock.is-width-small.is-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-inline: 7px; }
-.tw-telemetry-dock.is-width-small.is-compact .tw-telemetry-compact-identity { display: none; }
-.tw-telemetry-dock.is-width-small.is-compact .tw-telemetry-compact-actions { grid-column: 1 / -1; justify-content: flex-end; }
-.tw-telemetry-dock.is-width-small.is-minimized { gap: 8px; padding-inline: 8px; }
-.tw-telemetry-dock.is-width-small.is-minimized .tw-telemetry-minimized-brand { font-size: 6px !important; }
-
-@media (max-width: 560px) {
+@container tw-telemetry (max-width: 560px) {
   .tw-telemetry-day-inspector { grid-template-columns: 1fr; }
   .tw-telemetry-day-task-list { flex-wrap: wrap; }
   .tw-telemetry-day-task-list > button { max-width: 100%; }
+  .tw-telemetry-center-topline { align-items: flex-start; flex-direction: column; }
+  .tw-telemetry-controls { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+  .tw-telemetry-clock-block strong { font-size: 25px; }
+  .tw-telemetry-timeline { height: 58px; }
+  .tw-telemetry-center-footer { flex-wrap: wrap; }
+  .tw-telemetry-week-progress-track { min-width: 45%; }
+  .tw-telemetry-focus-strip { width: 100%; padding: 5px 0 0; border-left: 0; border-top: 1px solid var(--tw-telemetry-line); }
+  .tw-telemetry-dock.is-compact { grid-template-columns: auto auto auto; justify-content: space-between; }
+  .tw-telemetry-compact-metric:nth-of-type(n+4) { display: none; }
+  .tw-telemetry-compact-actions .tw-telemetry-mode-button:first-child { display: none; }
+  .tw-telemetry-minimized-brand { font-size: 6px !important; }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .tw-telemetry-live-dot,
   .tw-telemetry-live-label > i,
@@ -3919,7 +3941,11 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
   flex-direction: column;
   gap: 6px;
   width: 100%;
+  max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
+  container-name: tw-telemetry;
+  container-type: inline-size;
 }
 /* ===== MISSION GAUGES · two independent floating instruments ===== */
 .tw-mission-gauges {
@@ -4142,20 +4168,26 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-mission-gauge-compact-readout > span { overflow: hidden; color: #8d9aae; font-size: 6px; font-weight: 760; letter-spacing: .1em; text-overflow: ellipsis; white-space: nowrap; }
 .tw-mission-gauge-compact-readout > strong { flex: 0 0 auto; color: #e5eaf2; font-size: 12px; font-weight: 650; letter-spacing: 0; }
 .tw-mission-gauge-compact-readout:hover > strong { text-shadow: 0 0 8px rgba(215, 226, 242, .3); }
-.tw-mission-gauges.is-width-medium .tw-mission-gauge-panel { width: 162px; height: 136px; }
-.tw-mission-gauges.is-width-medium .tw-mission-gauge-panel.is-minimized { height: 38px; }
-.tw-mission-gauges.is-width-medium .tw-mission-gauge svg { width: 146px; }
-.tw-mission-gauges.is-width-narrow .tw-mission-gauge-panel { width: 148px; height: 128px; }
-.tw-mission-gauges.is-width-narrow .tw-mission-gauge-panel.is-minimized { height: 36px; }
-.tw-mission-gauges.is-width-narrow .tw-mission-gauge svg { width: 132px; }
-.tw-mission-gauges.is-width-small .tw-mission-gauge-panel { width: min(136px, calc(50% - 14px)); height: 116px; padding: 6px 5px 5px; }
-.tw-mission-gauges.is-width-small .tw-mission-gauge-panel.is-minimized { height: 34px; }
-.tw-mission-gauges.is-width-small .tw-mission-gauge-panel-heading > span { font-size: 5px; letter-spacing: .08em; }
-.tw-mission-gauges.is-width-small .tw-mission-gauge-panel-heading > button { width: 14px !important; min-width: 14px !important; flex-basis: 14px; }
-.tw-mission-gauges.is-width-small .tw-mission-gauge svg { width: 120px; }
-.tw-mission-gauges.is-width-small .tw-mission-gauge-label { font-size: 5.5px; }
-.tw-mission-gauges.is-width-small .tw-mission-gauge-detail { font-size: 4.8px; }
-@media (max-width: 560px) {
+@container tw-telemetry (min-width: 900px) and (max-width: 1119px) {
+  .tw-mission-gauge-panel { width: 162px; height: 136px; }
+  .tw-mission-gauge-panel.is-minimized { height: 38px; }
+  .tw-mission-gauge svg { width: 146px; }
+}
+@container tw-telemetry (min-width: 660px) and (max-width: 899px) {
+  .tw-mission-gauge-panel { width: 148px; height: 128px; }
+  .tw-mission-gauge-panel.is-minimized { height: 36px; }
+  .tw-mission-gauge svg { width: 132px; }
+}
+@container tw-telemetry (max-width: 659px) {
+  .tw-mission-gauge-panel { width: min(136px, calc(50% - 14px)); height: 116px; padding: 6px 5px 5px; }
+  .tw-mission-gauge-panel.is-minimized { height: 34px; }
+  .tw-mission-gauge-panel-heading > span { font-size: 5px; letter-spacing: .08em; }
+  .tw-mission-gauge-panel-heading > button { width: 14px !important; min-width: 14px !important; flex-basis: 14px; }
+  .tw-mission-gauge svg { width: 120px; }
+  .tw-mission-gauge-label { font-size: 5.5px; }
+  .tw-mission-gauge-detail { font-size: 4.8px; }
+}
+@container tw-telemetry (max-width: 560px) {
   .tw-mission-gauge-panel { width: min(142px, calc(50% - 14px)); height: 118px; }
   .tw-mission-gauge-panel--weekly { left: 6px; }
   .tw-mission-gauge-panel--milestones { right: 6px; }
@@ -4185,7 +4217,7 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 }
 .tw-telemetry-dock .tw-telemetry-focus-strip > span { line-height: 1.12 !important; }
 .tw-telemetry-dock .tw-telemetry-focus-strip > strong { font-size: 9px !important; line-height: 1.12 !important; }
-@media (max-width: 560px) {
+@container tw-telemetry (max-width: 560px) {
   .tw-telemetry-dock .tw-telemetry-focus-strip { width: 100% !important; min-height: 0 !important; height: auto !important; max-height: none !important; padding: 5px 0 0 !important; font-size: 6.5px !important; border-left: 0 !important; border-top: 1px solid var(--tw-telemetry-line) !important; border-radius: 0 !important; }
   .tw-telemetry-dock .tw-telemetry-focus-strip > strong { font-size: 8.5px !important; }
 }

@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useEffect, useMemo, useState } from "react";
 import type { ActivityRecord, GlobalGoal, Project, ProjectGoal, ProjectMilestone, Task, TaskStatusDefinition, TimeEntry } from "../core/models/entities";
 import { parsePomodoroEntryNote } from "../domain/time-tracking/pomodoro.mjs";
 import { buildWorkspaceTelemetry, getLocalDateOrdinal, getLocalDayBounds, updateWorkspaceTelemetryClock } from "../domain/overview/workspace-telemetry.mjs";
@@ -27,8 +27,6 @@ function WorkspaceTelemetryBarComponent({ activeModule, workspaceName, tasks, pr
   const [now, setNow] = useState(() => Date.now());
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDayDate, setSelectedDayDate] = useState<number | null>(null);
-  const dockRef = useRef<HTMLDivElement | null>(null);
-  const [dockWidth, setDockWidth] = useState(0);
   const completedStatusIds = useMemo(() => new Set(statuses.filter((status) => status.isCompleted).map((status) => status.id)), [statuses]);
   const runningPomodoroEntries = useMemo(() => timeEntries.filter((entry) => entry.endedAt === null && parsePomodoroEntryNote(entry.note)?.status === "running"), [timeEntries]);
   const currentDayStart = getLocalDayBounds(now).start;
@@ -38,7 +36,6 @@ function WorkspaceTelemetryBarComponent({ activeModule, workspaceName, tasks, pr
   const resolvedMode: WorkspaceTelemetryMode = settings.mode === "auto"
     ? (activeModule === "overview" ? "expanded" : "compact")
     : settings.mode;
-  const widthClass = dockWidth <= 0 ? "" : dockWidth < 660 ? "is-width-small" : dockWidth < 900 ? "is-width-narrow" : dockWidth < 1120 ? "is-width-medium" : "";
   const focusIsActive = runningPomodoroEntries.length > 0;
   const weeklyTargetReached = telemetry.weeklyDelivery !== null && telemetry.weeklyDelivery >= 100 && telemetry.scheduledTasks > 0;
   const goalTargetReached = telemetry.globalGoalProgress !== null && telemetry.globalGoalProgress >= 100 && telemetry.measurableGoalCount > 0;
@@ -55,18 +52,6 @@ function WorkspaceTelemetryBarComponent({ activeModule, workspaceName, tasks, pr
     document.addEventListener("visibilitychange", onVisibility);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility); };
   }, []);
-
-  useEffect(() => {
-    const element = dockRef.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width ?? element.getBoundingClientRect().width;
-      setDockWidth((current) => Math.abs(current - width) >= 2 ? width : current);
-    });
-    observer.observe(element);
-    setDockWidth(element.getBoundingClientRect().width);
-    return () => observer.disconnect();
-  }, [resolvedMode]);
 
   useEffect(() => { setSelectedDayDate(null); }, [weekOffset]);
 
@@ -91,7 +76,7 @@ function WorkspaceTelemetryBarComponent({ activeModule, workspaceName, tasks, pr
   const milestoneProgressDetail = telemetry.totalMilestones
     ? `${telemetry.completedMilestones} / ${telemetry.totalMilestones} COMPLETED`
     : "NO ACTIVE MILESTONES";
-  const missionGauges = <div className={`tw-mission-gauges ${widthClass}`} aria-label="Mission gauges" data-gauges-minimized={settings.weeklyGaugeMinimized && settings.milestoneGaugeMinimized}>
+  const missionGauges = <div className="tw-mission-gauges" aria-label="Mission gauges" data-gauges-minimized={settings.weeklyGaugeMinimized && settings.milestoneGaugeMinimized}>
     <section className={`tw-mission-gauge-panel tw-mission-gauge-panel--weekly ${settings.weeklyGaugeMinimized ? "is-minimized" : "is-expanded"}`} aria-label="Weekly delivery gauge">
       <div className="tw-mission-gauge-panel-heading">
         <span>TASK TELEMETRY</span>
@@ -113,7 +98,7 @@ function WorkspaceTelemetryBarComponent({ activeModule, workspaceName, tasks, pr
   </div>;
 
   if (resolvedMode === "minimized") {
-    return <div className="tw-telemetry-stack">{missionGauges}<div ref={dockRef} className={`tw-telemetry-dock is-minimized ${widthClass} ${focusIsActive ? "has-running-pomodoro" : ""}`} aria-label="Workspace telemetry minimized">
+    return <div className="tw-telemetry-stack">{missionGauges}<div className={`tw-telemetry-dock is-minimized ${focusIsActive ? "has-running-pomodoro" : ""}`} aria-label="Workspace telemetry minimized">
       <button type="button" className="tw-telemetry-minimized-brand" onClick={() => setMode("expanded")} title="Expand Workspace Telemetry"><span className="tw-telemetry-live-dot"/> WORKSPACE TELEMETRY</button>
       <div className="tw-telemetry-minimized-time"><strong>{clock}</strong><span>LOCAL TIME</span></div>
       <div className="tw-telemetry-minimized-week"><strong>{Math.round(telemetry.actualWeekProgress)}%</strong><span>WEEK</span></div>
@@ -124,7 +109,7 @@ function WorkspaceTelemetryBarComponent({ activeModule, workspaceName, tasks, pr
   }
 
   if (resolvedMode === "compact") {
-    return <div className="tw-telemetry-stack">{missionGauges}<div ref={dockRef} className={`tw-telemetry-dock is-compact ${widthClass} ${focusIsActive ? "has-running-pomodoro" : ""}`} aria-label="Workspace telemetry compact">
+    return <div className="tw-telemetry-stack">{missionGauges}<div className={`tw-telemetry-dock is-compact ${focusIsActive ? "has-running-pomodoro" : ""}`} aria-label="Workspace telemetry compact">
       <div className="tw-telemetry-compact-identity"><span className="tw-telemetry-live-dot"/><span>WORKSPACE TELEMETRY</span>{focusIsActive && <b className="tw-telemetry-focus-live-badge">FOCUS</b>}</div>
       <button type="button" className="tw-telemetry-compact-clock" onClick={() => onNavigate("time")} title="Open Time Tracking"><strong>{clock}</strong><small>LOCAL TIME</small></button>
       <button type="button" className="tw-telemetry-compact-metric" onClick={() => onNavigate("tasks")}><strong>{Math.round(telemetry.actualWeekProgress)}%</strong><small>WEEK ELAPSED</small></button>
@@ -139,7 +124,7 @@ function WorkspaceTelemetryBarComponent({ activeModule, workspaceName, tasks, pr
     </div></div>;
   }
 
-  return <div className="tw-telemetry-stack">{missionGauges}<div ref={dockRef} className={`tw-telemetry-dock is-expanded ${weekOffset < 0 ? "is-historical-week" : "is-current-week"} ${widthClass} ${focusIsActive ? "has-running-pomodoro" : ""} ${weeklyTargetReached ? "is-week-target-complete" : ""} ${goalTargetReached ? "is-goal-target-complete" : ""} ${milestoneIsImminent ? "has-imminent-milestone" : ""} ${telemetry.activeProjects === 0 ? "has-no-active-projects" : ""}`} aria-label="Workspace telemetry" role="region" data-focus-active={focusIsActive} data-week-offset={weekOffset} data-milestone-imminent={milestoneIsImminent} data-week-target-reached={weeklyTargetReached} data-goal-target-reached={goalTargetReached}>
+  return <div className="tw-telemetry-stack">{missionGauges}<div className={`tw-telemetry-dock is-expanded ${weekOffset < 0 ? "is-historical-week" : "is-current-week"} ${focusIsActive ? "has-running-pomodoro" : ""} ${weeklyTargetReached ? "is-week-target-complete" : ""} ${goalTargetReached ? "is-goal-target-complete" : ""} ${milestoneIsImminent ? "has-imminent-milestone" : ""} ${telemetry.activeProjects === 0 ? "has-no-active-projects" : ""}`} aria-label="Workspace telemetry" role="region" data-focus-active={focusIsActive} data-week-offset={weekOffset} data-milestone-imminent={milestoneIsImminent} data-week-target-reached={weeklyTargetReached} data-goal-target-reached={goalTargetReached}>
     <div className="tw-telemetry-side tw-telemetry-task-side">
       <div className="tw-telemetry-side-heading"><span>TASK TELEMETRY</span><span className="tw-telemetry-side-index">01</span></div>
       <button type="button" className="tw-telemetry-primary-metric" onClick={() => onNavigate("analytics")} title="Open Analytics">

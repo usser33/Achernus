@@ -51,8 +51,8 @@ test("Mission Gauges can be minimized independently and retain backwards-compati
 test("Mission Gauge floating panels are responsive, keyboard accessible and respect reduced motion", async () => {
   const css = await read("src/styles/workspace-telemetry.css");
   const component = await read("src/app/WorkspaceTelemetryBar.tsx");
-  assert.match(css, /\.tw-mission-gauges\.is-width-small/);
-  assert.match(css, /\.tw-mission-gauges\.is-width-narrow/);
+  assert.match(css, /@container tw-telemetry \(max-width: 659px\)/);
+  assert.match(css, /@container tw-telemetry \(min-width: 660px\) and \(max-width: 899px\)/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(component, /aria-expanded=\{!settings\.weeklyGaugeMinimized\}/);
   assert.match(component, /className=\{`tw-mission-gauge/);

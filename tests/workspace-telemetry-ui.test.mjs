@@ -58,7 +58,7 @@ test("telemetry dock reserves layout space and adapts responsively instead of co
   assert.match(css, /\.tw-telemetry-dock\.is-expanded/);
   assert.match(css, /\.tw-telemetry-dock\.is-compact/);
   assert.match(css, /\.tw-telemetry-dock\.is-minimized/);
-  assert.match(css, /@media \(max-width: 820px\)/);
+  assert.match(css, /@container tw-telemetry \(max-width: 820px\)/);
   assert.match(layout, /\.tw-content\s*\{[^}]*flex:\s*1/);
   assert.match(build, /src\/styles\/workspace-telemetry\.css/);
 });
@@ -136,14 +136,19 @@ test("telemetry adds restrained motion and respects reduced-motion settings with
   assert.match(css, /animation:\s*none\s*!important/);
 });
 
-test("telemetry adapts to its measured dock width rather than only the Obsidian window width", async () => {
+test("telemetry responds to the stable Obsidian pane container without observing its own responsive dock", async () => {
   const component = await read("src/app/WorkspaceTelemetryBar.tsx");
   const css = await read("src/styles/workspace-telemetry.css");
-  assert.match(component, /new ResizeObserver/);
-  assert.match(component, /is-width-small/);
-  assert.match(component, /is-width-narrow/);
-  assert.match(css, /\.tw-telemetry-dock\.is-width-narrow\.is-expanded/);
-  assert.match(css, /\.tw-telemetry-dock\.is-width-small\.is-expanded/);
+  assert.match(component, /className="tw-telemetry-stack"/);
+  assert.doesNotMatch(component, /ResizeObserver|dockRef|dockWidth|widthClass/);
+  assert.match(css, /\.tw-telemetry-stack\s*\{[^}]*container-name:\s*tw-telemetry;[^}]*container-type:\s*inline-size/s);
+  assert.match(css, /@container tw-telemetry \(max-width: 1120px\)/);
+  assert.match(css, /@container tw-telemetry \(max-width: 820px\)/);
+  assert.match(css, /@container tw-telemetry \(max-width: 560px\)/);
+  assert.match(css, /@container tw-telemetry \(min-width: 900px\) and \(max-width: 1119px\)/);
+  assert.match(css, /@container tw-telemetry \(min-width: 660px\) and \(max-width: 899px\)/);
+  assert.match(css, /@container tw-telemetry \(max-width: 659px\)/);
+  assert.doesNotMatch(css, /\.tw-telemetry-(?:dock|gauges)\.is-width-(?:small|narrow|medium)/);
 });
 
 
