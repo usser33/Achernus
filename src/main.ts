@@ -78,11 +78,6 @@ export default class TaskWorkspacePlugin extends Plugin {
     if (savedPluginData?.workspaceSkin !== workspaceSkin) {
       await savePluginDataPatch({ workspaceSkin });
     }
-    // Persist the initial choice so the first-run Emerald default remains stable
-    // after the database namespace is written on the first launch.
-    if (savedPluginData?.workspaceSkin !== workspaceSkin) {
-      await savePluginDataPatch({ workspaceSkin });
-    }
     const saveAppearanceSettings = async (settings: AppearanceSettings): Promise<void> => {
       const previousBackground = appearanceSettings.customBackgroundPath;
       const normalized = normalizeAppearanceSettings(settings);

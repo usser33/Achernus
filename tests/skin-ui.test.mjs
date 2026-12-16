@@ -54,3 +54,23 @@ test("the standalone stylesheet builder includes the Emerald Citadel skin", () =
   assert.match(build, /src\/styles\/skins\/emerald-citadel\.css/);
   assert.match(selectorCss, /\.tw-appearance-skins-grid/);
 });
+
+
+test("skin cards expose an explicit, accessible apply action and report active or applying state", () => {
+  assert.match(view, /className="tw-appearance-skin-apply"/);
+  assert.match(view, /onClick=\{\(\) => void selectSkin\(skin\.id\)\}/);
+  assert.match(view, /disabled=\{savingSkin !== null\}/);
+  assert.match(view, /const skinChangeInProgress = useRef\(false\)/);
+  assert.match(view, /skinChangeInProgress\.current\) return/);
+  assert.match(view, /aria-label=\{`Apply \$\{skin\.name\} skin`\}/);
+  assert.match(view, /Currently active/);
+  assert.match(view, /Applying…/);
+  assert.match(view, /aria-live="polite"/);
+  assert.doesNotMatch(view, /<button[^>]*tw-appearance-skin-card/);
+});
+
+test("skin apply actions have visible keyboard focus and disabled states", () => {
+  assert.match(selectorCss, /\.tw-appearance-skin-apply:hover:not\(:disabled\)/);
+  assert.match(selectorCss, /\.tw-appearance-skin-apply:focus-visible/);
+  assert.match(selectorCss, /\.tw-appearance-skin-apply:disabled/);
+});

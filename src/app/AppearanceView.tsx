@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { WORKSPACE_SKINS, type WorkspaceSkinId } from "../domain/skins/skin-registry.mjs";
 import {
   APPEARANCE_PRESETS,
@@ -41,11 +41,13 @@ export function AppearanceView({ value, savedValue, activeSkin, onSelectSkin, ba
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [savingSkin, setSavingSkin] = useState<WorkspaceSkinId | null>(null);
+  const skinChangeInProgress = useRef(false);
   const [skinError, setSkinError] = useState<string | null>(null);
   const dirty = !appearanceSettingsEqual(value, savedValue);
 
   const selectSkin = async (skinId: WorkspaceSkinId) => {
-    if (skinId === activeSkin || savingSkin) return;
+    if (skinId === activeSkin || skinChangeInProgress.current) return;
+    skinChangeInProgress.current = true;
     setSavingSkin(skinId);
     setSkinError(null);
     try {
@@ -53,6 +55,7 @@ export function AppearanceView({ value, savedValue, activeSkin, onSelectSkin, ba
     } catch (cause) {
       setSkinError(cause instanceof Error ? cause.message : "The visual skin could not be saved.");
     } finally {
+      skinChangeInProgress.current = false;
       setSavingSkin(null);
     }
   };
@@ -123,18 +126,43 @@ export function AppearanceView({ value, savedValue, activeSkin, onSelectSkin, ba
           <div><h2>Visual skins</h2><p>Change the workspace identity without changing your projects, tasks or data.</p></div>
           <span className="tw-appearance-background-status">{activeSkin === "emerald-citadel" ? "DEFAULT SKIN ACTIVE" : "ALTERNATIVE IDENTITY"}</span>
         </div>
-        <div className="tw-appearance-skins-grid">
-          {WORKSPACE_SKINS.map((skin) => (
-            <button key={skin.id} type="button" className={`tw-appearance-skin-card ${activeSkin === skin.id ? "is-active" : ""}`} onClick={() => void selectSkin(skin.id)} disabled={savingSkin !== null}>
-              <span className="tw-appearance-skin-preview" data-skin-preview={skin.id} aria-hidden="true">
-                <i /><i /><i /><b />
-              </span>
-              <span className="tw-appearance-skin-copy"><strong>{skin.name}</strong><small>{skin.description}</small></span>
-              <span className={`tw-appearance-skin-edition ${skin.experimental ? "is-experimental" : ""}`}>{skin.edition}</span>
-              {activeSkin === skin.id && <span className="tw-appearance-skin-selected">✓ Active</span>}
-              {savingSkin === skin.id && <span className="tw-appearance-skin-selected">Applying…</span>}
-            </button>
-          ))}
+        <div className="tw-appearance-skins-grid" aria-label="Available visual skins">
+          {WORKSPACE_SKINS.map((skin) => {
+            const active = activeSkin === skin.id;
+            const applying = savingSkin === skin.id;
+            return (
+              <article
+                key={skin.id}
+                className={`tw-appearance-skin-card ${active ? "is-active" : ""}`}
+                aria-current={active ? "true" : undefined}
+                aria-busy={applying}
+              >
+                <span className="tw-appearance-skin-preview" data-skin-preview={skin.id} aria-hidden="true">
+                  <i /><i /><i /><b />
+                </span>
+                <span className="tw-appearance-skin-copy">
+                  <strong>{skin.name}</strong>
+                  <small>{skin.description}</small>
+                  <span className={`tw-appearance-skin-edition ${skin.experimental ? "is-experimental" : ""}`}>{skin.edition}</span>
+                </span>
+                <div className="tw-appearance-skin-actions" aria-live="polite">
+                  {active ? (
+                    <span className="tw-appearance-skin-selected"><span aria-hidden="true">✓</span> Currently active</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="tw-appearance-skin-apply"
+                      onClick={() => void selectSkin(skin.id)}
+                      disabled={savingSkin !== null}
+                      aria-label={`Apply ${skin.name} skin`}
+                    >
+                      {applying ? "Applying…" : "Apply skin"}
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
         <p className="tw-appearance-skin-note">Each skin supplies its own visual identity. Your saved custom palette is preserved and returns automatically when you switch back to the silver-black Achernus identity.</p>
         {skinError && <p className="tw-appearance-skin-error" role="alert">{skinError}</p>}

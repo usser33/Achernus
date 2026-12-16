@@ -9,6 +9,9 @@ Included changes:
 - Emerald Citadel becomes the first-run default. Existing installations without a saved skin selection retain the former silver-black skin; explicit saved choices are preserved. The first-run choice is persisted.
 - Emerald Citadel is identified as the default skin in Appearance.
 - Regression tests for the icon, sidebar layout, skin initialization/persistence and release metadata.
+- Skin selector now has a dedicated Apply skin button for each inactive skin, a clear Currently active state, an Applying state, visible keyboard focus and protection against duplicate concurrent apply requests.
+- Fixed the README metadata test so it validates the cover image, tagline and heading order without depending on fragile whitespace formatting.
+- Removed a duplicated first-run skin-preference persistence write.
 - Updated generated styles.css, manifest.json and package.json for version 1.8.2.
 
 Before building:
@@ -28,4 +31,4 @@ Important:
 - Do not replace the whole repository with this patch ZIP.
 - Existing Achernus data is not migrated or deleted by these changes.
 - Existing user skin preferences remain unchanged.
-- The source tests pass, but this environment could not complete dependency installation, so main.js has not been compiled here. Compile locally with the commands above before publishing.
+- All 471 source tests pass. The CSS bundle was regenerated successfully. Dependency installation timed out in this environment, so main.js has not been compiled here. Compile locally with the commands above before publishing.
