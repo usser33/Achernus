@@ -33,7 +33,7 @@ test("the active skin is applied as a root data attribute and the atmosphere lay
 });
 
 test("Global Appearance identifies Emerald Citadel as the default skin and preserves selection", () => {
-  assert.match(view, /WORKSPACE_SKINS\.map/);
+  assert.match(view, /SKIN_SELECTOR_ENTRIES\.map/);
   assert.match(view, /onSelectSkin\(skinId\)/);
   assert.match(view, /DEFAULT SKIN ACTIVE/);
   assert.match(view, /Visual skins/);

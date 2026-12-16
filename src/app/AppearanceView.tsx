@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { WORKSPACE_SKINS, type WorkspaceSkinId } from "../domain/skins/skin-registry.mjs";
+import { SKIN_SELECTOR_ENTRIES, type WorkspaceSkinId } from "../domain/skins/skin-registry.mjs";
 import {
   APPEARANCE_PRESETS,
   DEFAULT_APPEARANCE_SETTINGS,
@@ -127,7 +127,32 @@ export function AppearanceView({ value, savedValue, activeSkin, onSelectSkin, ba
           <span className="tw-appearance-background-status">{activeSkin === "emerald-citadel" ? "DEFAULT SKIN ACTIVE" : "ALTERNATIVE IDENTITY"}</span>
         </div>
         <div className="tw-appearance-skins-grid" aria-label="Available visual skins">
-          {WORKSPACE_SKINS.map((skin) => {
+          {SKIN_SELECTOR_ENTRIES.map((skin) => {
+            if ("locked" in skin && skin.locked) {
+              return (
+                <article
+                  key={skin.id}
+                  className="tw-appearance-skin-card is-locked"
+                  aria-disabled="true"
+                  aria-label={`${skin.name} skin, locked and coming soon`}
+                  data-skin-option={skin.id}
+                >
+                  <span className="tw-appearance-skin-preview" data-skin-preview={skin.id} aria-hidden="true">
+                    <i /><i /><i /><b />
+                    <span className="tw-appearance-skin-lock-mark">🔒</span>
+                  </span>
+                  <span className="tw-appearance-skin-copy">
+                    <strong>{skin.name}</strong>
+                    <small>{skin.description}</small>
+                    <span className="tw-appearance-skin-edition is-coming-soon">{skin.edition}</span>
+                  </span>
+                  <div className="tw-appearance-skin-actions" aria-live="polite">
+                    <span className="tw-appearance-skin-locked-label"><span aria-hidden="true">🔒</span> Locked · Coming soon</span>
+                  </div>
+                </article>
+              );
+            }
+
             const active = activeSkin === skin.id;
             const applying = savingSkin === skin.id;
             return (
@@ -136,6 +161,7 @@ export function AppearanceView({ value, savedValue, activeSkin, onSelectSkin, ba
                 className={`tw-appearance-skin-card ${active ? "is-active" : ""}`}
                 aria-current={active ? "true" : undefined}
                 aria-busy={applying}
+                data-skin-option={skin.id}
               >
                 <span className="tw-appearance-skin-preview" data-skin-preview={skin.id} aria-hidden="true">
                   <i /><i /><i /><b />

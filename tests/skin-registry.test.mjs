@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_WORKSPACE_SKIN, LEGACY_DEFAULT_WORKSPACE_SKIN, WORKSPACE_SKINS, getInitialWorkspaceSkin, getWorkspaceSkin, normalizeWorkspaceSkin } from "../src/domain/skins/skin-registry.mjs";
+import { DEFAULT_WORKSPACE_SKIN, LEGACY_DEFAULT_WORKSPACE_SKIN, WORKSPACE_SKINS, SKIN_SELECTOR_ENTRIES, getInitialWorkspaceSkin, getWorkspaceSkin, normalizeWorkspaceSkin } from "../src/domain/skins/skin-registry.mjs";
 
 test("new installs default to Emerald Citadel", () => {
   assert.equal(DEFAULT_WORKSPACE_SKIN, "emerald-citadel");
@@ -41,4 +41,15 @@ test("first-run skin selection is persisted so namespace creation does not reset
   const main = await readFile(new URL("../src/main.ts", import.meta.url), "utf8");
   assert.match(main, /getInitialWorkspaceSkin\(savedPluginData\?\.workspaceSkin, isFirstInstall\)/);
   assert.match(main, /if \(savedPluginData\?\.workspaceSkin !== workspaceSkin\) \{\s*await savePluginDataPatch\(\{ workspaceSkin \}\);/);
+});
+
+
+test("Amethyst is advertised in the selector but cannot be selected or persisted", () => {
+  const amethyst = SKIN_SELECTOR_ENTRIES.find((skin) => skin.id === "amethyst");
+  assert.ok(amethyst, "Amethyst should appear in the skin selector");
+  assert.equal(amethyst.locked, true);
+  assert.equal(amethyst.edition, "COMING SOON");
+  assert.equal(WORKSPACE_SKINS.some((skin) => skin.id === "amethyst"), false);
+  assert.equal(normalizeWorkspaceSkin("amethyst"), DEFAULT_WORKSPACE_SKIN);
+  assert.equal(getInitialWorkspaceSkin("amethyst", false), DEFAULT_WORKSPACE_SKIN);
 });

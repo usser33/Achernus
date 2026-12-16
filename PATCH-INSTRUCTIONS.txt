@@ -1,34 +1,33 @@
-ACHERNUS 1.8.2 — SOURCE PATCH
+ACHERNUS 1.8.2 — AMETHYST LOCKED SKIN PREVIEW PATCH
 
-This is a merge patch for the existing Achernus repository, not a complete project archive.
+This is an incremental source patch for the existing Achernus repository, not a complete project archive.
 Extract the ZIP into the root of the current Achernus repository and preserve the folder structure. Allow the included files to replace files at the same paths.
 
-Included changes:
-- Obsidian ribbon and workspace view use the Lucide "castle" icon.
-- Standard silver-black skin sidebar layout: the workspace shell is clipped to the host viewport, the navigation region scrolls independently, and the lower status footer remains anchored.
-- Emerald Citadel becomes the first-run default. Existing installations without a saved skin selection retain the former silver-black skin; explicit saved choices are preserved. The first-run choice is persisted.
-- Emerald Citadel is identified as the default skin in Appearance.
-- Regression tests for the icon, sidebar layout, skin initialization/persistence and release metadata.
-- Skin selector now has a dedicated Apply skin button for each inactive skin, a clear Currently active state, an Applying state, visible keyboard focus and protection against duplicate concurrent apply requests.
-- Fixed the README metadata test so it validates the cover image, tagline and heading order without depending on fragile whitespace formatting.
-- Removed a duplicated first-run skin-preference persistence write.
-- Updated generated styles.css, manifest.json and package.json for version 1.8.2.
+Included changes from the integrated 1.8.2 patch:
+- Obsidian ribbon and workspace-view icon use Lucide "castle".
+- Standard silver-black sidebar layout keeps the lower footer anchored while navigation scrolls independently.
+- Emerald Citadel is the first-run default; existing installations and saved skin preferences are preserved.
+- Global Appearance has explicit Apply skin controls, active/applying states, visible keyboard focus and protection from duplicate apply operations.
+- README metadata regression test checks semantic content and order rather than brittle whitespace.
+- Amethyst now appears as a third visual-skin entry with a violet preview, lock indicator and "COMING SOON" status.
+- Amethyst is display-only: it is deliberately excluded from WORKSPACE_SKINS and from the valid persisted-skin IDs. It cannot be applied through the UI or activated by storing "amethyst" as a preference. Its actual visual theme assets and implementation are not included; this is a future-release placeholder.
+- Updated generated styles.css and regression tests.
 
-Before building:
-1. Open PowerShell in the repository root.
-2. Run: npm.cmd install
-3. Run: npm.cmd test
-4. Run: npm.cmd run build
+Before building, run from the repository root in Windows PowerShell:
+1. npm.cmd install
+2. npm.cmd test
+3. npm.cmd run build
 
-The package-lock.json is intentionally not included: keep the lockfile from your current repository and let npm.cmd install synchronize it with package.json.
+The package-lock.json is intentionally not included. Keep the repository's lockfile and let npm.cmd install synchronize it with package.json.
 
 Release files:
 - Use the freshly generated main.js.
-- Use the included manifest.json (it retains the existing PayPal fundingUrl).
-- Use the freshly generated styles.css (the included copy is already generated from the patched CSS sources).
+- Use the included manifest.json (version 1.8.2; preserves the configured fundingUrl).
+- Use the included generated styles.css or regenerate it with npm.cmd run build.
 
 Important:
 - Do not replace the whole repository with this patch ZIP.
-- Existing Achernus data is not migrated or deleted by these changes.
+- Existing Achernus task, project, notes, CRM, scheduling and time-tracking data is not migrated or deleted.
 - Existing user skin preferences remain unchanged.
-- All 471 source tests pass. The CSS bundle was regenerated successfully. Dependency installation timed out in this environment, so main.js has not been compiled here. Compile locally with the commands above before publishing.
+- The full source test suite passes 472 tests (0 failures).
+- The CSS bundle was regenerated. main.js must be compiled locally with npm.cmd run build before publishing; it has not been compiled in this packaging environment.

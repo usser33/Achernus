@@ -20,6 +20,21 @@ export const WORKSPACE_SKINS = Object.freeze([
   })
 ]);
 
+// Display-only entries can appear in the selector without becoming valid
+// persisted skin IDs or being accepted by normalizeWorkspaceSkin().
+export const SKIN_SELECTOR_ENTRIES = Object.freeze([
+  ...WORKSPACE_SKINS,
+  Object.freeze({
+    id: "amethyst",
+    name: "Amethyst",
+    edition: "COMING SOON",
+    description: "A future violet identity planned for a later Achernus update.",
+    preview: Object.freeze(["#0b0713", "#21142f", "#7853a8", "#c49af5"]),
+    experimental: false,
+    locked: true
+  })
+]);
+
 const VALID_SKINS = new Set(WORKSPACE_SKINS.map((skin) => skin.id));
 
 export function normalizeWorkspaceSkin(value) {

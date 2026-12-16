@@ -5055,6 +5055,57 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 
 .tw-appearance-skin-note { margin: 10px 0 0; color: var(--tw-text-muted); font-size: 8px; line-height: 1.5; }
 
+/* Future skins remain visible as previews, but are explicitly non-interactive. */
+.tw-appearance-skin-card.is-locked {
+  border-color: rgba(167, 125, 219, .34);
+  background: linear-gradient(145deg, rgba(57, 36, 78, .20), var(--tw-surface) 68%);
+  cursor: not-allowed;
+}
+.tw-appearance-skin-preview[data-skin-preview="amethyst"] {
+  background: linear-gradient(90deg, #0c0714 0 24%, #21142f 24% 100%);
+  border-color: rgba(177, 135, 224, .58);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, .78);
+}
+.tw-appearance-skin-preview[data-skin-preview="amethyst"] > i { background: rgba(190, 151, 234, .23); }
+.tw-appearance-skin-preview[data-skin-preview="amethyst"] > i:nth-child(2) {
+  background: linear-gradient(135deg, rgba(106, 66, 145, .78), rgba(18, 10, 28, .96));
+  border: 1px solid rgba(190, 151, 234, .48);
+}
+.tw-appearance-skin-preview[data-skin-preview="amethyst"] > i:nth-child(3) { background: rgba(178, 130, 231, .20); }
+.tw-appearance-skin-preview[data-skin-preview="amethyst"] > b {
+  background: #c49af5;
+  box-shadow: 0 0 10px rgba(196, 154, 245, .65);
+}
+.tw-appearance-skin-lock-mark {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border: 1px solid rgba(214, 184, 244, .42);
+  border-radius: 50%;
+  background: rgba(14, 9, 21, .88);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .36);
+  font-size: 12px;
+}
+.tw-appearance-skin-edition.is-coming-soon {
+  color: #d4b2f5;
+  border-color: rgba(177, 135, 224, .38);
+  background: rgba(121, 77, 161, .13);
+}
+.tw-appearance-skin-locked-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c7a7e8;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .025em;
+  cursor: not-allowed;
+}
+
 /* ===== src/styles/skins/emerald-citadel.css ===== */
 /* ==========================================================================\n   ACHERNUS SKIN: EMERALD CITADEL\n   Isolated experimental visual layer. No business logic or semantic task\n   states are changed here. Every selector is scoped to the skin attribute.\n   ========================================================================== */
 .tw-root[data-skin="emerald-citadel"] {
