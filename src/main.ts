@@ -210,7 +210,7 @@ export default class TaskWorkspacePlugin extends Plugin {
       (leaf) => new TaskWorkspaceView(leaf, taskService, projectService, projectWorkspaceService, vaultNotesService, boardService, timeTrackingService, dashboardService, activityHistoryService, dataHealthService, crmService, globalGoalsService, writingRhythmService, appearanceSettings, workspaceSkin, saveWorkspaceSkin, saveAppearanceSettings, workspaceTelemetrySettings, saveWorkspaceTelemetrySettings, astronomyLocation, saveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, customBackgroundUrl, uploadAppearanceBackground, deleteAppearanceBackground)
     );
 
-    this.addRibbonIcon("check-square", "Open Achernus", () => {
+    this.addRibbonIcon("castle", "Open Achernus", () => {
       void this.activateWorkspace();
     });
 
