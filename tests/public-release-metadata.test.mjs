@@ -47,9 +47,9 @@ test("public README opens with the Achernus identity and documents the workspace
   const introduction = normalizedReadme.split(/^##\s+/m, 1)[0];
   assert.match(normalizedReadme, /^# Achernus(?:\r?\n|$)/);
 
-  const coverMatch = introduction.match(/!\[[^\]]*Achernus[^\]]*\]\(docs\/achernus-cover\.jpg\)/);
+  const coverMatch = introduction.match(/!\[[^\]]*Achernus[^\]]*\]\(docs\/000\.png\)/);
   const taglineMatch = introduction.match(/\*\*Next-generation\*\*/);
-  assert.ok(coverMatch, "README introduction must include docs/achernus-cover.jpg with Achernus alt text");
+  assert.ok(coverMatch, "README introduction must include docs/000.png with Achernus alt text");
   assert.ok(taglineMatch, "README introduction must include the **Next-generation** tagline");
   assert.ok(coverMatch.index < taglineMatch.index, "README cover should appear before the tagline");
 
