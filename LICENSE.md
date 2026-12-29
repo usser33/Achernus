@@ -1,6 +1,6 @@
 # ACHERNUS RESTRICTED-USE LICENSE (ARUL)
  
-**Proposed copyright notice:** `Copyright © 2026 usser33. All rights reserved.`  
+**Copyright notice:** `Copyright © 2026 usser33. All rights reserved.`  
 **Applies to:** Only Achernus versions that are expressly distributed under this license. See Section 9 for previously released versions.
 
 ## 1. Definitions
