@@ -321,4 +321,4 @@ Third-party code and inspiration are documented in [THIRD_PARTY_NOTICES.md](./TH
 
 ## Development status
 
-Current source version: **1.8.5**. Achernus is actively developed, and future releases may add features, refine interfaces, or change compatibility. Back up your vault and Achernus workspace before installing development builds or upgrading between pre-release packages.
+Current source version: **1.8.6**. Achernus is actively developed, and future releases may add features, refine interfaces, or change compatibility. Back up your vault and Achernus workspace before installing development builds or upgrading between pre-release packages.
