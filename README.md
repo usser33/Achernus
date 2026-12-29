@@ -1,6 +1,6 @@
 # Achernus
 
-![Achernus: Next-generation workspace for Obsidian](docs/000.pn'g)
+![Achernus: Next-generation workspace for Obsidian](docs/000.png)
 
 [![Latest Release](https://img.shields.io/github/v/release/usser33/Achernus?display_name=tag&style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
 [![Downloads](https://img.shields.io/github/downloads/usser33/Achernus/total?style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
