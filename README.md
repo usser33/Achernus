@@ -1,6 +1,6 @@
 # Achernus
 
-![Achernus: Next-generation workspace for Obsidian](docs/achernus-cover.jpg)
+![Achernus: Next-generation workspace for Obsidian](docs/000.jpg)
 
 [![Latest Release](https://img.shields.io/github/v/release/usser33/Achernus?display_name=tag&style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
 [![Downloads](https://img.shields.io/github/downloads/usser33/Achernus/total?style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
@@ -12,31 +12,93 @@
 
 ## Screenshots
 
-![Achernus Dashboard](docs/Screenshot1.jpeg)
+![Achernus Dashboard](docs/111.png)
 
-![Achernus Workspace](docs/Screenshot2.jpeg)
+![Achernus Dashboard](docs/222.png)
 
-![Achernus Workspace](docs/1.png)
+![Achernus Dashboard](docs/333.png)
 
-![Achernus Workspace](docs/2.png)
+![Achernus Dashboard](docs/444.png)
 
-![Achernus Workspace](docs/3.png)
+![Achernus Dashboard](docs/555.png)
 
-![Achernus Workspace](docs/4.png)
+![Achernus Dashboard](docs/666.png)
 
-![Achernus Workspace](docs/5.png)
+![Achernus Dashboard](docs/777.png)
 
-![Achernus Workspace](docs/6.png)
+![Achernus Dashboard](docs/888.png)
 
-![Achernus Workspace](docs/7.png)
+![Achernus Dashboard](docs/999.png)
 
-![Achernus Workspace](docs/8.png)
+![Achernus Dashboard](docs/1000.png)
 
-![Achernus Workspace](docs/9.png)
+![Achernus Dashboard](docs/1111.png)
 
-![Achernus Workspace](docs/10.png)
+![Achernus Dashboard](docs/1222.png)
 
-![Achernus Workspace](docs/11.png)
+![Achernus Dashboard](docs/1333.png)
+
+![Achernus Dashboard](docs/1444.png)
+
+![Achernus Dashboard](docs/1555.png)
+
+![Achernus Dashboard](docs/1666.png)
+
+![Achernus Dashboard](docs/1777.png)
+
+![Achernus Dashboard](docs/1888.png)
+
+![Achernus Dashboard](docs/1999.png)
+
+![Achernus Dashboard](docs/2000.png)
+
+![Achernus Dashboard](docs/2111.png)
+
+![Achernus Dashboard](docs/2222.png)
+
+![Achernus Dashboard](docs/2333.png)
+
+![Achernus Dashboard](docs/2444.png)
+
+![Achernus Dashboard](docs/2555.png)
+
+![Achernus Dashboard](docs/2666.png)
+
+![Achernus Dashboard](docs/2777.png)
+
+![Achernus Dashboard](docs/2888.png)
+
+![Achernus Dashboard](docs/2999.png)
+
+![Achernus Dashboard](docs/3000.png)
+
+![Achernus Dashboard](docs/3111.png)
+
+![Achernus Dashboard](docs/3222.png)
+
+![Achernus Dashboard](docs/3333.png)
+
+![Achernus Dashboard](docs/3444.png)
+
+![Achernus Dashboard](docs/3555.png)
+
+![Achernus Dashboard](docs/3666.png)
+
+![Achernus Dashboard](docs/3777.png)
+
+![Achernus Dashboard](docs/3888.png)
+
+![Achernus Dashboard](docs/3999.png)
+
+![Achernus Dashboard](docs/4000.png)
+
+![Achernus Dashboard](docs/4111.png)
+
+![Achernus Dashboard](docs/4222.png)
+
+![Achernus Dashboard](docs/4333.png)
+
+![Achernus Dashboard](docs/4444.png)
 
 Achernus combines task and project management, knowledge workflows, CRM, time tracking, dashboards, and analytics while keeping its workspace records in your local Obsidian installation.
 
