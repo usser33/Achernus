@@ -266,7 +266,7 @@ CRM reports cover pipeline value and stage distribution, weighted forecasts, dea
 
 ### Community Plugins
 
-After Achernus is accepted into the Obsidian Community Plugins directory:
+Achernus is available in the Obsidian Community Plugins directory:
 
 1. Open **Settings → Community plugins → Browse**.
 2. Search for **Achernus**.
@@ -303,13 +303,13 @@ The production build generates `main.js` and the standalone `styles.css` in the 
 
 ## Compatibility
 
-- Minimum Obsidian version declared by the manifest: **1.5.0**.
+- Minimum Obsidian version declared by the manifest: **1.7.2**.
 - `isDesktopOnly` is `false`; the manifest does not restrict installation to desktop.
 - Responsive layouts and reduced-motion handling are included. Verify the current release on the Obsidian versions and devices you use before relying on it for critical work.
 
 ## License
 
-Achernus is distributed under the [ARUL License](./ACHERNUS-RESTRICTED-USE-LICENSE-DRAFT). See the license file for the full permission and attribution terms.
+Achernus is distributed under the [ARUL License](./LICENSE.md). See the license file for the full permission and attribution terms.
 
 Third-party code and inspiration are documented in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md); separate third-party license notices remain in their respective folders.
 
