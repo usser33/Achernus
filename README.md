@@ -1,6 +1,6 @@
 # Achernus
 
-![Achernus: Next-generation workspace for Obsidian](docs/000.png)
+![Achernus: Next-generation workspace for Obsidian](docs/000.pn'g)
 
 [![Latest Release](https://img.shields.io/github/v/release/usser33/Achernus?display_name=tag&style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
 [![Downloads](https://img.shields.io/github/downloads/usser33/Achernus/total?style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
@@ -309,7 +309,7 @@ The production build generates `main.js` and the standalone `styles.css` in the 
 
 ## License
 
-Achernus is distributed under the [MIT License](./LICENSE). See the license file for the full permission and attribution terms.
+Achernus is distributed under the [ARUL License](./ACHERNUS-RESTRICTED-USE-LICENSE-DRAFT). See the license file for the full permission and attribution terms.
 
 Third-party code and inspiration are documented in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md); separate third-party license notices remain in their respective folders.
 
