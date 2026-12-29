@@ -157,7 +157,7 @@ Project workspaces also support project colors and cover images, plus progress a
 - Calendar month, week, and day views for scheduled tasks.
 - Navigate date ranges and filter by project, status, and priority.
 - Drag tasks from the unscheduled list onto calendar dates to schedule them.
-- Create tasks directly on a selected date and ' existing tasks from calendar entries.
+- Create tasks directly on a selected date and existing tasks from calendar entries.
 - A Gantt timeline with day, week, and month scales; date-aware task bars; task groups; and an unscheduled-task area. Drag tasks onto the timeline, move existing bars, or resize their start and due dates directly on the chart.
 
 ### 6. Global Goals and milestones
