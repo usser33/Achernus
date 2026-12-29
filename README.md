@@ -5,6 +5,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/usser33/Achernus?display_name=tag&style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
 [![Downloads](https://img.shields.io/github/downloads/usser33/Achernus/total?style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
 [![Stars](https://img.shields.io/github/stars/usser33/Achernus?style=for-the-badge&logo=github)](https://github.com/usser33/Achernus)
+[![License](https://img.shields.io/badge/license-proprietary-7C3AED?style=for-the-badge)](LICENSE.md)
 [![Obsidian](https://img.shields.io/badge/Obsidian-1.7.2%2B-7C3AED?style=for-the-badge&logo=obsidian)](https://obsidian.md)
 
 **Next-generation** plugin, an all-in-one, local-first operations workspace for Obsidian. Plan projects, organize tasks, coordinate schedules, manage relationships, write and connect notes, track focused work, and understand progress from one integrated workspace.
@@ -150,7 +151,7 @@ Project workspaces also support project colors and cover images, plus progress a
 - Calendar month, week, and day views for scheduled tasks.
 - Navigate date ranges and filter by project, status, and priority.
 - Drag tasks from the unscheduled list onto calendar dates to schedule them.
-- Create tasks directly on a selected date and open existing tasks from calendar entries.
+- Create tasks directly on a selected date and ' existing tasks from calendar entries.
 - A Gantt timeline with day, week, and month scales; date-aware task bars; task groups; and an unscheduled-task area. Drag tasks onto the timeline, move existing bars, or resize their start and due dates directly on the chart.
 
 ### 6. Global Goals and milestones
