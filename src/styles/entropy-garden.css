@@ -1,0 +1,334 @@
+/* ===== ENTROPY GARDEN · animated lava lamp wall ===== */
+.tw-entropy-garden {
+  --eg-ink: #e8e9eb;
+  --eg-muted: #828b96;
+  --eg-border: rgba(169, 183, 199, .16);
+  --eg-shelf: #30343a;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(10px, 1.4vw, 20px);
+  color: var(--eg-ink);
+  animation: eg-view-arrive 420ms ease both;
+}
+.tw-entropy-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 2px 0 22px;
+}
+.tw-entropy-heading-copy { min-width: 0; }
+.tw-entropy-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #8e9aa7;
+  font-size: 9px;
+  font-weight: 720;
+  letter-spacing: .17em;
+}
+.tw-entropy-live-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: #c6a77b;
+  box-shadow: 0 0 10px rgba(198,167,123,.5);
+}
+.tw-entropy-garden h1 {
+  margin: 9px 0 5px;
+  color: #f0f1f2;
+  font-size: clamp(25px, 3.3vw, 38px);
+  font-weight: 570;
+  letter-spacing: -.055em;
+  line-height: 1.05;
+}
+.tw-entropy-heading-copy p {
+  margin: 0;
+  color: #89929c;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tw-entropy-readout {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 9px 12px;
+  border: 1px solid var(--eg-border);
+  border-radius: 7px;
+  background: rgba(13,16,20,.52);
+}
+.tw-entropy-readout-label,
+.tw-entropy-wall-topline,
+.tw-entropy-wall-bottomline {
+  color: #76808b;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .15em;
+}
+.tw-entropy-readout strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #c9d1d9;
+  font-size: 9px;
+  letter-spacing: .11em;
+}
+.tw-entropy-readout strong i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9cbd9f;
+  box-shadow: 0 0 9px rgba(156,189,159,.48);
+}
+.tw-entropy-readout small { color: #69737e; font-size: 8px; letter-spacing: .12em; }
+.tw-entropy-readout small span { padding: 0 4px; color: #b3a184; }
+
+.tw-entropy-wall-frame {
+  position: relative;
+  overflow: hidden;
+  padding: 14px 14px 11px;
+  border: 1px solid rgba(154,168,182,.2);
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 50% 6%, rgba(71,79,89,.17), transparent 64%),
+    linear-gradient(180deg, rgba(17,20,25,.97), rgba(9,11,14,.98));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 16px 40px rgba(0,0,0,.16);
+}
+.tw-entropy-wall-frame::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  opacity: .14;
+  background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+.tw-entropy-wall-topline,
+.tw-entropy-wall-bottomline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 3px 10px;
+  font-size: 7px;
+}
+.tw-entropy-wall-bottomline { padding: 10px 3px 0; border-top: 1px solid rgba(157,170,184,.1); }
+.tw-entropy-shelf-stack { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 15px; }
+.tw-entropy-shelf-row { position: relative; min-width: 0; padding: 5px 3px 0; }
+.tw-entropy-lamp-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: end;
+  justify-items: center;
+  gap: clamp(6px, 1.4vw, 18px);
+  min-width: 0;
+  padding: 0 clamp(0px, 1vw, 12px) 7px;
+}
+.tw-entropy-lamp {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 78px;
+  min-width: 0;
+  height: clamp(122px, 15vw, 164px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  isolation: isolate;
+  filter: drop-shadow(0 7px 7px rgba(0,0,0,.38));
+}
+.tw-entropy-cap {
+  position: relative;
+  z-index: 3;
+  width: 43%;
+  height: 9%;
+  flex: 0 0 9%;
+  clip-path: polygon(15% 0,85% 0,100% 72%,91% 100%,9% 100%,0 72%);
+  background: linear-gradient(90deg,#555d65 0%,#c1c7c9 22%,#69727a 49%,#d0d2ce 73%,#59616a 100%);
+  box-shadow: 0 2px 3px rgba(0,0,0,.5);
+}
+.tw-entropy-cap span {
+  position: absolute;
+  top: 12%; left: 18%; right: 18%; height: 18%;
+  background: rgba(244,245,237,.45);
+}
+.tw-entropy-glass {
+  position: relative;
+  z-index: 2;
+  width: 72%;
+  height: 68%;
+  flex: 0 0 68%;
+  overflow: hidden;
+  clip-path: polygon(35% 0,65% 0,65% 4%,76% 4%,76% 9%,84% 9%,84% 17%,91% 17%,91% 76%,86% 76%,86% 87%,76% 87%,76% 94%,24% 94%,24% 87%,14% 87%,14% 76%,9% 76%,9% 17%,16% 17%,16% 9%,24% 9%,24% 4%,35% 4%);
+  border-radius: 18px;
+  background: linear-gradient(90deg,rgba(1,3,7,.78),rgba(255,255,255,.15) 17%,rgba(255,255,255,.035) 42%,rgba(0,0,0,.22) 75%,rgba(255,255,255,.12)), var(--eg-liquid);
+  box-shadow: inset 0 0 0 1px rgba(229,239,244,.33), inset 0 -9px 20px rgba(0,0,0,.38), 0 0 19px var(--eg-glow);
+}
+.tw-entropy-fluid {
+  position: absolute;
+  inset: 4% 8% 5%;
+  overflow: hidden;
+  background: linear-gradient(180deg,rgba(255,255,255,.035),transparent 35%,rgba(0,0,0,.12));
+}
+/* The wax shapes share one blurred/thresholded layer so they merge like real lava. */
+.tw-entropy-wax-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  filter: blur(3px) contrast(1.55);
+  transform: translateZ(0);
+}
+.tw-entropy-blob {
+  position: absolute;
+  display: block;
+  background: radial-gradient(ellipse at 34% 25%, rgba(255,255,255,.76) 0%, var(--eg-wax) 34%, var(--eg-wax) 66%, rgba(20,12,24,.38) 100%);
+  box-shadow: 0 0 15px var(--eg-glow), inset -4px -5px 9px rgba(0,0,0,.2), inset 3px 3px 7px rgba(255,255,255,.22);
+  opacity: .96;
+  will-change: transform, border-radius;
+}
+.tw-entropy-blob-a {
+  width: 62%; height: 34%; left: 18%; top: 8%;
+  border-radius: 43% 57% 44% 56% / 55% 41% 59% 45%;
+  animation: eg-blob-rise var(--eg-duration) cubic-bezier(.45,0,.55,1) var(--eg-delay) infinite alternate;
+}
+.tw-entropy-blob-b {
+  width: 48%; height: 25%; left: 27%; top: 52%;
+  border-radius: 57% 43% 60% 40% / 42% 58% 42% 58%;
+  opacity: .9;
+  animation: eg-blob-swell calc(var(--eg-duration) * .91) cubic-bezier(.42,0,.58,1) calc(var(--eg-delay) - 1.7s) infinite alternate;
+}
+.tw-entropy-blob-c {
+  width: 31%; height: 17%; left: 13%; top: 72%;
+  border-radius: 52% 48% 39% 61% / 61% 41% 59% 39%;
+  opacity: .82;
+  animation: eg-blob-drift calc(var(--eg-duration) * 1.23) ease-in-out calc(var(--eg-delay) - 2.4s) infinite alternate;
+}
+.tw-entropy-blob-d {
+  width: 23%; height: 14%; left: 61%; top: 34%;
+  border-radius: 43% 57% 49% 51%;
+  opacity: .76;
+  animation: eg-blob-drift calc(var(--eg-duration) * .72) ease-in-out calc(var(--eg-delay) - .8s) infinite alternate-reverse;
+}
+.tw-entropy-glass-shine {
+  position: absolute;
+  z-index: 2;
+  top: 9%; bottom: 10%; left: 18%; width: 8%;
+  background: linear-gradient(180deg,rgba(255,255,255,.36),rgba(255,255,255,.06) 56%,transparent);
+  opacity: .68;
+  filter: blur(1px);
+}
+.tw-entropy-glass-edge {
+  position: absolute;
+  z-index: 2;
+  inset: 1% 2%;
+  border-left: 1px solid rgba(230,239,244,.2);
+  border-right: 1px solid rgba(230,239,244,.1);
+  pointer-events: none;
+}
+.tw-entropy-base {
+  position: relative;
+  z-index: 3;
+  width: 77%;
+  height: 16%;
+  flex: 0 0 16%;
+  margin-top: -1%;
+  clip-path: polygon(23% 0,77% 0,82% 17%,100% 100%,0 100%,18% 17%);
+  background: linear-gradient(90deg,#555e66 0%,#c4c8c7 25%,#6c747b 48%,#d3d4cd 74%,#545c64 100%);
+  box-shadow: inset 0 4px 4px rgba(255,255,255,.27), 0 3px 4px rgba(0,0,0,.55);
+}
+.tw-entropy-base span {
+  position: absolute;
+  top: 16%; left: 22%; right: 22%; height: 3px;
+  background: rgba(255,255,255,.4);
+}
+.tw-entropy-lamp-index {
+  position: absolute;
+  right: 0; bottom: -14px;
+  color: rgba(151,162,174,.56);
+  font-size: 7px;
+  letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+}
+.tw-entropy-shelf {
+  position: relative;
+  z-index: 4;
+  height: 7px;
+  margin: 7px -3px 0;
+  border: 1px solid rgba(179,188,195,.18);
+  border-top-color: rgba(224,229,228,.38);
+  background: linear-gradient(180deg,#51565c 0%,#292d32 48%,#15181c 100%);
+  box-shadow: 0 5px 10px rgba(0,0,0,.36), 0 1px 0 rgba(255,255,255,.055) inset;
+}
+.tw-entropy-shelf span { position: absolute; top: 1px; bottom: 1px; width: 2px; background: rgba(202,211,215,.09); }
+.tw-entropy-shelf span:nth-child(1) { left: 25%; }
+.tw-entropy-shelf span:nth-child(2) { left: 50%; }
+.tw-entropy-shelf span:nth-child(3) { left: 75%; }
+
+.tw-entropy-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 14px;
+  padding: 11px 3px 2px;
+}
+.tw-entropy-footer-mark { display: flex; align-items: center; gap: 10px; }
+.tw-entropy-footer-mark > span { color: #b9a17c; font-size: 20px; }
+.tw-entropy-footer-mark div { display: flex; flex-direction: column; gap: 3px; }
+.tw-entropy-footer-mark strong { color: #c3c8cd; font-size: 8px; letter-spacing: .14em; }
+.tw-entropy-footer-mark small { color: #707b86; font-size: 9px; }
+.tw-entropy-footer p { max-width: 360px; margin: 0; color: #727d88; font-size: 9px; line-height: 1.5; text-align: right; }
+
+.tw-entropy-garden.is-motion-paused .tw-entropy-blob { animation-play-state: paused !important; }
+.tw-entropy-garden.is-motion-active .tw-entropy-blob { animation-play-state: running; }
+@keyframes eg-blob-rise {
+  0% { transform: translate3d(calc(var(--eg-drift) * -.8), 34px, 0) scale(.72,.82); border-radius: 58% 42% 51% 49% / 49% 58% 42% 51%; }
+  24% { transform: translate3d(calc(var(--eg-drift) * .25), 12px, 0) scale(1.12,.88); border-radius: 40% 60% 45% 55% / 60% 42% 58% 40%; }
+  52% { transform: translate3d(calc(var(--eg-drift) * .9), -19px, 0) scale(.88,1.22); border-radius: 62% 38% 56% 44% / 43% 60% 40% 57%; }
+  78% { transform: translate3d(calc(var(--eg-drift) * -.35), -31px, 0) scale(1.18,.9); border-radius: 46% 54% 39% 61% / 55% 44% 56% 45%; }
+  100% { transform: translate3d(calc(var(--eg-drift) * .55), -7px, 0) scale(.92,1.13); border-radius: 54% 46% 61% 39% / 42% 56% 44% 58%; }
+}
+@keyframes eg-blob-swell {
+  0% { transform: translate3d(3px, -24px, 0) scale(.78,.82); border-radius: 62% 38% 52% 48% / 48% 60% 40% 52%; }
+  28% { transform: translate3d(calc(var(--eg-drift) * -.8), -5px, 0) scale(1.2,1.12); border-radius: 42% 58% 38% 62% / 58% 42% 58% 42%; }
+  63% { transform: translate3d(calc(var(--eg-drift) * .55), 25px, 0) scale(.86,1.2); border-radius: 57% 43% 61% 39% / 39% 57% 43% 61%; }
+  100% { transform: translate3d(-3px, 34px, 0) scale(1.12,.84); border-radius: 45% 55% 48% 52% / 62% 38% 62% 38%; }
+}
+@keyframes eg-blob-drift {
+  0% { transform: translate3d(-9px, 19px, 0) scale(.72,.84); border-radius: 48% 52% 40% 60% / 56% 42% 58% 44%; }
+  35% { transform: translate3d(7px, -7px, 0) scale(1.22,1.12); border-radius: 61% 39% 58% 42% / 42% 61% 39% 58%; }
+  70% { transform: translate3d(calc(var(--eg-drift) * -.7), -25px, 0) scale(.9,1.2); border-radius: 39% 61% 45% 55% / 61% 43% 57% 39%; }
+  100% { transform: translate3d(10px, 12px, 0) scale(1.14,.78); border-radius: 55% 45% 62% 38% / 45% 57% 43% 55%; }
+}
+@keyframes eg-view-arrive {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 1050px) {
+  .tw-entropy-lamp-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+  .tw-entropy-lamp { height: clamp(112px, 14vw, 140px); }
+  .tw-entropy-wall-frame { padding-inline: 10px; }
+}
+@media (max-width: 760px) {
+  .tw-entropy-header { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .tw-entropy-readout { align-items: flex-start; }
+  .tw-entropy-lamp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 8px; }
+  .tw-entropy-lamp { max-width: 74px; height: 126px; }
+  .tw-entropy-footer { align-items: flex-start; flex-direction: column; }
+  .tw-entropy-footer p { text-align: left; }
+  .tw-entropy-wall-topline span:nth-child(2) { display: none; }
+}
+@media (max-width: 430px) {
+  .tw-entropy-wall-frame { padding: 10px 7px 8px; }
+  .tw-entropy-lamp-grid { gap: 6px 4px; }
+  .tw-entropy-lamp { height: 112px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tw-entropy-garden { animation: none !important; }
+  .tw-entropy-blob { animation-duration: calc(var(--eg-duration) * 2.8) !important; }
+}

@@ -1,0 +1,102 @@
+/* General Notes — global library for vault-backed Markdown documents */
+.tw-general-notes-page { max-width: 1420px; }
+.tw-general-notes-heading { align-items: flex-end; }
+.tw-general-notes-heading-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.tw-general-notes-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 11px; margin: 0 0 16px; }
+.tw-general-notes-stat { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 14px 15px; background: linear-gradient(145deg,var(--tw-surface-raised),var(--tw-surface-deep)); border: 1px solid var(--tw-border); border-radius: 10px; }
+.tw-general-notes-stat > span { color: var(--tw-text-muted); font-size: 8px; font-weight: 700; letter-spacing: .12em; }
+.tw-general-notes-stat > strong { color: var(--tw-text); font-size: 25px; line-height: 1.1; font-weight: 680; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.tw-general-notes-stat > small { color: var(--tw-text-muted); font-size: 8px; line-height: 1.4; }
+.tw-general-notes-toolbar { display: grid; grid-template-columns: minmax(180px,1.6fr) repeat(3,minmax(130px,.7fr)); gap: 8px; margin-bottom: 10px; }
+.tw-general-notes-toolbar > .tw-field-input { min-width: 0; min-height: 37px; }
+.tw-general-notes-search { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 11px; color: var(--tw-text-muted); background: var(--tw-surface); border: 1px solid var(--tw-border-strong); border-radius: 8px; }
+.tw-general-notes-search:focus-within { border-color: rgba(var(--tw-accent-rgb),.72); box-shadow: 0 0 0 3px rgba(var(--tw-accent-rgb),.09); }
+.tw-general-notes-search > span { font-size: 16px; }
+.tw-general-notes-search input { width: 100%; min-width: 0; min-height: 35px; padding: 0; color: var(--tw-text); background: transparent; border: 0; outline: 0; font: inherit; font-size: 10px; }
+.tw-general-notes-search input::placeholder { color: #6f7c92; }
+.tw-general-notes-subtoolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 13px; }
+.tw-general-notes-scopes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tw-general-notes-scopes button { min-height: 29px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; color: var(--tw-text-muted); background: transparent; border: 1px solid transparent; border-radius: 7px; font: inherit; font-size: 9px; cursor: pointer; }
+.tw-general-notes-scopes button:hover { color: var(--tw-text); background: rgba(255,255,255,.035); }
+.tw-general-notes-scopes button.is-active { color: var(--tw-accent-light); background: var(--tw-accent-soft); border-color: var(--tw-accent-border); }
+.tw-general-notes-scopes button span { color: inherit; opacity: .72; font-size: 8px; font-variant-numeric: tabular-nums; }
+.tw-general-notes-view-tools { display: flex; align-items: center; gap: 4px; color: var(--tw-text-muted); font-size: 9px; }
+.tw-general-notes-view-tools > span { margin-right: 7px; }
+.tw-general-notes-view-tools button { width: 29px; height: 28px; color: var(--tw-text-muted); background: transparent; border: 1px solid transparent; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.tw-general-notes-view-tools button:hover, .tw-general-notes-view-tools button.is-active { color: var(--tw-accent-light); background: var(--tw-accent-soft); border-color: var(--tw-accent-border); }
+.tw-general-notes-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: stretch; gap: 11px; }
+.tw-general-note-card { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 13px; background: linear-gradient(155deg,var(--tw-surface-raised),var(--tw-surface)); border: 1px solid var(--tw-border); border-radius: 10px; transition: border-color 130ms ease,transform 130ms ease,background 130ms ease; }
+.tw-general-note-card:hover { border-color: rgba(var(--tw-accent-rgb),.38); background: linear-gradient(155deg,var(--tw-surface-hover),var(--tw-surface)); transform: translateY(-1px); }
+.tw-general-note-card-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.tw-general-note-file-icon { width: 25px; height: 25px; flex: 0 0 25px; display: grid; place-items: center; color: var(--tw-accent-light); background: var(--tw-accent-soft); border: 1px solid var(--tw-accent-border); border-radius: 7px; font-size: 12px; }
+.tw-general-note-category { min-width: 0; overflow: hidden; color: var(--tw-text-muted); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.tw-general-note-pin { margin-left: auto; color: #7d899e; font-size: 16px; }
+.tw-general-note-pin.is-pinned { color: #e7bf73; }
+.tw-general-note-open { width: 100%; min-width: 0; display: flex; flex: 1 1 auto; flex-direction: column; align-items: stretch; gap: 7px; padding: 0; color: var(--tw-text); background: transparent; border: 0; box-shadow: none; text-align: left; font: inherit; cursor: pointer; }
+.tw-general-note-open > strong { display: -webkit-box; overflow: hidden; color: var(--tw-text); font-size: 12px; line-height: 1.35; font-weight: 680; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tw-root .tw-general-notes-grid:not(.is-list) .tw-general-note-card > button.tw-general-note-open { appearance: none; -webkit-appearance: none; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 0; height: auto; justify-content: flex-start; overflow: visible; padding: 0; color: var(--tw-text); background: transparent; border: 0; border-radius: 0; box-shadow: none; text-align: left; text-decoration: none; text-transform: none; white-space: normal; line-height: 1.45; font: inherit; }
+.tw-root .tw-general-notes-grid:not(.is-list) .tw-general-note-card > .tw-general-note-open > .tw-general-note-title { display: -webkit-box; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; color: var(--tw-text); font-size: 12px; line-height: 1.45; font-weight: 680; text-align: left; white-space: normal; word-break: normal; overflow-wrap: break-word; hyphens: manual; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.tw-general-note-open > p { min-height: 50px; margin: 0; color: var(--tw-text-muted); font-size: 9px; line-height: 1.55; overflow-wrap: anywhere; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.tw-general-note-open:hover > .tw-general-note-title { color: var(--tw-accent-light); }
+.tw-general-note-tags { min-height: 17px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tw-general-note-tags span { max-width: 100%; overflow: hidden; padding: 3px 6px; color: #b8b2ff; background: rgba(var(--tw-accent-rgb),.08); border: 1px solid rgba(var(--tw-accent-rgb),.13); border-radius: 5px; font-size: 7px; text-overflow: ellipsis; white-space: nowrap; }
+.tw-general-note-tags small { color: var(--tw-text-muted); font-size: 7px; }
+.tw-general-note-footer { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--tw-border); }
+.tw-general-note-project { min-width: 0; max-width: 68%; display: inline-flex; align-items: center; gap: 6px; overflow: hidden; padding: 0; color: var(--tw-text-muted); background: transparent; border: 0; font: inherit; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.tw-general-note-project i { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; }
+.tw-general-note-project:hover { color: var(--tw-accent-light); }
+.tw-general-note-project.is-general { cursor: default; }
+.tw-general-note-footer time { flex: 0 0 auto; color: #78859b; font-size: 7px; white-space: nowrap; }
+.tw-general-note-actions { display: flex; align-items: center; gap: 5px; padding-top: 8px; border-top: 1px solid var(--tw-border); }
+.tw-general-note-actions button { min-height: 25px; padding: 0 7px; color: var(--tw-text-muted); background: var(--tw-surface-deep); border: 1px solid var(--tw-border); border-radius: 5px; font: inherit; font-size: 8px; cursor: pointer; }
+.tw-general-note-actions button:first-child { flex: 1; color: var(--tw-accent-light); border-color: rgba(var(--tw-accent-rgb),.22); }
+.tw-general-note-actions button:hover { color: var(--tw-text); border-color: var(--tw-border-strong); }
+.tw-general-note-actions button:last-child:hover { color: #f09aa3; border-color: rgba(228,119,130,.35); }
+.tw-general-notes-grid.is-list { grid-template-columns: 1fr; gap: 7px; }
+.tw-general-notes-grid.is-list .tw-general-note-card { display: grid; grid-template-columns: minmax(120px,.7fr) minmax(180px,1.5fr) minmax(100px,.8fr) minmax(140px,1fr); align-items: center; gap: 9px 14px; padding: 10px 12px; }
+.tw-general-notes-grid.is-list .tw-general-note-card-top { grid-column: 1; }
+.tw-general-notes-grid.is-list .tw-general-note-open { grid-column: 2; grid-row: 1 / span 2; }
+.tw-general-notes-grid.is-list .tw-general-note-open > p { min-height: 0; -webkit-line-clamp: 2; }
+.tw-general-notes-grid.is-list .tw-general-note-tags { grid-column: 3; grid-row: 1 / span 2; }
+.tw-general-notes-grid.is-list .tw-general-note-footer { grid-column: 4; grid-row: 1; border-top: 0; padding-top: 0; }
+.tw-general-notes-grid.is-list .tw-general-note-actions { grid-column: 4; grid-row: 2; border-top: 0; padding-top: 0; }
+.tw-general-notes-empty { min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 28px; color: var(--tw-text-muted); background: var(--tw-surface); border: 1px dashed var(--tw-border-strong); border-radius: 11px; text-align: center; }
+.tw-general-notes-empty > span { color: var(--tw-accent-light); font-size: 28px; }
+.tw-general-notes-empty > strong { color: var(--tw-text); font-size: 13px; }
+.tw-general-notes-empty > p { max-width: 430px; margin: 0 0 8px; font-size: 9px; line-height: 1.5; }
+.tw-general-notes-footnote { margin-top: 14px; color: var(--tw-text-muted); font-size: 8px; line-height: 1.5; }
+.tw-general-note-dialog { width: min(550px,100%); max-height: min(88vh,780px); overflow: auto; }
+.tw-general-note-dialog .tw-field-label { margin: 12px 0; }
+.tw-general-note-dialog .tw-field-label input, .tw-general-note-dialog .tw-field-label select, .tw-general-note-dialog .tw-field-label textarea { width: 100%; box-sizing: border-box; }
+.tw-general-note-dialog .tw-composer-footer { align-items: center; }
+.tw-general-note-dialog .tw-composer-footer > span { max-width: 230px; line-height: 1.4; }
+.tw-general-note-check { display: inline-flex; align-items: center; gap: 8px; margin: 7px 0 12px; color: var(--tw-text-muted); font-size: 10px; }
+.tw-general-note-check input { accent-color: var(--tw-accent); }
+.tw-general-note-confirm-delete { width: auto; margin: 0; }
+@media (max-width: 1120px) {
+  .tw-general-notes-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .tw-general-notes-toolbar { grid-template-columns: minmax(160px,1fr) repeat(2,minmax(125px,.7fr)); }
+  .tw-general-notes-sort { grid-column: 2 / 4; }
+}
+@media (max-width: 760px) {
+  .tw-general-notes-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .tw-general-notes-toolbar { grid-template-columns: 1fr 1fr; }
+  .tw-general-notes-search { grid-column: 1 / -1; }
+  .tw-general-notes-sort { grid-column: auto; }
+  .tw-general-notes-grid.is-list .tw-general-note-card { grid-template-columns: minmax(0,1fr) auto; }
+  .tw-general-notes-grid.is-list .tw-general-note-card-top { grid-column: 1 / -1; }
+  .tw-general-notes-grid.is-list .tw-general-note-open { grid-column: 1 / -1; grid-row: auto; }
+  .tw-general-notes-grid.is-list .tw-general-note-tags { grid-column: 1 / -1; grid-row: auto; }
+  .tw-general-notes-grid.is-list .tw-general-note-footer { grid-column: 1; grid-row: auto; }
+  .tw-general-notes-grid.is-list .tw-general-note-actions { grid-column: 2; grid-row: auto; }
+}
+@media (max-width: 560px) {
+  .tw-general-notes-heading-actions { width: 100%; }
+  .tw-general-notes-heading-actions > button { flex: 1; }
+  .tw-general-notes-grid { grid-template-columns: 1fr; }
+  .tw-general-notes-toolbar { grid-template-columns: 1fr; }
+  .tw-general-notes-search, .tw-general-notes-sort { grid-column: 1; }
+  .tw-general-notes-subtoolbar { align-items: flex-start; flex-direction: column; }
+  .tw-general-note-dialog .tw-composer-footer { align-items: stretch; flex-direction: column; }
+  .tw-general-note-dialog .tw-composer-footer > span { max-width: none; }
+}

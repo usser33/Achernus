@@ -1,0 +1,27 @@
+.tw-root {
+  --tw-bg: #090b10;
+  --tw-sidebar: #0d1017;
+  --tw-surface-deep: #10151e;
+  --tw-surface: #111722;
+  --tw-surface-raised: #151d29;
+  --tw-surface-hover: #1b2433;
+  --tw-border: rgba(157, 171, 202, 0.14);
+  --tw-border-strong: rgba(157, 171, 202, 0.24);
+  --tw-text: #edf0f7;
+  --tw-text-muted: #9aa5ba;
+  --tw-text-dim: var(--tw-text-dim);
+  --tw-accent: #bfc4cc;
+  --tw-accent-rgb: 191, 196, 204;
+  --tw-accent-soft: rgba(191, 196, 204, 0.14);
+  --tw-accent-light: #d1d5da;
+  --tw-accent-deep: #96999f;
+  --tw-accent-contrast: #17121f;
+  --tw-accent-border: rgba(191, 196, 204, 0.24);
+  --tw-green: #60c7a0;
+  --tw-red: #e47782;
+  --tw-amber: #e3b46a;
+  --tw-blue: #70a9e8;
+  --tw-radius: 12px;
+  --tw-radius-sm: 8px;
+  --tw-shadow: 0 16px 50px rgba(0, 0, 0, 0.26);
+}

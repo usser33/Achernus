@@ -1,0 +1,49 @@
+/* ===== Workspace Lock / Security & Access ===== */
+.tw-lock-screen { display: grid; width: 100%; min-height: 100%; place-items: center; padding: 30px; box-sizing: border-box; color: #edf0f7; background: radial-gradient(ellipse at 50% 38%, rgba(126,143,166,.11), transparent 42%), linear-gradient(145deg,#080a0f,#0b0f16 54%,#07090d); }
+.tw-lock-card { display: flex; width: min(420px,100%); flex-direction: column; align-items: center; padding: 36px 34px 27px; border: 1px solid rgba(177,190,211,.2); background: linear-gradient(160deg,rgba(19,25,35,.96),rgba(8,11,16,.98)); box-shadow: 0 24px 90px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.035); text-align: center; }
+.tw-lock-emblem { display: grid; width: 52px; height: 52px; place-items: center; color: #d7dde6; border: 1px solid rgba(190,201,218,.4); font-size: 29px; box-shadow: 0 0 24px rgba(180,196,219,.09); }
+.tw-lock-brand { margin-top: 14px; color: #e6ebf3; font-size: 12px; font-weight: 800; letter-spacing: .18em; }
+.tw-lock-brand-subtitle { margin-top: 4px; color: #758296; font-size: 7px; letter-spacing: .18em; }
+.tw-lock-divider { width: 100%; height: 1px; margin: 25px 0 23px; background: linear-gradient(90deg,transparent,rgba(176,190,211,.36),transparent); }
+.tw-lock-eyebrow { color: #8996a9; font-size: 7px; font-weight: 750; letter-spacing: .18em; }
+.tw-lock-card h1 { margin: 10px 0 5px; color: #f0f3f8; font-size: 24px; font-weight: 590; letter-spacing: -.035em; }
+.tw-lock-card > p { margin: 0 0 22px; color: #9aa6b8; font-size: 10px; }
+.tw-lock-form { display: flex; width: 100%; flex-direction: column; align-items: stretch; gap: 9px; text-align: left; }
+.tw-lock-label { color: #8793a6; font-size: 8px; font-weight: 750; letter-spacing: .13em; }
+.tw-lock-form .tw-field-input { min-height: 39px; font-size: 11px; }
+.tw-lock-form .tw-primary-button { min-height: 39px; margin-top: 4px; font-size: 9px; letter-spacing: .1em; }
+.tw-lock-error { color: #e6a1a8; font-size: 9px; }
+.tw-lock-footer { margin-top: 25px; color: #606d80; font-size: 6px; letter-spacing: .16em; }
+.tw-security-page { max-width: 900px; gap: 13px; }
+.tw-security-card { padding: 17px; }
+.tw-security-card-heading { display: flex; align-items: center; gap: 11px; min-width: 0; margin-bottom: 15px; }
+.tw-security-icon { display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; color: #c1cad7; border: 1px solid rgba(176,190,211,.24); background: rgba(145,161,185,.07); font-size: 15px; }
+.tw-security-icon.is-active { color: #8bd9ae; border-color: rgba(107,199,150,.32); background: rgba(87,181,129,.1); }
+.tw-security-card-heading > div { min-width: 0; flex: 1; }
+.tw-security-card-heading h2 { margin: 0; color: var(--tw-text); font-size: 13px; font-weight: 680; }
+.tw-security-card-heading p { margin: 4px 0 0; color: var(--tw-text-muted); font-size: 9px; }
+.tw-security-status { margin-left: auto; padding: 4px 7px; color: #8bd9ae; border: 1px solid rgba(107,199,150,.28); background: rgba(87,181,129,.08); font-size: 7px; font-weight: 800; letter-spacing: .12em; }
+.tw-security-form { display: grid; max-width: 560px; gap: 11px; }
+.tw-security-form .tw-field-input { min-height: 34px; margin-top: 5px; }
+.tw-security-form > button { justify-self: start; margin-top: 3px; }
+.tw-security-preferences { display: grid; gap: 0; margin: 5px 0 14px; border-top: 1px solid var(--tw-border); }
+.tw-security-toggle,.tw-security-idle { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 1px; border-bottom: 1px solid var(--tw-border); }
+.tw-security-toggle > span,.tw-security-idle > span { display: flex; flex-direction: column; gap: 4px; }
+.tw-security-toggle strong,.tw-security-idle strong { color: var(--tw-text); font-size: 10px; font-weight: 650; }
+.tw-security-toggle small,.tw-security-idle small { color: var(--tw-text-muted); font-size: 8px; }
+.tw-security-toggle input { width: 16px; height: 16px; accent-color: #bfc4cc; }
+.tw-security-idle select { width: 145px; min-height: 31px; font-size: 9px; }
+.tw-security-lock-now { margin-top: 2px; }
+.tw-security-inline-form { display: flex; align-items: center; gap: 9px; }
+.tw-security-inline-form .tw-field-input { max-width: 340px; min-height: 34px; }
+.tw-danger-button { padding: 8px 11px; color: #e0a6ad; background: rgba(180,80,90,.08); border: 1px solid rgba(180,80,90,.28); font-size: 8px; cursor: pointer; }
+.tw-danger-button:disabled { opacity: .4; cursor: default; }
+.tw-security-disable-card { border-color: rgba(180,80,90,.18); }
+.tw-security-notice { padding: 11px 13px; color: #9ba8ba; border: 1px solid rgba(171,185,205,.15); background: rgba(132,151,179,.045); font-size: 8px; line-height: 1.55; }
+.tw-security-notice strong { color: #cbd3df; font-size: 8px; letter-spacing: .08em; text-transform: uppercase; }
+.tw-security-notice p { margin: 4px 0 0; }
+.tw-topbar-lock { color: #b8c2d1; }
+.tw-topbar-lock:hover { color: #f1f4f8; border-color: rgba(196,208,227,.32); }
+@media (max-width: 560px) { .tw-lock-card { padding: 27px 20px 22px; } .tw-security-inline-form { align-items: stretch; flex-direction: column; } .tw-security-inline-form .tw-field-input { max-width: none; } .tw-security-idle { align-items: flex-start; flex-direction: column; } }
+
+.tw-security-page .tw-success { padding: 9px 11px; color: #8bd9ae; border: 1px solid rgba(107,199,150,.25); background: rgba(87,181,129,.07); font-size: 9px; }

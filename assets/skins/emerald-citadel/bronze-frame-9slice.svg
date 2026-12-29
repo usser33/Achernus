@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bronze" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f3e6b5"/><stop offset=".12" stop-color="#8f7844"/><stop offset=".28" stop-color="#ddc785"/><stop offset=".47" stop-color="#514126"/><stop offset=".67" stop-color="#c3a968"/><stop offset=".83" stop-color="#6b572f"/><stop offset="1" stop-color="#e2d094"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff1c2"/><stop offset=".22" stop-color="#b79c5a"/><stop offset=".55" stop-color="#594728"/><stop offset=".78" stop-color="#c4aa68"/><stop offset="1" stop-color="#302719"/>
+    </linearGradient>
+    <linearGradient id="deep" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#090d08"/><stop offset=".45" stop-color="#302b1b"/><stop offset="1" stop-color="#080c08"/>
+    </linearGradient>
+    <radialGradient id="gem" cx=".28" cy=".2" r=".92">
+      <stop stop-color="#e4ffd0"/><stop offset=".16" stop-color="#9ef18a"/><stop offset=".43" stop-color="#2e9b4c"/><stop offset=".78" stop-color="#0b3c22"/><stop offset="1" stop-color="#04130b"/>
+    </radialGradient>
+    <radialGradient id="rivet" cx=".28" cy=".2" r=".9">
+      <stop stop-color="#fff4c2"/><stop offset=".28" stop-color="#c8ad6d"/><stop offset=".72" stop-color="#62502d"/><stop offset="1" stop-color="#1b180e"/>
+    </radialGradient>
+    <g id="corner" stroke-linejoin="round" stroke-linecap="square">
+      <!-- Thick external stepped arch with shadowed bevel. -->
+      <path d="M5 54V25Q5 5 25 5H54" stroke="#050704" stroke-width="9"/>
+      <path d="M5 54V25Q5 5 25 5H54" stroke="url(#bronze)" stroke-width="5.2"/>
+      <path d="M11 49V25Q11 11 25 11H49" stroke="#f0dda0" stroke-opacity=".88" stroke-width="1.5"/>
+      <path d="M17 45V26Q17 17 26 17H45" stroke="#40351e" stroke-width="1.6"/>
+      <path d="M22 40V27Q22 22 27 22H40" stroke="#c6ad6b" stroke-opacity=".75" stroke-width=".9"/>
+      <!-- Buttress steps and engraved fluting. -->
+      <path d="M5 38L1 34L7 27L2 22L10 14L18 6L22 1L28 7L34 1L40 7L48 1L54 6" stroke="url(#edge)" stroke-width="1.8"/>
+      <path d="M8 45L16 37M13 51L21 43M18 56L26 48M37 8L29 16M43 13L35 21M49 18L41 26" stroke="#ead69a" stroke-opacity=".72" stroke-width="1"/>
+      <path d="M2 48H12L16 54M48 2V12L54 16" stroke="#e7d18f" stroke-width="1.1"/>
+      <!-- Gothic leaf/ivy engraving. -->
+      <path d="M8 23C12 14 18 12 24 16C19 18 17 23 18 28C13 28 10 26 8 23Z" fill="#5f5630" stroke="url(#bronze)" stroke-width="1"/>
+      <path d="M20 9C25 4 31 5 34 10C29 11 26 15 26 20C22 17 20 13 20 9Z" fill="#4a4a29" stroke="url(#bronze)" stroke-width="1"/>
+      <path d="M8 33C3 37 5 43 10 46C12 40 16 38 21 38" stroke="url(#bronze)" stroke-width="1.5"/>
+      <!-- Heraldic emerald escutcheon. -->
+      <path d="M26 20L39 30L29 43L16 31Z" fill="url(#deep)" stroke="url(#bronze)" stroke-width="1.7"/>
+      <path d="M27 24L35 30L29 39L21 31Z" fill="url(#gem)" stroke="#ecdfa5" stroke-width=".8"/>
+      <path d="M27 26L30 30L27 35L24 31Z" fill="#e5ffd0" fill-opacity=".8"/>
+      <!-- Rivets and tiny secondary studs. -->
+      <circle cx="7.5" cy="7.5" r="4.4" fill="url(#rivet)" stroke="#f7e7ae" stroke-width=".9"/>
+      <circle cx="7.5" cy="7.5" r="1.45" fill="#4b3a1e"/>
+      <circle cx="46" cy="12" r="2.1" fill="url(#rivet)" stroke="#dfc783" stroke-width=".6"/>
+      <circle cx="12" cy="46" r="2.1" fill="url(#rivet)" stroke="#dfc783" stroke-width=".6"/>
+      <circle cx="38" cy="19" r="1.35" fill="#a7f68b"/>
+      <circle cx="19" cy="38" r="1.35" fill="#a7f68b"/>
+    </g>
+  </defs>
+
+  <!-- Stretch-safe double rails: central slices carry a continuous bevel. -->
+  <path d="M50 5H78M50 11H78M50 117H78M50 123H78M5 50V78M11 50V78M117 50V78M123 50V78" stroke="#080a06" stroke-width="7"/>
+  <path d="M50 5H78M50 11H78M50 117H78M50 123H78M5 50V78M11 50V78M117 50V78M123 50V78" stroke="url(#edge)" stroke-width="1.6"/>
+  <path d="M50 2H78M50 126H78M2 50V78M126 50V78" stroke="#c1a86a" stroke-opacity=".85" stroke-width="1"/>
+  <path d="M50 17H78M50 111H78M17 50V78M111 50V78" stroke="#564627" stroke-width="1.1"/>
+  <path d="M50 22H78M50 106H78M22 50V78M106 50V78" stroke="#d5bf7d" stroke-opacity=".32" stroke-width=".7"/>
+
+  <!-- Four mirrored ornamental caps. -->
+  <use href="#corner"/>
+  <use href="#corner" transform="translate(128 0) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 128) scale(1 -1)"/>
+  <use href="#corner" transform="translate(128 128) scale(-1 -1)"/>
+</svg>

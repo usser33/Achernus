@@ -1,0 +1,209 @@
+import type { Dashboard, DashboardWidget } from "../../core/models/entities";
+import { EventBus } from "../../core/events/EventBus";
+import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
+import { normalizeDashboardWidgetConfiguration, reorderDashboardWidgetRows } from "./dashboard-layout.mjs";
+import { ActivityHistoryService } from "../activity/ActivityHistoryService";
+
+export type DashboardWidgetType =
+  | "focus-list"
+  | "task-summary"
+  | "upcoming"
+  | "project-progress"
+  | "time-summary"
+  | "recent-updates"
+  | "priority-breakdown"
+  | "completion-trend";
+
+export interface WidgetDefinition {
+  type: DashboardWidgetType;
+  name: string;
+  description: string;
+  defaultTitle: string;
+  defaultSpan: 4 | 6 | 8 | 12;
+  defaultHeight: "compact" | "regular" | "tall";
+}
+
+export const WIDGET_CATALOG: WidgetDefinition[] = [
+  { type: "focus-list", name: "Focus list", description: "Your next actions and priorities.", defaultTitle: "Focus list", defaultSpan: 8, defaultHeight: "regular" },
+  { type: "task-summary", name: "Task overview", description: "Task counts and completion by status.", defaultTitle: "Task overview", defaultSpan: 4, defaultHeight: "regular" },
+  { type: "upcoming", name: "Upcoming", description: "Tasks due soon and overdue.", defaultTitle: "Upcoming", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "project-progress", name: "Project progress", description: "Progress across active projects.", defaultTitle: "Project progress", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "time-summary", name: "Time summary", description: "Time tracked today and this week.", defaultTitle: "Time summary", defaultSpan: 4, defaultHeight: "compact" },
+  { type: "recent-updates", name: "Recently updated", description: "Tasks modified most recently.", defaultTitle: "Recently updated", defaultSpan: 8, defaultHeight: "regular" },
+  { type: "priority-breakdown", name: "Priority breakdown", description: "Current tasks grouped by priority.", defaultTitle: "Priority breakdown", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "completion-trend", name: "Completion trend", description: "Tasks completed over the last seven days.", defaultTitle: "Completion trend", defaultSpan: 6, defaultHeight: "regular" }
+];
+
+export type WidgetSpan = 4 | 6 | 8 | 12;
+export type WidgetHeight = "compact" | "regular" | "tall";
+export interface WidgetConfiguration extends Record<string, unknown> {
+  title: string;
+  span: WidgetSpan;
+  height: WidgetHeight;
+  limit: number;
+}
+
+export class DashboardService {
+  private readonly activity: ActivityHistoryService;
+  constructor(private readonly persistence: PersistenceAdapter, private readonly events: EventBus, activity?: ActivityHistoryService) {
+    this.activity = activity ?? new ActivityHistoryService(persistence);
+  }
+
+  async initialize(): Promise<void> {
+    const dashboards = await this.persistence.listDashboards();
+    if (dashboards.length) return;
+    const now = Date.now();
+    const dashboard: Dashboard = {
+      id: createId(), name: "My dashboard", description: "Your personal operations at a glance.",
+      createdAt: now, updatedAt: now
+    };
+    await this.persistence.saveDashboard(dashboard);
+    const defaults: DashboardWidgetType[] = ["focus-list", "task-summary", "upcoming", "project-progress", "time-summary", "recent-updates"];
+    for (const type of defaults) await this.createWidget(dashboard.id, type, false);
+    this.events.emit({ type: "dashboards.changed", dashboardId: dashboard.id });
+  }
+
+  listDashboards(): Promise<Dashboard[]> { return this.persistence.listDashboards(); }
+  getDashboard(id: string): Promise<Dashboard | undefined> { return this.persistence.getDashboard(id); }
+  listWidgets(dashboardId: string): Promise<DashboardWidget[]> { return this.persistence.listDashboardWidgets(dashboardId); }
+
+  subscribe(listener: () => void): () => void {
+    return this.events.subscribe((event) => {
+      if (event.type.startsWith("dashboards.") || event.type === "workspace.restored" || event.type === "workspace.metadata.changed") listener();
+    });
+  }
+
+  async createDashboard(name: string, description = ""): Promise<Dashboard> {
+    const normalized = name.trim();
+    if (!normalized) throw new Error("A dashboard needs a name.");
+    const dashboards = await this.persistence.listDashboards();
+    if (dashboards.some((item) => item.name.toLowerCase() === normalized.toLowerCase())) throw new Error("A dashboard with this name already exists.");
+    const now = Date.now();
+    const dashboard: Dashboard = { id: createId(), name: normalized, description: description.trim(), createdAt: now, updatedAt: now };
+    await this.persistence.saveDashboard(dashboard);
+    await this.activity.record("dashboard", dashboard.id, "dashboard.created", { name: dashboard.name });
+    this.events.emit({ type: "dashboards.changed", dashboardId: dashboard.id });
+    return dashboard;
+  }
+
+  async updateDashboard(id: string, input: Partial<Pick<Dashboard, "name" | "description">>): Promise<Dashboard> {
+    const current = await this.persistence.getDashboard(id);
+    if (!current) throw new Error("This dashboard no longer exists.");
+    const name = input.name === undefined ? current.name : input.name.trim();
+    if (!name) throw new Error("A dashboard needs a name.");
+    const dashboards = await this.persistence.listDashboards();
+    if (dashboards.some((item) => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) throw new Error("Another dashboard already uses this name.");
+    const updated: Dashboard = { ...current, name, description: input.description === undefined ? current.description : input.description.trim(), updatedAt: Date.now() };
+    await this.persistence.saveDashboard(updated);
+    await this.activity.record("dashboard", id, "dashboard.updated", { name: updated.name });
+    this.events.emit({ type: "dashboards.changed", dashboardId: id });
+    return updated;
+  }
+
+  async duplicateDashboard(id: string): Promise<Dashboard> {
+    const original = await this.persistence.getDashboard(id);
+    if (!original) throw new Error("This dashboard no longer exists.");
+    const dashboards = await this.persistence.listDashboards();
+    const base = `${original.name} copy`;
+    let name = base;
+    let suffix = 2;
+    while (dashboards.some((item) => item.name.toLowerCase() === name.toLowerCase())) name = `${base} ${suffix++}`;
+    const copy = await this.createDashboard(name, original.description);
+    const widgets = await this.persistence.listDashboardWidgets(id);
+    for (const widget of widgets) {
+      await this.persistence.saveDashboardWidget({
+        ...widget, id: createId(), dashboardId: copy.id,
+        configuration: structuredCloneSafe(widget.configuration)
+      });
+    }
+    this.events.emit({ type: "dashboards.changed", dashboardId: copy.id });
+    return copy;
+  }
+
+  async deleteDashboard(id: string): Promise<void> {
+    const dashboards = await this.persistence.listDashboards();
+    if (dashboards.length <= 1) throw new Error("Keep at least one dashboard in your workspace.");
+    if (!dashboards.some((item) => item.id === id)) return;
+    const deleted = dashboards.find((item) => item.id === id);
+    await this.persistence.deleteDashboard(id);
+    await this.activity.record("dashboard", id, "dashboard.deleted", { name: deleted?.name ?? id });
+    this.events.emit({ type: "dashboards.deleted", dashboardId: id });
+  }
+
+  async createWidget(dashboardId: string, type: DashboardWidgetType, trackActivity = true): Promise<DashboardWidget> {
+    const definition = WIDGET_CATALOG.find((item) => item.type === type);
+    if (!definition) throw new Error("This widget type is not available.");
+    const dashboard = await this.persistence.getDashboard(dashboardId);
+    if (!dashboard) throw new Error("The selected dashboard no longer exists.");
+    const widgets = await this.persistence.listDashboardWidgets(dashboardId);
+    const widget: DashboardWidget = {
+      id: createId(), dashboardId, type,
+      order: widgets.length,
+      configuration: defaultWidgetConfiguration(definition)
+    };
+    await this.persistence.saveDashboardWidget(widget);
+    if (trackActivity) await this.activity.record("dashboard", dashboardId, "dashboard.widget-created", { widgetId: widget.id, widgetType: widget.type });
+    await this.touchDashboard(dashboardId);
+    this.events.emit({ type: "dashboards.changed", dashboardId });
+    return widget;
+  }
+
+  async updateWidget(id: string, configuration: Record<string, unknown>): Promise<DashboardWidget> {
+    const dashboards = await this.persistence.listDashboards();
+    for (const dashboard of dashboards) {
+      const widgets = await this.persistence.listDashboardWidgets(dashboard.id);
+      const existing = widgets.find((widget) => widget.id === id);
+      if (!existing) continue;
+      const merged = normalizeDashboardWidgetConfiguration(existing.type, { ...existing.configuration, ...configuration });
+      const updated = { ...existing, configuration: merged };
+      await this.persistence.saveDashboardWidget(updated);
+      await this.activity.record("dashboard", dashboard.id, "dashboard.widget-updated", { widgetId: updated.id, widgetType: updated.type });
+      await this.touchDashboard(dashboard.id);
+      this.events.emit({ type: "dashboards.changed", dashboardId: dashboard.id });
+      return updated;
+    }
+    throw new Error("This widget no longer exists.");
+  }
+
+  async removeWidget(id: string): Promise<void> {
+    const dashboards = await this.persistence.listDashboards();
+    for (const dashboard of dashboards) {
+      const widgets = await this.persistence.listDashboardWidgets(dashboard.id);
+      if (!widgets.some((widget) => widget.id === id)) continue;
+      await this.persistence.deleteDashboardWidget(id);
+      await this.activity.record("dashboard", dashboard.id, "dashboard.widget-removed", { widgetId: id });
+      await this.reorderWidgets(dashboard.id, (await this.persistence.listDashboardWidgets(dashboard.id)).map((item) => item.id));
+      return;
+    }
+  }
+
+  async reorderWidgets(dashboardId: string, orderedIds: string[]): Promise<void> {
+    const current = await this.persistence.listDashboardWidgets(dashboardId);
+    const ordered = reorderDashboardWidgetRows(current, orderedIds);
+    for (const widget of ordered) {
+      const previous = current.find((item) => item.id === widget.id);
+      if (previous?.order !== widget.order) await this.persistence.saveDashboardWidget(widget);
+    }
+    await this.touchDashboard(dashboardId);
+    this.events.emit({ type: "dashboards.changed", dashboardId });
+  }
+
+  private async touchDashboard(id: string): Promise<void> {
+    const current = await this.persistence.getDashboard(id);
+    if (current) await this.persistence.saveDashboard({ ...current, updatedAt: Date.now() });
+  }
+}
+
+export function defaultWidgetConfiguration(definition: WidgetDefinition): WidgetConfiguration {
+  return { title: definition.defaultTitle, span: definition.defaultSpan, height: definition.defaultHeight, limit: 6 };
+}
+
+function structuredCloneSafe<T>(value: T): T {
+  if (typeof structuredClone === "function") return structuredClone(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function createId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}

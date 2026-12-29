@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="1200" viewBox="0 0 72 1200" fill="none">
+  <defs>
+    <linearGradient id="bronze" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#17150d"/><stop offset=".12" stop-color="#725b30"/><stop offset=".25" stop-color="#d0b873"/><stop offset=".38" stop-color="#62502b"/><stop offset=".53" stop-color="#e0ca87"/><stop offset=".68" stop-color="#745b31"/><stop offset=".84" stop-color="#b79d5d"/><stop offset="1" stop-color="#14130c"/>
+    </linearGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#030805"/><stop offset=".18" stop-color="#253425"/><stop offset=".5" stop-color="#0b160e"/><stop offset=".82" stop-color="#263626"/><stop offset="1" stop-color="#030805"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff0b6"/><stop offset=".22" stop-color="#ae9251"/><stop offset=".55" stop-color="#41351e"/><stop offset=".82" stop-color="#c2a968"/><stop offset="1" stop-color="#514126"/>
+    </linearGradient>
+    <radialGradient id="gem" cx=".27" cy=".2" r=".9">
+      <stop stop-color="#efffc0"/><stop offset=".18" stop-color="#a4f18b"/><stop offset=".48" stop-color="#38a955"/><stop offset=".78" stop-color="#0e512b"/><stop offset="1" stop-color="#03170d"/>
+    </radialGradient>
+    <linearGradient id="shadow" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#000" stop-opacity=".05"/><stop offset=".08" stop-color="#000" stop-opacity=".35"/><stop offset=".5" stop-color="#000" stop-opacity=".04"/><stop offset=".92" stop-color="#000" stop-opacity=".34"/><stop offset="1" stop-color="#000" stop-opacity=".05"/>
+    </linearGradient>
+  </defs>
+  <!-- Broad stone shaft, edged by two clearly visible bronze mouldings. -->
+  <rect x="7" y="0" width="58" height="1200" fill="url(#stone)" stroke="#050805" stroke-width="2"/>
+  <path d="M3 0V1200M7 0V1200M12 0V1200M60 0V1200M65 0V1200M69 0V1200" stroke="url(#bronze)" stroke-width="2.2"/>
+  <path d="M16 0V1200M21 0V1200M27 0V1200M45 0V1200M51 0V1200M56 0V1200" stroke="#e0cd8e" stroke-opacity=".48" stroke-width="1"/>
+  <path d="M30 0V1200M36 0V1200M42 0V1200" stroke="#020403" stroke-opacity=".75" stroke-width="1.8"/>
+  <path d="M24 0V1200M48 0V1200" stroke="#8d7848" stroke-opacity=".8" stroke-width="1.1"/>
+  <!-- Repeated fluted panels and carved diamond medallions. -->
+  <g stroke="#d0b879" stroke-width="1.05" stroke-linejoin="round">
+    <path d="M12 160L36 137L60 160L36 183Z M16 160L36 142L56 160L36 178Z" fill="#121c11"/>
+    <path d="M12 340L36 317L60 340L36 363Z M16 340L36 322L56 340L36 358Z" fill="#121c11"/>
+    <path d="M12 520L36 497L60 520L36 543Z M16 520L36 502L56 520L36 538Z" fill="#121c11"/>
+    <path d="M12 700L36 677L60 700L36 723Z M16 700L36 682L56 700L36 718Z" fill="#121c11"/>
+    <path d="M12 880L36 857L60 880L36 903Z M16 880L36 862L56 880L36 898Z" fill="#121c11"/>
+    <path d="M12 1060L36 1037L60 1060L36 1083Z M16 1060L36 1042L56 1060L36 1078Z" fill="#121c11"/>
+  </g>
+  <g fill="url(#gem)" stroke="#eff0b2" stroke-width="1">
+    <path d="M36 148L43 160L36 172L29 160Z"/><path d="M36 328L43 340L36 352L29 340Z"/>
+    <path d="M36 508L43 520L36 532L29 520Z"/><path d="M36 688L43 700L36 712L29 700Z"/>
+    <path d="M36 868L43 880L36 892L29 880Z"/><path d="M36 1048L43 1060L36 1072L29 1060Z"/>
+  </g>
+  <!-- Small carved leaves connect the gem panels to the fluted shaft. -->
+  <g stroke="#b9a36c" stroke-width=".9" fill="#34432a" fill-opacity=".86">
+    <path d="M20 151C23 141 30 140 34 150C29 150 26 154 25 160C22 159 20 155 20 151Z M52 151C49 141 42 140 38 150C43 150 46 154 47 160C50 159 52 155 52 151Z"/>
+    <path d="M20 331C23 321 30 320 34 330C29 330 26 334 25 340C22 339 20 335 20 331Z M52 331C49 321 42 320 38 330C43 330 46 334 47 340C50 339 52 335 52 331Z"/>
+    <path d="M20 511C23 501 30 500 34 510C29 510 26 514 25 520C22 519 20 515 20 511Z M52 511C49 501 42 500 38 510C43 510 46 514 47 520C50 519 52 515 52 511Z"/>
+    <path d="M20 691C23 681 30 680 34 690C29 690 26 694 25 700C22 699 20 695 20 691Z M52 691C49 681 42 680 38 690C43 690 46 694 47 700C50 699 52 695 52 691Z"/>
+    <path d="M20 871C23 861 30 860 34 870C29 870 26 874 25 880C22 879 20 875 20 871Z M52 871C49 861 42 860 38 870C43 870 46 874 47 880C50 879 52 875 52 871Z"/>
+  </g>
+  <!-- Upper capital: stepped abacus, pointed arch and central emerald crest. -->
+  <g stroke-linejoin="round">
+    <path d="M1 74L8 55L8 29L17 15L36 2L55 15L64 29V55L71 74L65 90H7Z" fill="#11190f" stroke="url(#bronze)" stroke-width="2.8"/>
+    <path d="M6 69L13 53V31L21 19L36 8L51 19L59 31V53L66 69" stroke="url(#edge)" stroke-width="1.7"/>
+    <path d="M3 80H69M6 87H66M12 94H60" stroke="url(#bronze)" stroke-width="2.7"/>
+    <path d="M18 46C20 27 29 23 36 30C28 33 27 42 29 51C23 52 19 50 18 46ZM54 46C52 27 43 23 36 30C44 33 45 42 43 51C49 52 53 50 54 46Z" fill="#3c4328" stroke="#cbb67a" stroke-width="1.2"/>
+    <path d="M36 17L46 35L36 53L26 35Z" fill="url(#gem)" stroke="#f1e3a7" stroke-width="1.4"/>
+    <circle cx="36" cy="35" r="3" fill="#edffc3"/>
+  </g>
+  <path d="M2 103H70M5 110H67M9 116H63" stroke="url(#bronze)" stroke-width="2.5"/>
+  <!-- Lower capital mirrors the upper one for an architectural full-height finish. -->
+  <g stroke-linejoin="round">
+    <path d="M1 1126L8 1145V1171L17 1185L36 1198L55 1185L64 1171V1145L71 1126L65 1110H7Z" fill="#11190f" stroke="url(#bronze)" stroke-width="2.8"/>
+    <path d="M6 1131L13 1147V1169L21 1181L36 1192L51 1181L59 1169V1147L66 1131" stroke="url(#edge)" stroke-width="1.7"/>
+    <path d="M3 1119H69M6 1112H66M12 1105H60" stroke="url(#bronze)" stroke-width="2.7"/>
+    <path d="M18 1154C20 1173 29 1177 36 1170C28 1167 27 1158 29 1149C23 1148 19 1150 18 1154ZM54 1154C52 1173 43 1177 36 1170C44 1167 45 1158 43 1149C49 1148 53 1150 54 1154Z" fill="#3c4328" stroke="#cbb67a" stroke-width="1.2"/>
+    <path d="M36 1140L46 1158L36 1176L26 1158Z" fill="url(#gem)" stroke="#f1e3a7" stroke-width="1.4"/>
+  </g>
+  <rect x="0" y="0" width="72" height="1200" fill="url(#shadow)"/>
+</svg>

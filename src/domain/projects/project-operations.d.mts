@@ -1,0 +1,10 @@
+import type { Project, ProjectGoal, ProjectMilestone, ProjectCrmRecord, ProjectTeamMember, Task, TaskStatusDefinition } from "../../core/models/entities";
+export function normalizeGoalKeyResults(value: unknown): Array<{ id: string; title: string; currentValue: number; targetValue: number; unit: string }>;
+export function parseGoalKeyResultsJson(value: unknown): Array<{ id: string; title: string; currentValue: number; targetValue: number; unit: string }>;
+export function getGoalOutcomeProgress(goal: ProjectGoal, linkedTasks?: Task[], statuses?: TaskStatusDefinition[]): { percent: number; source: string; completed: number; total: number; label: string };
+export function assertMilestoneDependencyGraph(milestones: ProjectMilestone[]): true;
+export function normalizeMilestoneDependencies(milestones: ProjectMilestone[]): ProjectMilestone[];
+export function getMilestoneBlockers(milestone: ProjectMilestone, milestones: ProjectMilestone[]): ProjectMilestone[];
+export function getCrmFollowUpState(record: ProjectCrmRecord, now?: number): "none" | "overdue" | "today" | "upcoming";
+export function getCrmPipelineSummary(records?: ProjectCrmRecord[], now?: number): { counts: Record<string, number>; overdueFollowUps: number; dueToday: number; upcoming: number; totalFollowUps: number };
+export function getProjectDeliverySignals(input: { project: Project; tasks?: Task[]; statuses?: TaskStatusDefinition[]; milestones?: ProjectMilestone[]; goals?: ProjectGoal[]; members?: ProjectTeamMember[]; now?: number }): { signals: Array<{ id: string; tone: "danger" | "warning" | "success"; title: string; detail: string; count: number }>; overdueTasks: number; overdueMilestones: number; blockedMilestones: number; unassignedTasks: number; atRiskGoals: number; activeTasks: number; teamMembers: number };

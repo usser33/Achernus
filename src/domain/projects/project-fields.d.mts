@@ -1,0 +1,10 @@
+export function isValidLocalDateInput(value: unknown): boolean;
+export function projectFieldValueToInput(type: string, value: unknown): string | boolean | string[];
+export function parseProjectFieldInput(type: string, rawValue: unknown, options?: string[]): { ok: true; value: unknown } | { ok: false; error: string };
+export function isProjectFieldValueEmpty(type: string, value: unknown): boolean;
+export function convertProjectFieldValue(value: unknown, fromType: string, toType: string, options?: string[]): { ok: true; value: unknown } | { ok: false; error: string };
+export function getCalendarDayDifference(targetTimestamp: number, referenceTimestamp?: number): number | null;
+export function parseProjectDateRange(startInput: unknown, dueInput: unknown): { ok: true; startAt: number | null; dueAt: number | null } | { ok: false; field: "startAt" | "dueAt"; error: string };
+export function parseManualProgress(rawValue: unknown): { ok: true; value: number | null } | { ok: false; error: string };
+export function parseOptionalNonNegativeNumber(rawValue: unknown, label?: string): { ok: true; value: number | null } | { ok: false; error: string };
+export function validateProjectTimestampRange(startAt: number | null | undefined, dueAt: number | null | undefined): { ok: true } | { ok: false; field: "startAt" | "dueAt"; error: string };

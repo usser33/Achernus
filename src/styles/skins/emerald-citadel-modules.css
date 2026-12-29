@@ -1,0 +1,776 @@
+/* ============================================================================
+   EMERALD CITADEL — WORKSPACE MODULES (STAGE 5)
+   Extends the Gothic/bronze material system to internal workspace modules.
+   Presentation-only: task states, chart values, dates, drag/drop and actions
+   continue to be owned by their existing React components.
+   ============================================================================ */
+
+/* Shared module canvas, typography and panel material. */
+.tw-root[data-skin="emerald-citadel"] :is(
+  .tw-page,
+  .tw-project-space,
+  .tw-notes-dashboard-page
+) {
+  color: var(--ec-text);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-page-heading {
+  position: relative;
+  margin-bottom: 16px;
+  padding: 12px 15px 13px;
+  background:
+    linear-gradient(90deg, rgba(170, 144, 75, .08), transparent 36%, rgba(85, 143, 63, .055)),
+    linear-gradient(180deg, rgba(22, 31, 18, .92), rgba(5, 11, 7, .94));
+  border: 1px solid rgba(176, 153, 88, .5);
+  box-shadow: inset 0 1px 0 rgba(250, 230, 166, .1), inset 0 -1px 0 rgba(0, 0, 0, .8), 0 7px 18px rgba(0, 0, 0, .28);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-page-heading::before,
+.tw-root[data-skin="emerald-citadel"] .tw-page-heading::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  width: 5px;
+  height: 5px;
+  border: 1px solid rgba(220, 195, 119, .8);
+  background: linear-gradient(135deg, #cbb778, #4c492a 70%);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-page-heading::before { left: 5px; }
+.tw-root[data-skin="emerald-citadel"] .tw-page-heading::after { right: 5px; }
+.tw-root[data-skin="emerald-citadel"] :is(
+  .tw-page-heading h1,
+  .tw-project-name-line h1,
+  .tw-project-tab-heading h2,
+  .tw-crm-page-heading h1,
+  .tw-calendar-heading h1,
+  .tw-gantt-heading h1,
+  .tw-analytics-heading h1,
+  .tw-time-dashboard-heading h1,
+  .tw-general-notes-heading h1,
+  .tw-task-manager-heading h1
+) {
+  color: #f0edcf;
+  font-family: var(--ec-heading-font);
+  font-weight: 700;
+  letter-spacing: .005em;
+  text-shadow: 0 1px 3px #000, 0 0 12px rgba(184, 220, 137, .08);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-page-heading p, .tw-project-title-copy > p, .tw-project-tab-heading p) {
+  color: #aeb49a;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-eyebrow {
+  color: #b5a46d;
+  letter-spacing: .18em;
+  text-shadow: 0 1px 3px #000;
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-panel, .tw-task-header-card, .tw-task-filter-panel, .tw-task-data-card, .tw-calendar-unscheduled, .tw-gantt-unscheduled, .tw-time-dashboard-card, .tw-time-dashboard-wide-card, .tw-crm-company-card, .tw-general-note-card, .tw-notes-dashboard-panel, .tw-analytics-stat) {
+  color: var(--ec-text);
+  background:
+    linear-gradient(145deg, rgba(21, 32, 18, .94), rgba(4, 10, 6, .97)),
+    var(--ec-panel);
+  border: 1px solid rgba(166, 146, 82, .42);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(244, 223, 155, .085), inset 0 0 0 1px rgba(0, 0, 0, .55), 0 7px 17px rgba(0, 0, 0, .28);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-panel-heading, .tw-crm-panel-heading, .tw-notes-dashboard-panel-heading) {
+  border-bottom-color: rgba(177, 153, 88, .36);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-panel-heading h2, .tw-crm-panel-heading h2, .tw-notes-dashboard-panel-heading h2, .tw-calendar-unscheduled-head h2, .tw-time-active-copy h2, .tw-pomodoro-heading h2) {
+  color: #e9e8c9;
+  font-family: var(--ec-heading-font);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-muted-small, .tw-time-muted, .tw-analytics-muted, .tw-notes-dashboard-muted, .tw-project-tab-empty, .tw-calendar-day-empty, .tw-gantt-empty, .tw-task-table-muted) {
+  color: #929c80;
+}
+
+/* Shared controls: bronze hardware, emerald focus, semantic danger remains red. */
+.tw-root[data-skin="emerald-citadel"] :is(
+  .tw-primary-button,
+  .tw-secondary-button,
+  .tw-small-button,
+  .tw-toolbar-button,
+  .tw-time-start,
+  .tw-time-stop,
+  .tw-task-new-button,
+  .tw-project-back,
+  .tw-project-actions button
+) {
+  border-radius: 3px;
+  border: 1px solid rgba(183, 158, 91, .62);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 174, .12), inset 0 -1px 0 rgba(0, 0, 0, .72), 0 3px 8px rgba(0, 0, 0, .25);
+  font-weight: 650;
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-primary-button, .tw-time-start, .tw-task-new-button) {
+  color: #f0f5d8;
+  background: linear-gradient(180deg, #376c37, #102a16 88%);
+  border-color: rgba(166, 225, 119, .66);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-secondary-button, .tw-small-button, .tw-toolbar-button, .tw-project-back, .tw-project-actions button) {
+  color: #d2d0ad;
+  background: linear-gradient(180deg, #20291a, #080f09);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-primary-button, .tw-secondary-button, .tw-small-button, .tw-toolbar-button, .tw-time-start, .tw-time-stop, .tw-task-new-button, .tw-project-back, .tw-project-actions button):hover:not(:disabled) {
+  color: #fffbdc;
+  border-color: rgba(193, 238, 140, .9);
+  box-shadow: inset 0 1px 0 rgba(255, 242, 188, .2), 0 0 12px rgba(104, 231, 123, .16), 0 4px 10px rgba(0, 0, 0, .36);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-field-input, .tw-table-select, .tw-inline-select, .tw-toolbar-select, .tw-page-size, .tw-savedviews-select, .tw-time-period-select, .tw-time-project-filter, .tw-crm-search, .tw-search input) {
+  color: #e1e4c9;
+  background: linear-gradient(180deg, #0e180f, #050a07);
+  border: 1px solid rgba(163, 145, 84, .48);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, .58);
+}
+.tw-root[data-skin="emerald-citadel"] :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid rgba(151, 235, 123, .78);
+  outline-offset: 2px;
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-task-toolbar-left, .tw-task-header-toolbar, .tw-task-filter-panel, .tw-calendar-toolbar, .tw-calendar-summary, .tw-gantt-toolbar, .tw-crm-toolbar, .tw-general-notes-toolbar, .tw-notes-dashboard-toolbar, .tw-analytics-toolbar, .tw-time-dashboard-toolbar) {
+  background: linear-gradient(180deg, rgba(22, 31, 18, .93), rgba(5, 11, 7, .96));
+  border-color: rgba(166, 146, 82, .38);
+  border-radius: 3px;
+}
+
+/* Projects: project hub, tabs, metrics, tasks, goals and milestone surfaces. */
+.tw-root[data-skin="emerald-citadel"] .tw-project-cover {
+  border: 1px solid rgba(192, 169, 99, .66);
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  box-shadow: inset 0 1px 0 rgba(255, 237, 169, .14), 0 6px 18px rgba(0, 0, 0, .36);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-project-dashboard-hero {
+  background: linear-gradient(145deg, rgba(20, 31, 17, .98), rgba(4, 10, 6, .98));
+  border: 1px solid rgba(185, 159, 91, .58);
+  border-top: 1px solid rgba(212, 190, 124, .34);
+  border-radius: 0 0 4px 4px;
+  box-shadow: inset 0 1px 0 rgba(249, 228, 163, .1), 0 10px 24px rgba(0, 0, 0, .38);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-project-tabs {
+  background: linear-gradient(180deg, rgba(15, 25, 14, .99), rgba(4, 9, 6, .98));
+  border-bottom-color: rgba(180, 154, 87, .5);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-project-tabs button { color: #aeb795; border-bottom-color: transparent; }
+.tw-root[data-skin="emerald-citadel"] .tw-project-tabs button.is-active {
+  color: #efffd7;
+  background: linear-gradient(180deg, rgba(79, 124, 48, .28), transparent);
+  border-bottom-color: #a4f27e;
+  text-shadow: 0 0 8px rgba(131, 234, 106, .3);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-pd-stat, .tw-project-kpi, .tw-project-lower-card, .tw-project-note-card, .tw-project-milestone, .tw-goal-card) {
+  background: linear-gradient(145deg, rgba(23, 35, 19, .96), rgba(5, 11, 7, .98));
+  border: 1px solid rgba(165, 145, 82, .4);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(239, 220, 153, .075), inset 0 0 14px rgba(0, 0, 0, .42);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-pd-stat > strong, .tw-project-metric-value, .tw-pd-goal-count, .tw-goal-card strong) { color: #eef0d2; }
+.tw-root[data-skin="emerald-citadel"] .tw-project-task-toolbar {
+  background: rgba(6, 13, 8, .88);
+  border: 1px solid rgba(169, 147, 81, .4);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-project-task-table, .tw-pd-project-table-wrap, .tw-project-fields-list) {
+  border-color: rgba(167, 146, 82, .4);
+  border-radius: 3px;
+  background: rgba(4, 9, 6, .72);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-project-task-item, .tw-pd-project-table tr, .tw-project-field-row, .tw-key-result-row) {
+  border-color: rgba(162, 143, 80, .2);
+}
+
+/* Task Manager: command header, filters, dense data table and task cards. */
+.tw-root[data-skin="emerald-citadel"] .tw-task-manager-page { max-width: 1600px; }
+.tw-root[data-skin="emerald-citadel"] .tw-task-header-card {
+  position: relative;
+  background: linear-gradient(110deg, rgba(24, 37, 21, .97), rgba(5, 12, 7, .98));
+  border: 13px solid transparent;
+  border-image-source: var(--ec-frame-image, none);
+  border-image-slice: 48 fill;
+  border-image-width: 13px;
+  border-radius: 0;
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-task-filter-panel, .tw-task-bulk-toolbar, .tw-bulk-toolbar) {
+  padding: 9px 11px;
+  background: linear-gradient(180deg, rgba(20, 30, 18, .94), rgba(5, 11, 7, .96));
+  border: 1px solid rgba(165, 145, 82, .42);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-task-table-wrap, .tw-task-data-table) {
+  overflow: auto;
+  border: 13px solid transparent;
+  border-image-source: var(--ec-frame-image, none);
+  border-image-slice: 48 fill;
+  border-image-width: 13px;
+  border-radius: 0;
+  background: rgba(4, 9, 6, .94);
+  box-shadow: 0 9px 22px rgba(0, 0, 0, .34);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-data-table :is(th, td) {
+  border-color: rgba(165, 145, 82, .22);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-data-table th {
+  color: #c8b77c;
+  background: linear-gradient(180deg, #1c2819, #0b130c);
+  font-family: var(--ec-heading-font);
+  letter-spacing: .04em;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-data-table tbody tr:nth-child(even) { background: rgba(123, 147, 79, .035); }
+.tw-root[data-skin="emerald-citadel"] .tw-task-data-table tbody tr:hover { background: rgba(107, 172, 75, .09); }
+.tw-root[data-skin="emerald-citadel"] .tw-task-table-title,
+.tw-root[data-skin="emerald-citadel"] .tw-task-title-primary strong { color: #e2e7ce; }
+.tw-root[data-skin="emerald-citadel"] :is(.tw-task-issue-key, .tw-table-project-chip, .tw-table-type-chip) { border-radius: 2px; }
+.tw-root[data-skin="emerald-citadel"] .tw-task-cards-grid .tw-task-data-card {
+  background: linear-gradient(145deg, rgba(21, 33, 18, .96), rgba(5, 11, 7, .98));
+  border-color: rgba(174, 151, 86, .48);
+  border-radius: 4px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-group-row {
+  color: #d8d7b6;
+  background: linear-gradient(90deg, rgba(93, 119, 57, .2), transparent 75%);
+  border-top: 1px solid rgba(185, 157, 87, .3);
+  border-bottom: 1px solid rgba(185, 157, 87, .22);
+}
+
+/* Gantt: architectural timeline, bronze rails and emerald task bars. */
+.tw-root[data-skin="emerald-citadel"] .tw-gantt-page { max-width: 1600px; }
+.tw-root[data-skin="emerald-citadel"] .tw-gantt-summary {
+  background: linear-gradient(145deg, rgba(20, 32, 18, .96), rgba(5, 11, 7, .98));
+  border: 1px solid rgba(173, 150, 86, .42);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(239, 222, 155, .07), 0 6px 15px rgba(0, 0, 0, .3);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-gantt-canvas {
+  background: rgba(3, 8, 5, .9);
+  border: 13px solid transparent;
+  border-image-source: var(--ec-frame-image, none);
+  border-image-slice: 48 fill;
+  border-image-width: 13px;
+  box-shadow: 0 10px 23px rgba(0, 0, 0, .36);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-gantt-header, .tw-gantt-header-timeline, .tw-gantt-month-row, .tw-gantt-day-row) {
+  color: #c9bd8c;
+  background: linear-gradient(180deg, rgba(31, 42, 24, .96), rgba(8, 15, 9, .97));
+  border-color: rgba(176, 151, 83, .34);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-gantt-task-row, .tw-gantt-group-head) {
+  color: #d8ddc4;
+  background: rgba(9, 17, 10, .86);
+  border-color: rgba(161, 143, 82, .2);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-gantt-bar {
+  border: 1px solid rgba(188, 219, 126, .54);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #79bf55, #245c31 58%, #143b22);
+  box-shadow: inset 0 1px 0 rgba(240, 255, 185, .26), 0 0 9px rgba(102, 223, 101, .17), 0 2px 4px rgba(0, 0, 0, .55);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-gantt-bar.is-completed { background: linear-gradient(180deg, #a2ae72, #52663d); }
+.tw-root[data-skin="emerald-citadel"] .tw-gantt-track { border-color: rgba(166, 146, 83, .18); }
+.tw-root[data-skin="emerald-citadel"] .tw-gantt-group-dot { box-shadow: 0 0 7px currentColor; }
+
+/* CRM: pipeline columns, deal ledgers, reports and activity panels. */
+.tw-root[data-skin="emerald-citadel"] .tw-crm-page { max-width: 1600px; }
+.tw-root[data-skin="emerald-citadel"] .tw-crm-kpi {
+  background: linear-gradient(145deg, rgba(27, 39, 21, .96), rgba(5, 11, 7, .98));
+  border: 1px solid rgba(177, 151, 84, .46);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(247, 226, 154, .08), 0 6px 15px rgba(0, 0, 0, .27);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-crm-kanban, .tw-crm-dashboard-grid, .tw-crm-report-grid) { gap: 12px; }
+.tw-root[data-skin="emerald-citadel"] .tw-crm-stage-column {
+  background: linear-gradient(180deg, rgba(20, 31, 18, .96), rgba(5, 11, 7, .97));
+  border: 1px solid rgba(166, 146, 82, .4);
+  border-top: 2px solid rgba(187, 161, 91, .7);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-crm-stage-heading {
+  color: #d6d4b1;
+  border-bottom: 1px solid rgba(178, 153, 87, .28);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-crm-deal-card {
+  background: linear-gradient(145deg, rgba(28, 40, 22, .98), rgba(6, 13, 8, .98));
+  border: 1px solid rgba(171, 150, 86, .44);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(244, 224, 155, .07), 0 4px 10px rgba(0, 0, 0, .28);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-crm-deal-card:hover { border-color: rgba(154, 225, 117, .7); box-shadow: 0 0 12px rgba(91, 197, 78, .1); }
+.tw-root[data-skin="emerald-citadel"] :is(.tw-crm-company-grid, .tw-crm-report-kpis, .tw-crm-stage-cards) > * { border-radius: 3px; }
+.tw-root[data-skin="emerald-citadel"] :is(.tw-crm-table-wrap, .tw-crm-table) {
+  background: rgba(4, 9, 6, .88);
+  border-color: rgba(167, 146, 83, .42);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-crm-table th {
+  color: #c8b77c;
+  background: linear-gradient(180deg, #1b2718, #09110a);
+  border-color: rgba(177, 153, 86, .3);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-crm-activity-panel, .tw-crm-followups-panel, .tw-crm-panel-wide) {
+  background: linear-gradient(145deg, rgba(18, 29, 16, .96), rgba(4, 10, 6, .98));
+  border: 1px solid rgba(169, 148, 84, .4);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-crm-tabs button.is-active,
+.tw-root[data-skin="emerald-citadel"] .tw-crm-report-tabs button.is-active {
+  color: #efffd7;
+  background: rgba(80, 132, 53, .25);
+  border-color: rgba(170, 225, 123, .62);
+}
+
+/* Calendar: bronze calendar housing, engraved day cells and clear drop targets. */
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-page { max-width: 1600px; }
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-toolbar,
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-summary {
+  padding: 9px 11px;
+  background: linear-gradient(180deg, rgba(21, 32, 18, .97), rgba(5, 11, 7, .98));
+  border: 1px solid rgba(173, 150, 86, .44);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-view-switch {
+  background: #050b07;
+  border: 1px solid rgba(167, 146, 83, .4);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-view-switch button { color: #aeb698; border-radius: 2px; }
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-view-switch button.is-active {
+  color: #f0f5d8;
+  background: linear-gradient(180deg, #315c30, #102515);
+  box-shadow: inset 0 1px 0 rgba(237, 245, 183, .15), 0 0 8px rgba(105, 215, 96, .12);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-month {
+  padding: 10px;
+  background: linear-gradient(145deg, rgba(19, 30, 17, .97), rgba(4, 9, 6, .98));
+  border: 13px solid transparent;
+  border-image-source: var(--ec-frame-image, none);
+  border-image-slice: 48 fill;
+  border-image-width: 13px;
+  box-shadow: 0 9px 22px rgba(0, 0, 0, .33);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-weekdays > div {
+  color: #c3b47a;
+  background: linear-gradient(180deg, #1b2818, #0a120b);
+  border-bottom: 1px solid rgba(185, 158, 89, .42);
+  font-family: var(--ec-heading-font);
+  letter-spacing: .09em;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-day-cell {
+  background: linear-gradient(145deg, rgba(18, 29, 16, .85), rgba(4, 9, 6, .94));
+  border-color: rgba(160, 141, 80, .23);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-day-cell.is-outside { background: rgba(2, 6, 4, .74); opacity: .58; }
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-day-cell.is-today {
+  background: linear-gradient(145deg, rgba(53, 91, 40, .45), rgba(6, 17, 9, .94));
+  box-shadow: inset 0 0 0 1px rgba(160, 234, 117, .52), inset 0 0 20px rgba(102, 211, 81, .08);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-day-cell.is-drop-target,
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-time-day.is-drop-target {
+  outline: 2px solid rgba(157, 239, 118, .8);
+  outline-offset: -3px;
+  background-color: rgba(65, 126, 52, .2);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-calendar-day-head, .tw-calendar-time-day > header, .tw-calendar-day-scheduler-head) {
+  color: #d8d9b8;
+  border-bottom-color: rgba(178, 153, 87, .24);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-task-chip {
+  border: 1px solid rgba(172, 207, 119, .45);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(242, 255, 196, .12), 0 2px 4px rgba(0, 0, 0, .3);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-calendar-day-scheduler, .tw-calendar-time-day, .tw-calendar-unscheduled) {
+  background: linear-gradient(145deg, rgba(17, 28, 15, .96), rgba(4, 9, 6, .98));
+  border: 1px solid rgba(169, 147, 82, .4);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-calendar-hour-slot { border-color: rgba(164, 145, 83, .17); }
+
+/* Notes library and project-linked document intelligence. */
+.tw-root[data-skin="emerald-citadel"] .tw-general-notes-page :is(.tw-general-notes-toolbar, .tw-general-notes-subtoolbar) {
+  background: linear-gradient(180deg, rgba(19, 30, 17, .94), rgba(4, 10, 6, .97));
+  border: 1px solid rgba(171, 149, 84, .4);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-general-notes-stats { gap: 9px; }
+.tw-root[data-skin="emerald-citadel"] .tw-general-notes-stat {
+  background: linear-gradient(145deg, rgba(26, 39, 21, .96), rgba(5, 11, 7, .98));
+  border: 1px solid rgba(178, 153, 86, .44);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(244, 225, 157, .08), 0 5px 12px rgba(0, 0, 0, .27);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-general-note-card {
+  position: relative;
+  background: linear-gradient(150deg, rgba(28, 40, 22, .97), rgba(5, 11, 7, .99));
+  border: 1px solid rgba(174, 150, 83, .48);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(245, 225, 157, .08), inset 0 0 17px rgba(0, 0, 0, .38), 0 7px 16px rgba(0, 0, 0, .28);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-general-note-card::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border: 1px solid rgba(213, 190, 120, .68);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-general-note-title, .tw-notes-dashboard-document-copy strong) { color: #e8e8ca; }
+.tw-root[data-skin="emerald-citadel"] .tw-notes-dashboard-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(3, 8, 5, .95), rgba(5, 13, 7, .82) 60%, rgba(9, 24, 11, .72)),
+    var(--ec-panorama-image, none) center 42% / cover no-repeat;
+  border: 14px solid transparent;
+  border-image-source: var(--ec-frame-image, none);
+  border-image-slice: 48 fill;
+  border-image-width: 14px;
+  border-radius: 0;
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-notes-dashboard-panel, .tw-notes-dashboard-growth-panel, .tw-notes-dashboard-health-panel, .tw-notes-dashboard-storage-panel, .tw-notes-dashboard-recent-panel, .tw-notes-dashboard-activity-panel, .tw-notes-dashboard-category-panel, .tw-notes-dashboard-insight-panel, .tw-notes-dashboard-largest-panel) {
+  background: linear-gradient(145deg, rgba(18, 30, 16, .96), rgba(4, 10, 6, .98));
+  border: 1px solid rgba(171, 149, 83, .42);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(242, 220, 151, .07), 0 6px 14px rgba(0, 0, 0, .28);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-notes-dashboard-kpi, .tw-notes-dashboard-category-row, .tw-notes-dashboard-document-row) { border-color: rgba(166, 146, 82, .22); }
+.tw-root[data-skin="emerald-citadel"] .tw-notes-dashboard-heatmap-grid :is(i, button) { border-radius: 1px; }
+
+/* Analytics: charts read as instrument panels; data semantics are untouched. */
+.tw-root[data-skin="emerald-citadel"] .tw-analytics-page { max-width: 1600px; }
+.tw-root[data-skin="emerald-citadel"] .tw-analytics-stat {
+  min-height: 118px;
+  border: 1px solid rgba(177, 152, 86, .48);
+  background: linear-gradient(145deg, rgba(25, 39, 21, .97), rgba(4, 10, 6, .99));
+}
+.tw-root[data-skin="emerald-citadel"] .tw-analytics-stat > strong,
+.tw-root[data-skin="emerald-citadel"] .tw-analytics-estimate-main strong { color: #d9efac; text-shadow: 0 0 12px rgba(132, 224, 98, .13); }
+.tw-root[data-skin="emerald-citadel"] :is(.tw-analytics-trend-panel, .tw-analytics-estimate-panel, .tw-analytics-forest-panel, .tw-analytics-top-tasks, .tw-analytics-task-table, .tw-analytics-time-trend) {
+  background: linear-gradient(145deg, rgba(18, 30, 16, .96), rgba(4, 10, 6, .98));
+  border: 1px solid rgba(169, 147, 82, .42);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(241, 221, 151, .07), 0 7px 17px rgba(0, 0, 0, .3);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-analytics-paired-bars { border-bottom-color: rgba(184, 159, 91, .35); }
+.tw-root[data-skin="emerald-citadel"] .tw-analytics-paired-bars .is-created { background: linear-gradient(180deg, #a5c979, #4d803f); }
+.tw-root[data-skin="emerald-citadel"] .tw-analytics-paired-bars .is-completed { background: linear-gradient(180deg, #b3dd88, #398b4d); }
+.tw-root[data-skin="emerald-citadel"] :is(.tw-analytics-track, .tw-analytics-estimate-track, .tw-time-progress-track) { background: rgba(0, 0, 0, .62); border: 1px solid rgba(169, 147, 82, .22); border-radius: 1px; }
+.tw-root[data-skin="emerald-citadel"] :is(.tw-analytics-track span, .tw-analytics-estimate-track span, .tw-time-progress-track > div) { background: linear-gradient(90deg, #347d3b, #a5ed78); box-shadow: 0 0 8px rgba(104, 231, 123, .22); }
+.tw-root[data-skin="emerald-citadel"] .tw-analytics-forest-grove { background: radial-gradient(ellipse at 50% 100%, rgba(91, 148, 56, .22), transparent 70%); }
+
+/* Time Tracking and Pomodoro: brass chronometer, forest console and session rails. */
+.tw-root[data-skin="emerald-citadel"] .tw-time-dashboard-hero,
+.tw-root[data-skin="emerald-citadel"] .tw-time-active {
+  background:
+    linear-gradient(100deg, rgba(4, 10, 6, .9), rgba(17, 34, 16, .78)),
+    var(--ec-panorama-image, none) center 47% / cover no-repeat;
+  border: 14px solid transparent;
+  border-image-source: var(--ec-frame-image, none);
+  border-image-slice: 48 fill;
+  border-image-width: 14px;
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 rgba(241, 221, 151, .12), 0 9px 22px rgba(0, 0, 0, .36);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-time-live-clock { color: #c8ef9d; text-shadow: 0 0 14px rgba(108, 231, 104, .23); }
+.tw-root[data-skin="emerald-citadel"] .tw-time-range-tabs {
+  background: #050b07;
+  border: 1px solid rgba(167, 146, 83, .42);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-time-range-tabs button { border-radius: 2px; color: #aeb696; }
+.tw-root[data-skin="emerald-citadel"] .tw-time-range-tabs button.is-active {
+  color: #f0f5d8;
+  background: linear-gradient(180deg, #315d30, #0f2414);
+  box-shadow: inset 0 1px 0 rgba(239, 247, 185, .16), 0 0 8px rgba(106, 218, 96, .13);
+}
+.tw-root[data-skin="emerald-citadel"] :is(.tw-time-dashboard-stat, .tw-time-stat) {
+  background: linear-gradient(145deg, rgba(24, 37, 20, .97), rgba(4, 10, 6, .99));
+  border: 1px solid rgba(176, 152, 86, .44);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(240, 219, 150, .08), 0 6px 14px rgba(0, 0, 0, .28);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-time-chart-bar {
+  background: linear-gradient(180deg, #c1e58e, #4b9c4e 58%, #20552f);
+  border: 1px solid rgba(201, 230, 146, .34);
+  border-radius: 1px;
+  box-shadow: 0 0 10px rgba(105, 224, 96, .18);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-time-entry-row { border-top-color: rgba(168, 147, 83, .22); }
+.tw-root[data-skin="emerald-citadel"] .tw-time-entry-row.is-active { background: rgba(91, 151, 58, .1); }
+.tw-root[data-skin="emerald-citadel"] .tw-pomodoro-console,
+.tw-root[data-skin="emerald-citadel"] .tw-pomodoro-forest {
+  background: linear-gradient(145deg, rgba(16, 30, 15, .97), rgba(3, 8, 5, .99));
+  border: 1px solid rgba(176, 151, 84, .48);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(241, 221, 151, .1), 0 8px 18px rgba(0, 0, 0, .36);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-pomodoro-ring {
+  filter: drop-shadow(0 0 12px rgba(100, 224, 108, .18));
+}
+.tw-root[data-skin="emerald-citadel"] .tw-pomodoro-ring-inner {
+  background: radial-gradient(circle, #142415, #050b07 72%);
+  border: 1px solid rgba(185, 161, 92, .4);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-pomodoro-fullscreen-shell {
+  background:
+    linear-gradient(180deg, rgba(2, 7, 4, .45), rgba(2, 7, 4, .92)),
+    var(--ec-panorama-image, none) center / cover no-repeat,
+    #030705;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-pomodoro-fullscreen-brand strong { color: #e9e6c4; font-family: var(--ec-heading-font); }
+
+/* Shared semantic states and modal chrome; danger/warning colors retain meaning. */
+.tw-root[data-skin="emerald-citadel"] :is(.tw-modal, .tw-project-dialog, .tw-general-note-dialog, .tw-time-log-modal) {
+  color: var(--ec-text);
+  background: linear-gradient(145deg, #152116, #050b07);
+  border: 1px solid rgba(186, 160, 91, .68);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(249, 228, 159, .1), 0 18px 50px rgba(0, 0, 0, .66);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-modal-heading { border-bottom-color: rgba(180, 155, 89, .32); }
+.tw-root[data-skin="emerald-citadel"] .tw-modal-backdrop { background: rgba(0, 0, 0, .78); backdrop-filter: blur(5px); }
+.tw-root[data-skin="emerald-citadel"] .tw-danger-button { border-radius: 3px; }
+.tw-root[data-skin="emerald-citadel"] :is(.tw-error, .tw-field-error) { border-radius: 3px; }
+
+/* Task Manager — Calendar & Scheduler heatmap.
+   This is the embedded activity calendar below the task command header,
+   not the standalone Calendar & Scheduler module. The command center owns
+   one continuous bronze frame; header and heatmap are integrated sections. */
+.tw-root[data-skin="emerald-citadel"] .tw-task-command-center {
+  --tw-task-panel-bg: #08100a;
+  --tw-task-panel-raised: #172316;
+  --tw-task-panel-line: rgba(183, 158, 91, .34);
+  --tw-task-panel-text: #e9e8c9;
+  --tw-task-panel-muted: #aeb698;
+  position: relative;
+  background:
+    radial-gradient(ellipse at 52% 100%, rgba(77, 132, 54, .12), transparent 48%),
+    linear-gradient(145deg, rgba(17, 28, 15, .98), rgba(3, 8, 5, .99));
+  border: 14px solid transparent;
+  border-image-source: var(--ec-frame-image, none);
+  border-image-slice: 48 fill;
+  border-image-width: 14px;
+  border-image-repeat: stretch;
+  border-radius: 0;
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, .52), 0 10px 24px rgba(0, 0, 0, .38);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-command-center::before {
+  background:
+    linear-gradient(90deg, transparent 0 12%, rgba(190, 163, 91, .06) 12.1% 12.2%, transparent 12.3% 88%, rgba(190, 163, 91, .05) 88.1% 88.2%, transparent 88.3%),
+    repeating-linear-gradient(135deg, transparent 0 74px, rgba(169, 194, 111, .022) 75px 76px, transparent 77px 148px);
+  opacity: .72;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-command-center::after {
+  border: 1px solid rgba(221, 196, 124, .18);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, .23), inset 0 0 18px rgba(120, 190, 82, .035);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-header-card {
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-card {
+  --tw-heatmap-empty: #10190f;
+  --tw-heatmap-level-1: #234b27;
+  --tw-heatmap-level-2: #397735;
+  --tw-heatmap-level-3: #65a94a;
+  --tw-heatmap-level-4: #b4e47b;
+  position: relative;
+  z-index: 1;
+  padding: clamp(15px, 1.2vw, 24px) clamp(17px, 1.35vw, 28px) clamp(12px, .95vw, 20px);
+  color: #e7e6c8;
+  background:
+    linear-gradient(90deg, rgba(178, 149, 77, .045), transparent 17%, transparent 83%, rgba(178, 149, 77, .04)),
+    linear-gradient(180deg, rgba(11, 19, 10, .91), rgba(4, 9, 6, .96));
+  border: 0;
+  border-top: 1px solid rgba(187, 160, 93, .42);
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 rgba(236, 216, 151, .07), inset 0 10px 22px rgba(0, 0, 0, .2);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-card::before {
+  top: 0;
+  right: 7%;
+  width: 34%;
+  height: 1px;
+  transform: none;
+  border: 0;
+  background: linear-gradient(90deg, transparent, rgba(180, 230, 124, .56), rgba(221, 195, 121, .65), transparent);
+  box-shadow: 0 0 9px rgba(116, 205, 91, .19);
+  opacity: .8;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-heading {
+  padding-bottom: 11px;
+  border-bottom: 1px solid rgba(181, 155, 88, .25);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-title { gap: 12px; }
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-icon {
+  color: #dfffaf;
+  background:
+    radial-gradient(circle at 34% 25%, rgba(195, 255, 149, .42), transparent 43%),
+    linear-gradient(145deg, #263c20, #08130a 72%);
+  border: 1px solid rgba(197, 174, 105, .78);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 243, 185, .18), inset 0 0 0 3px rgba(0, 0, 0, .34), 0 0 11px rgba(97, 211, 91, .12), 0 3px 7px rgba(0, 0, 0, .44);
+  text-shadow: 0 0 8px rgba(157, 244, 111, .55);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-title h2 {
+  color: #e9e8c9;
+  font-family: var(--ec-heading-font);
+  font-weight: 700;
+  letter-spacing: .015em;
+  text-shadow: 0 1px 4px #000, 0 0 10px rgba(168, 216, 119, .1);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-title p { color: #aeb99a; }
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-period {
+  gap: 4px;
+  padding: 3px;
+  background: linear-gradient(180deg, rgba(28, 39, 22, .94), rgba(5, 11, 7, .98));
+  border: 1px solid rgba(184, 158, 91, .42);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(246, 225, 155, .08), 0 3px 8px rgba(0, 0, 0, .26);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-period button {
+  min-height: clamp(27px, 1.95vw, 39px);
+  padding: 0 clamp(9px, .72vw, 15px);
+  color: #b9bd9b;
+  background: linear-gradient(180deg, rgba(27, 37, 22, .86), rgba(7, 13, 8, .96));
+  border: 1px solid rgba(157, 139, 79, .2);
+  border-radius: 2px;
+  font-family: var(--ec-heading-font);
+  letter-spacing: .015em;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-period button:hover {
+  color: #f0f4d7;
+  background: linear-gradient(180deg, #30472a, #0d1b10);
+  border-color: rgba(191, 220, 126, .6);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-period button.is-active {
+  color: #f4f6d8;
+  background: linear-gradient(180deg, #456b35, #142918);
+  border-color: rgba(190, 226, 124, .76);
+  box-shadow: inset 0 1px 0 rgba(247, 255, 192, .19), 0 0 9px rgba(108, 219, 89, .16);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-custom-range {
+  color: #c0c5a5;
+  background: linear-gradient(180deg, rgba(25, 36, 20, .95), rgba(5, 11, 7, .98));
+  border: 1px solid rgba(180, 154, 87, .38);
+  border-radius: 3px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-custom-range label,
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-custom-range > span { color: #aeb99a; }
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-custom-range input {
+  color: #e7e8c9;
+  color-scheme: dark;
+  background: linear-gradient(180deg, #111c10, #050b07);
+  border: 1px solid rgba(172, 149, 84, .45);
+  border-radius: 2px;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-scroll {
+  scrollbar-color: #796b3e rgba(0, 0, 0, .12);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-months {
+  color: #c2b47c;
+  font-family: var(--ec-heading-font);
+  font-weight: 650;
+  letter-spacing: .025em;
+  text-shadow: 0 1px 3px #000;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-weekdays {
+  color: #aeb996;
+  font-family: var(--ec-heading-font);
+  font-weight: 650;
+  text-shadow: 0 1px 3px #000;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-cell {
+  border: 1px solid rgba(174, 153, 91, .24);
+  border-radius: 1px;
+  box-shadow: inset 0 1px 1px rgba(240, 227, 164, .035), 0 1px 2px rgba(0, 0, 0, .35);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-cell.level-0 {
+  background: linear-gradient(145deg, #152016, #070d08);
+  border-color: rgba(150, 133, 78, .2);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-cell.level-1 {
+  background: linear-gradient(145deg, #315d2c, #142719);
+  border-color: rgba(143, 184, 91, .35);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-cell.level-2 {
+  background: linear-gradient(145deg, #4c8538, #1d4928);
+  border-color: rgba(159, 205, 102, .43);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-cell.level-3 {
+  background: linear-gradient(145deg, #83b84f, #2b6732);
+  border-color: rgba(190, 222, 126, .54);
+  box-shadow: inset 0 1px 1px rgba(248, 255, 196, .16), 0 0 5px rgba(115, 207, 83, .12);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-cell.level-4 {
+  background: linear-gradient(145deg, #d1ee8d, #6da84a 62%, #2f7137);
+  border-color: rgba(226, 239, 165, .76);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 218, .28), 0 0 8px rgba(160, 237, 111, .26);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-cell.is-in-range:hover {
+  transform: scale(1.16);
+  box-shadow: 0 0 9px rgba(167, 235, 111, .42), 0 2px 5px rgba(0, 0, 0, .65);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-summary {
+  position: relative;
+  padding-left: clamp(14px, 1.3vw, 27px);
+  border-left: 1px solid rgba(180, 154, 87, .34);
+  background: linear-gradient(90deg, rgba(174, 145, 75, .045), transparent 18%);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-legend,
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-legend > strong { color: #e5e5c5; }
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-spectrum {
+  height: clamp(15px, 1.25vw, 25px);
+  background: linear-gradient(90deg, #19241a 0%, #315c2b 26%, #5c913b 56%, #a7d66d 82%, #d2e995 100%);
+  border: 1px solid rgba(187, 160, 91, .58);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .62), inset 0 0 0 1px rgba(255, 240, 175, .08), 0 2px 6px rgba(0, 0, 0, .3);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-spectrum::before {
+  inset: 1px;
+  border-radius: 1px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 220, .12) 0 1px, transparent 1px 12.5%);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-legend-labels { color: #aeb99a; }
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-bars {
+  color: #b7dc82;
+  text-shadow: 0 0 9px rgba(143, 221, 101, .3);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-total strong {
+  color: #f0edcf;
+  font-family: var(--ec-heading-font);
+  text-shadow: 0 1px 4px #000, 0 0 10px rgba(184, 221, 128, .12);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-total > span { color: #c0c6a6; }
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-meta,
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-footnote { color: #929d7d; }
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-footnote {
+  padding-top: 8px;
+  border-top: 1px solid rgba(178, 151, 82, .16);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-task-activity-invalid {
+  color: #f0a0a0;
+  background: rgba(79, 18, 20, .14);
+  border: 1px solid rgba(196, 91, 84, .35);
+}
+
+/* Narrow layouts: preserve usable controls and let frames scale without clipping. */
+@media (max-width: 1050px) {
+  .tw-root[data-skin="emerald-citadel"] :is(.tw-task-table-wrap, .tw-task-data-table, .tw-gantt-canvas, .tw-calendar-month) { border-width: 9px; border-image-width: 9px; }
+  .tw-root[data-skin="emerald-citadel"] .tw-notes-dashboard-hero { border-width: 10px; border-image-width: 10px; }
+  .tw-root[data-skin="emerald-citadel"] .tw-task-command-center { border-width: 11px; border-image-width: 11px; }
+}
+@media (max-width: 760px) {
+  .tw-root[data-skin="emerald-citadel"] .tw-page-heading { padding: 10px 11px; }
+  .tw-root[data-skin="emerald-citadel"] :is(.tw-task-header-card, .tw-task-table-wrap, .tw-task-data-table, .tw-gantt-canvas, .tw-calendar-month, .tw-notes-dashboard-hero, .tw-time-dashboard-hero, .tw-time-active) { border-width: 7px; border-image-width: 7px; }
+  .tw-root[data-skin="emerald-citadel"] :is(.tw-calendar-toolbar, .tw-calendar-summary, .tw-gantt-toolbar, .tw-crm-toolbar, .tw-time-dashboard-toolbar) { gap: 7px; }
+  .tw-root[data-skin="emerald-citadel"] .tw-task-command-center { border-width: 8px; border-image-width: 8px; }
+  .tw-root[data-skin="emerald-citadel"] .tw-task-activity-card { padding-right: 12px; padding-left: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-root[data-skin="emerald-citadel"] :is(.tw-task-data-card, .tw-crm-deal-card, .tw-calendar-task-chip, .tw-nav-item) { transition: none; }
+}

@@ -1,0 +1,12 @@
+import type { ProjectGoal, ProjectMetric, ProjectMilestone, ProjectTeamMember, Task, TaskStatusDefinition } from "../../core/models/entities";
+export function getGoalProgress(goal: ProjectGoal): number;
+export function getLinkedTaskProgress(tasks: Task[], statuses: TaskStatusDefinition[]): { total: number; completed: number; percent: number };
+export function getMetricProgress(metric: ProjectMetric): number | null;
+export function getMilestoneTiming(milestone: ProjectMilestone, now?: number): "completed" | "cancelled" | "unscheduled" | "overdue" | "due-today" | "due-soon" | "upcoming";
+export function getMilestoneProgress(milestone: ProjectMilestone, linkedTasks?: Task[], statuses?: TaskStatusDefinition[]): { percent: number; source: "completed" | "tasks" | "manual"; completed: number; total: number; label: string };
+export function getMilestoneTimelineRange(milestones?: ProjectMilestone[], project?: { startAt?: number | null; dueAt?: number | null } | null): { startAt: number; endAt: number };
+export function getMilestoneTimelineSegment(milestone: ProjectMilestone, range: { startAt: number; endAt: number }): { left: number; width: number } | null;
+export function getTaskStatusBreakdown(tasks: Task[], statuses: TaskStatusDefinition[]): Array<{ id: string; label: string; color: string; count: number; percent: number }>;
+export function getMemberWorkload(member: ProjectTeamMember, tasks: Task[], statuses: TaskStatusDefinition[], now?: number): { assignedCount: number; activeCount: number; completedCount: number; estimatedMinutes: number; weeklyEstimatedMinutes: number; actualMinutes: number; capacityMinutes: number | null; capacityPercent: number | null };
+export function getMetricTrend(history?: Array<{ id: string; value: number; recordedAt: number; note: string }>): { direction: "up" | "down" | "neutral"; delta: number; percent: number | null; points: Array<{ id: string; value: number; recordedAt: number; note: string }> };
+export function getProjectTaskHealth(tasks: Task[], statuses: TaskStatusDefinition[], now?: number): { total: number; active: number; completed: number; cancelled: number; overdue: number; unassigned: number };

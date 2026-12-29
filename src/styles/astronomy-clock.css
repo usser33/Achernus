@@ -1,0 +1,87 @@
+/* ===== Achernus Astronomy Clock / offline celestial calculations ===== */
+.tw-astronomy-clock { position: relative; display: flex; flex-direction: column; gap: 0; margin: 0 0 15px; padding: 16px 19px 13px; overflow: hidden; color: #e7ebf1; background: radial-gradient(ellipse at 54% 0%,rgba(180,190,204,.075),transparent 46%),linear-gradient(125deg,rgba(20,25,33,.97),rgba(11,15,22,.97) 66%,rgba(19,23,30,.97)); border: 1px solid rgba(163,177,196,.17); border-radius: 13px; box-shadow: inset 0 1px 0 rgba(255,255,255,.025),0 14px 30px rgba(0,0,0,.13); }
+.tw-astronomy-clock:before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .2; background-image: linear-gradient(rgba(190,202,218,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(190,202,218,.035) 1px,transparent 1px); background-size: 27px 27px; mask-image: linear-gradient(90deg,transparent,black 35%,black 75%,transparent); }
+.tw-astronomy-header,.tw-astronomy-main,.tw-astronomy-footer,.tw-astronomy-location-prompt,.tw-astronomy-location-settings { position: relative; z-index: 1; }
+.tw-astronomy-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(167,181,201,.11); }
+.tw-astronomy-heading-copy { min-width: 0; }
+.tw-astronomy-eyebrow { display: flex; align-items: center; gap: 7px; color: #8e9cac; font-family: var(--font-monospace,ui-monospace,monospace); font-size: 7px; font-weight: 750; letter-spacing: .16em; }
+.tw-astronomy-live-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #b8c6ce; box-shadow: 0 0 8px rgba(189,211,223,.6); }
+.tw-astronomy-heading-copy h2 { margin: 5px 0 3px; color: #e9edf3; font-size: 12px; font-weight: 760; letter-spacing: .14em; }
+.tw-astronomy-heading-copy p { margin: 0; color: #7f8b9a; font-size: 8px; }
+.tw-astronomy-heading-copy p span { padding: 0 4px; color: #596573; }
+.tw-astronomy-settings-button { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; flex: 0 0 auto; padding: 0 8px; color: #aab6c3; background: rgba(172,186,203,.055); border: 1px solid rgba(172,186,203,.14); border-radius: 6px; font: inherit; font-size: 8px; cursor: pointer; }
+.tw-astronomy-settings-button:hover { color: #f0f3f7; border-color: rgba(196,209,223,.35); }
+.tw-astronomy-main { display: grid; grid-template-columns: minmax(185px,.8fr) minmax(260px,1.35fr) minmax(120px,.55fr); align-items: center; gap: 18px; min-height: 170px; padding: 10px 8px 5px; }
+.tw-astronomy-time-block { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; }
+.tw-astronomy-system-label { color: #7e8b9a; font-family: var(--font-monospace,ui-monospace,monospace); font-size: 7px; font-weight: 750; letter-spacing: .16em; }
+.tw-astronomy-time { margin: 8px 0 4px; color: #edf1f6; font-family: var(--font-monospace,ui-monospace,monospace); font-size: clamp(26px,3.3vw,39px); font-weight: 550; letter-spacing: -.075em; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 22px rgba(204,218,229,.12); white-space: nowrap; }
+.tw-astronomy-date { max-width: 100%; color: #8793a2; font-size: 8px; text-transform: capitalize; }
+.tw-astronomy-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 13px; padding: 5px 7px; color: #aeb9c5; background: rgba(176,191,206,.055); border: 1px solid rgba(176,191,206,.1); border-radius: 4px; font-family: var(--font-monospace,ui-monospace,monospace); font-size: 6px; font-weight: 750; letter-spacing: .1em; }
+.tw-astronomy-status i { width: 5px; height: 5px; border-radius: 50%; background: #7f8b9a; }
+.tw-astronomy-status i.is-day { background: #d5c59f; box-shadow: 0 0 7px rgba(216,196,151,.6); }
+.tw-astronomy-solar { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: center; min-width: 0; padding: 0 4px; }
+.tw-astronomy-solar > .tw-astronomy-system-label { text-align: center; }
+.tw-astronomy-solar-dial { display: block; width: 100%; max-width: 380px; height: auto; margin: -1px auto -12px; overflow: visible; }
+.tw-astronomy-dial-track { fill: none; stroke: rgba(131,148,168,.17); stroke-width: 1.2; }
+.tw-astronomy-dial-progress { fill: none; stroke: url(#achernus-solar-line); stroke-width: 2.1; stroke-linecap: round; opacity: .72; }
+.tw-astronomy-dial-inner { fill: none; stroke: rgba(142,158,177,.1); stroke-width: 1; stroke-dasharray: 1 5; }
+.tw-astronomy-dial-noon { stroke: rgba(173,187,204,.19); stroke-width: 1; stroke-dasharray: 2 4; }
+.tw-astronomy-dial-endpoint { fill: #a6b4c1; opacity: .65; }
+.tw-astronomy-dial-caption { fill: #657487; font-family: var(--font-monospace,ui-monospace,monospace); font-size: 7px; font-weight: 700; letter-spacing: .14em; }
+.tw-astronomy-sun-halo { fill: rgba(218,203,162,.42); }
+.tw-astronomy-sun-core { fill: #e4d6b4; stroke: #f2e7cf; stroke-width: .8; }
+.tw-astronomy-sun-orbit { fill: none; stroke: rgba(224,211,181,.65); stroke-width: .7; }
+.tw-astronomy-solar-reading { display: flex; align-items: baseline; justify-content: center; gap: 7px; margin-top: 0; }
+.tw-astronomy-solar-reading strong { color: #d9d2bd; font-family: var(--font-monospace,ui-monospace,monospace); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tw-astronomy-solar-reading span { color: #8793a2; font-size: 8px; }
+.tw-astronomy-moon-block { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+.tw-astronomy-moon-art { width: 76px; max-width: 100%; height: auto; margin: 1px 0 0; filter: drop-shadow(0 0 13px rgba(185,199,213,.11)); }
+.tw-astronomy-moon-base { fill: #d9dfe5; stroke: rgba(239,243,247,.72); stroke-width: 1; }
+.tw-astronomy-moon-shadow { fill: #111720; }
+.tw-astronomy-moon-crater { fill: rgba(77,91,106,.35); }
+.tw-astronomy-moon-name { max-width: 100%; color: #c7d0d9; font-size: 9px; font-weight: 700; text-align: center; }
+.tw-astronomy-moon-illumination { color: #778596; font-family: var(--font-monospace,ui-monospace,monospace); font-size: 7px; text-align: center; }
+.tw-astronomy-footer { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; padding: 9px 3px 0; border-top: 1px solid rgba(167,181,201,.11); }
+.tw-astronomy-metric { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 2px 8px; border-left: 1px solid rgba(167,181,201,.1); }
+.tw-astronomy-metric:first-child { border-left: 0; }
+.tw-astronomy-metric span { color: #738194; font-family: var(--font-monospace,ui-monospace,monospace); font-size: 6px; font-weight: 750; letter-spacing: .13em; }
+.tw-astronomy-metric strong { overflow: hidden; color: #cbd3dc; font-family: var(--font-monospace,ui-monospace,monospace); font-size: 10px; font-weight: 650; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.tw-astronomy-location-prompt { display: flex; align-items: center; gap: 9px; margin-top: 10px; padding: 9px 10px; background: rgba(157,176,196,.045); border: 1px solid rgba(157,176,196,.12); border-radius: 7px; }
+.tw-astronomy-location-prompt > span { color: #b1bfcc; font-size: 16px; }
+.tw-astronomy-location-prompt > div { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.tw-astronomy-location-prompt strong { color: #c7d1db; font-size: 8px; }
+.tw-astronomy-location-prompt small { color: #778596; font-size: 7px; }
+.tw-astronomy-location-prompt button,.tw-astronomy-location-settings-heading button { min-height: 25px; padding: 0 8px; color: #c2cbd4; background: rgba(173,190,207,.08); border: 1px solid rgba(173,190,207,.19); border-radius: 5px; font: inherit; font-size: 7px; cursor: pointer; }
+.tw-astronomy-location-prompt button:disabled,.tw-astronomy-location-settings button:disabled { opacity: .55; cursor: wait; }
+.tw-astronomy-location-settings { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; padding: 11px; background: rgba(7,11,17,.72); border: 1px solid rgba(157,176,196,.16); border-radius: 7px; }
+.tw-astronomy-location-settings-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tw-astronomy-location-settings-heading > div { display: flex; flex-direction: column; gap: 3px; }
+.tw-astronomy-location-settings-heading strong { color: #c4ced8; font-family: var(--font-monospace,ui-monospace,monospace); font-size: 7px; letter-spacing: .13em; }
+.tw-astronomy-location-settings-heading small { color: #788697; font-size: 7px; }
+.tw-astronomy-location-fields { display: grid; grid-template-columns: minmax(120px,1.4fr) repeat(2,minmax(100px,1fr)); gap: 8px; }
+.tw-astronomy-location-fields label { display: flex; flex-direction: column; gap: 4px; color: #8b99a9; font-size: 7px; }
+.tw-astronomy-location-fields input { width: 100%; min-width: 0; min-height: 29px; padding: 5px 7px; color: #d6dee7; background: rgba(181,196,213,.055); border: 1px solid rgba(162,180,200,.16); border-radius: 5px; font: inherit; font-size: 9px; }
+.tw-astronomy-location-fields input:focus { border-color: rgba(196,211,228,.48); outline: none; box-shadow: 0 0 0 2px rgba(180,198,216,.08); }
+.tw-astronomy-location-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.tw-astronomy-location-actions button { min-height: 27px; padding: 0 10px; color: #111820; background: #c3cbd3; border: 1px solid #d8dfe5; border-radius: 5px; font: inherit; font-size: 8px; font-weight: 750; cursor: pointer; }
+.tw-astronomy-location-actions button.is-muted { color: #9aa8b7; background: transparent; border-color: rgba(157,176,196,.16); font-weight: 550; }
+.tw-astronomy-error { margin: 0; color: #e19ca2; font-size: 8px; }
+@media (max-width: 900px) {
+  .tw-astronomy-main { grid-template-columns: minmax(150px,.7fr) minmax(230px,1.3fr) minmax(100px,.5fr); gap: 8px; min-height: 150px; padding-right: 0; padding-left: 0; }
+  .tw-astronomy-time { font-size: clamp(23px,3.2vw,32px); }
+}
+@media (max-width: 640px) {
+  .tw-astronomy-clock { padding: 13px 12px 11px; }
+  .tw-astronomy-main { grid-template-columns: minmax(0,1fr) auto; gap: 4px 10px; min-height: auto; padding: 13px 2px 9px; }
+  .tw-astronomy-time-block { grid-column: 1; grid-row: 1; }
+  .tw-astronomy-solar { grid-column: 1/-1; grid-row: 2; margin-top: 8px; }
+  .tw-astronomy-moon-block { grid-column: 2; grid-row: 1; }
+  .tw-astronomy-moon-art { width: 58px; }
+  .tw-astronomy-solar-dial { max-width: 340px; }
+  .tw-astronomy-footer { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 8px; }
+  .tw-astronomy-metric:nth-child(3) { border-left: 0; }
+  .tw-astronomy-location-prompt { align-items: flex-start; flex-wrap: wrap; }
+  .tw-astronomy-location-prompt > button { margin-left: 24px; }
+  .tw-astronomy-location-fields { grid-template-columns: 1fr 1fr; }
+  .tw-astronomy-location-fields label:first-child { grid-column: 1/-1; }
+}

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="220" viewBox="0 0 112 220" fill="none">
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f0dfa0"/><stop offset=".2" stop-color="#9d854b"/><stop offset=".44" stop-color="#4c3c20"/><stop offset=".67" stop-color="#d0b56d"/><stop offset="1" stop-color="#342817"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#c6ff9d" stop-opacity=".85"/><stop offset=".26" stop-color="#60e876" stop-opacity=".48"/><stop offset=".7" stop-color="#0d542b" stop-opacity=".58"/><stop offset="1" stop-color="#05180d" stop-opacity=".94"/>
+    </linearGradient>
+    <radialGradient id="flame" cx=".5" cy=".38" r=".65">
+      <stop stop-color="#f2ffd0"/><stop offset=".18" stop-color="#b7ff8b"/><stop offset=".45" stop-color="#4be36c"/><stop offset="1" stop-color="#16833c" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-100%" y="-80%" width="300%" height="300%"><feGaussianBlur stdDeviation="8"/></filter>
+  </defs>
+  <!-- Hanging chain and wall bracket. -->
+  <path d="M56 0V24M56 10C45 10 40 17 40 25H72C72 17 67 10 56 10Z" stroke="url(#brass)" stroke-width="3"/>
+  <path d="M38 24H74L68 34H44Z" fill="#282316" stroke="url(#brass)" stroke-width="2"/>
+  <circle cx="56" cy="21" r="4" fill="#7be67c" stroke="#e2d294" stroke-width="1"/>
+  <!-- Emerald light halo. -->
+  <ellipse cx="56" cy="110" rx="36" ry="57" fill="#45ed6c" opacity=".28" filter="url(#glow)"/>
+  <path d="M56 34C42 52 44 70 56 82C68 69 70 52 56 34Z" fill="url(#flame)" opacity=".92"/>
+  <path d="M56 48C48 61 50 71 56 77C62 70 64 60 56 48Z" fill="#d8ffc0" opacity=".8"/>
+  <!-- Lantern crown and cage. -->
+  <path d="M38 78L31 91L36 101L31 126L39 155L56 167L73 155L81 126L76 101L81 91L74 78Z" fill="#11190f" stroke="url(#brass)" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M42 84H70L75 98L70 126L56 153L42 126L37 98Z" fill="url(#glass)" stroke="#c5b171" stroke-width="1.4"/>
+  <path d="M56 79V160M37 97L75 97M34 126H78M43 84L69 153M69 84L43 153" stroke="url(#brass)" stroke-width="2" opacity=".95"/>
+  <path d="M45 88L56 78L67 88M39 151L56 166L73 151" stroke="#e5d79d" stroke-width="2"/>
+  <path d="M56 91C43 107 49 129 56 138C63 127 69 107 56 91Z" fill="url(#flame)"/>
+  <path d="M56 101C50 111 53 124 56 129C60 121 62 111 56 101Z" fill="#e4ffc0" opacity=".9"/>
+  <path d="M31 101L23 94L18 99L27 111L21 127L33 139M81 101L89 94L94 99L85 111L91 127L79 139" stroke="url(#brass)" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M41 163L34 176L42 187H70L78 176L71 163Z" fill="#171b10" stroke="url(#brass)" stroke-width="2.6"/>
+  <path d="M47 174L56 181L65 174L56 166Z" fill="url(#glass)" stroke="#c4ae70" stroke-width="1.2"/>
+  <path d="M46 188L56 204L66 188" stroke="url(#brass)" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="56" cy="212" r="3" fill="#a8f58d" stroke="#e2d294" stroke-width="1"/>
+</svg>
