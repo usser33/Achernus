@@ -2,12 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_WORKSPACE_SKIN, LEGACY_DEFAULT_WORKSPACE_SKIN, WORKSPACE_SKINS, SKIN_SELECTOR_ENTRIES, getInitialWorkspaceSkin, getWorkspaceSkin, normalizeWorkspaceSkin } from "../src/domain/skins/skin-registry.mjs";
 
-test("new installs default to Emerald Citadel", () => {
-  assert.equal(DEFAULT_WORKSPACE_SKIN, "emerald-citadel");
-  assert.equal(getInitialWorkspaceSkin(undefined, true), "emerald-citadel");
-  assert.equal(getInitialWorkspaceSkin(null, true), "emerald-citadel");
-  assert.equal(normalizeWorkspaceSkin(undefined), "emerald-citadel");
-  assert.equal(normalizeWorkspaceSkin(null), "emerald-citadel");
+test("new installs default to Black AMOLED", () => {
+  assert.equal(DEFAULT_WORKSPACE_SKIN, "black-amoled");
+  assert.equal(getInitialWorkspaceSkin(undefined, true), "black-amoled");
+  assert.equal(getInitialWorkspaceSkin(null, true), "black-amoled");
+  assert.equal(normalizeWorkspaceSkin(undefined), "black-amoled");
+  assert.equal(normalizeWorkspaceSkin(null), "black-amoled");
 });
 
 test("existing installs without a saved preference keep the former standard skin", () => {
@@ -19,10 +19,14 @@ test("existing installs without a saved preference keep the former standard skin
 test("saved skin preferences are preserved and Emerald is no longer experimental", () => {
   assert.equal(getInitialWorkspaceSkin("achernus", true), "achernus");
   assert.equal(getInitialWorkspaceSkin("emerald-citadel", false), "emerald-citadel");
-  assert.equal(getInitialWorkspaceSkin("removed-skin", true), "emerald-citadel");
-  assert.deepEqual(WORKSPACE_SKINS.map((skin) => skin.id), ["emerald-citadel", "achernus"]);
+  assert.equal(getInitialWorkspaceSkin("removed-skin", true), "black-amoled");
+  assert.deepEqual(WORKSPACE_SKINS.map((skin) => skin.id), ["emerald-citadel", "achernus", "black-amoled"]);
   assert.equal(getWorkspaceSkin("emerald-citadel").experimental, false);
+  assert.equal(getWorkspaceSkin("emerald-citadel").edition, "STANDARD");
   assert.equal(getWorkspaceSkin("achernus").experimental, false);
+  assert.equal(getWorkspaceSkin("black-amoled").experimental, false);
+  assert.equal(getWorkspaceSkin("black-amoled").edition, "DEFAULT");
+  assert.equal(getInitialWorkspaceSkin("black-amoled", false), "black-amoled");
 });
 
 test("skin definitions have unique ids and complete preview palettes", () => {
@@ -52,4 +56,38 @@ test("Amethyst is advertised in the selector but cannot be selected or persisted
   assert.equal(WORKSPACE_SKINS.some((skin) => skin.id === "amethyst"), false);
   assert.equal(normalizeWorkspaceSkin("amethyst"), DEFAULT_WORKSPACE_SKIN);
   assert.equal(getInitialWorkspaceSkin("amethyst", false), DEFAULT_WORKSPACE_SKIN);
+});
+
+
+test("Black AMOLED is selectable and uses a complete true-black preview palette", () => {
+  const blackAmoled = SKIN_SELECTOR_ENTRIES.find((skin) => skin.id === "black-amoled");
+  assert.ok(blackAmoled, "Black AMOLED should appear in the skin selector");
+  assert.equal(blackAmoled.locked, undefined);
+  assert.equal(blackAmoled.name, "Black AMOLED");
+  assert.deepEqual(blackAmoled.preview, ["#000000", "#050505", "#aeb4bd", "#f4f4f5"]);
+  assert.equal(normalizeWorkspaceSkin("black-amoled"), "black-amoled");
+});
+
+
+test("Black AMOLED owns a scoped true-black visual layer without changing module structure", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../src/styles/skins/black-amoled.css", import.meta.url), "utf8");
+  const build = await readFile(new URL("../scripts/build-css.mjs", import.meta.url), "utf8");
+  assert.match(css, /\.tw-root\[data-skin="black-amoled"\]/);
+  assert.match(css, /--tw-bg:\s*#000000\s*!important/);
+  assert.match(css, /\.tw-custom-background[\s\S]*display:\s*none\s*!important/);
+  assert.match(build, /src\/styles\/skins\/black-amoled\.css/);
+});
+
+
+test("Black AMOLED styles the fullscreen Pomodoro portal outside the workspace root", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const view = await readFile(new URL("../src/app/TimeManagementView.tsx", import.meta.url), "utf8");
+  const app = await readFile(new URL("../src/app/TaskWorkspaceApp.tsx", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/styles/time-management.css", import.meta.url), "utf8");
+  assert.match(app, /<TimeManagementView[\s\S]*?workspaceSkin=\{workspaceSkin\}/);
+  assert.match(view, /workspaceSkin: WorkspaceSkinId/);
+  assert.match(view, /className="tw-pomodoro-fullscreen" data-skin=\{workspaceSkin\}/);
+  assert.match(css, /\.tw-pomodoro-fullscreen\[data-skin="black-amoled"\] \{[\s\S]*?background: #000000 !important/);
+  assert.match(css, /\.tw-pomodoro-fullscreen\[data-skin="black-amoled"\] \.tw-pomodoro-fullscreen-time-unit/);
 });

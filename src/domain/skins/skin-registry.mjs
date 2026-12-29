@@ -1,11 +1,11 @@
-export const DEFAULT_WORKSPACE_SKIN = "emerald-citadel";
+export const DEFAULT_WORKSPACE_SKIN = "black-amoled";
 export const LEGACY_DEFAULT_WORKSPACE_SKIN = "achernus";
 
 export const WORKSPACE_SKINS = Object.freeze([
   Object.freeze({
     id: "emerald-citadel",
     name: "Emerald Citadel",
-    edition: "DEFAULT",
+    edition: "STANDARD",
     description: "Gothic fortress atmosphere, aged bronze frames and spectral emerald illumination.",
     preview: Object.freeze(["#050a07", "#152117", "#9f9257", "#69ed7d"]),
     experimental: false
@@ -16,6 +16,14 @@ export const WORKSPACE_SKINS = Object.freeze([
     edition: "STANDARD",
     description: "The original silver-black Achernus identity.",
     preview: Object.freeze(["#080b10", "#151c27", "#bfc4cc", "#667184"]),
+    experimental: false
+  }),
+  Object.freeze({
+    id: "black-amoled",
+    name: "Black AMOLED",
+    edition: "DEFAULT",
+    description: "True-black surfaces with crisp silver contrast, optimized for AMOLED displays.",
+    preview: Object.freeze(["#000000", "#050505", "#aeb4bd", "#f4f4f5"]),
     experimental: false
   })
 ]);
@@ -45,7 +53,7 @@ export function normalizeWorkspaceSkin(value) {
 
 /**
  * Select the initial skin without changing the appearance of existing installs
- * that predate persisted skin preferences. New installs start with Emerald;
+ * that predate persisted skin preferences. New installs start with Black AMOLED;
  * existing installs retain the former silver-black default unless they saved
  * an explicit skin selection.
  */

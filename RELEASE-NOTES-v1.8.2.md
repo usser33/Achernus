@@ -18,3 +18,8 @@
 - The default skin choice is persisted on first launch so it remains stable on subsequent reloads.
 - The full source test suite passes **472 tests** (0 failures).
 - `styles.css` was regenerated. `main.js` still requires a local production build before publishing.
+
+
+## Follow-up visual update
+- Black AMOLED is now the default visual skin for first-time installs. Existing installations retain their saved skin selection.
+- Black AMOLED styling now extends into the Pomodoro fullscreen focus portal.

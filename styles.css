@@ -1489,6 +1489,126 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
   .tw-pomodoro-fullscreen-footer-right button { margin-left: 0; }
 }
 
+
+/* Black AMOLED visual skin for the Pomodoro fullscreen portal. This view is
+   rendered into document.body, so it receives its selected skin via data-skin
+   instead of inheriting the workspace root attribute. */
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] {
+  color: #f4f4f5 !important;
+  background: #000000 !important;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"]::before {
+  opacity: 0 !important;
+  background-image: none !important;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-header,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-footer {
+  border-color: rgba(235, 238, 244, .13) !important;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-brand-mark {
+  color: #f4f4f5;
+  background: #080808;
+  border-color: rgba(235, 238, 244, .2);
+  box-shadow: none;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-brand strong,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-context h1,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-time-unit strong,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-grove-heading h2,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-grove-heading > strong,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-grove-stats strong {
+  color: #f4f4f5;
+  text-shadow: none;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-eyebrow,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-brand small,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-context p,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-time-unit span,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-progress-meta,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-progress-foot,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-grove-heading > strong small,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-growth-label,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-grove-stats span,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-footer,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-footer-right small {
+  color: #92929b;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-live,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-close {
+  color: #d4d4d8;
+  background: #070707;
+  border-color: rgba(235, 238, 244, .16);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-live i {
+  background: #d4d4d8;
+  box-shadow: 0 0 9px rgba(228, 228, 231, .55);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-live.is-complete,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-live.is-ended {
+  color: #d4d4d8;
+  border-color: rgba(235, 238, 244, .2);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-close:hover,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-footer-right button:hover {
+  color: #ffffff;
+  background: #111111;
+  border-color: rgba(235, 238, 244, .36);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-time-unit,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-grove,
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-grove-stats > div {
+  color: #f4f4f5;
+  background: #050505;
+  border-color: rgba(235, 238, 244, .13);
+  box-shadow: none;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-progress-meta strong {
+  color: #e4e4e7;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-progress-track {
+  background: #171717;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .8);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-progress-track span {
+  background: linear-gradient(90deg, #777780, #c4c4cc, #f4f4f5);
+  box-shadow: 0 0 12px rgba(228, 228, 231, .14);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-status-line {
+  background: #050505;
+  border-color: rgba(235, 238, 244, .13);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-status-icon {
+  color: #e4e4e7;
+  background: #111111;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-status-line strong {
+  color: #e4e4e7;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-status-line small {
+  color: #92929b;
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-tree-scene {
+  background: #010101;
+  border-color: rgba(235, 238, 244, .12);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-stars i {
+  background: #d4d4d8;
+  box-shadow: 0 0 6px rgba(228, 228, 231, .24);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-ground {
+  background: linear-gradient(90deg, transparent, rgba(228, 228, 231, .36), transparent);
+  box-shadow: 0 0 12px rgba(228, 228, 231, .08);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-footer-right > span {
+  color: #b4b4bc;
+  border-color: rgba(235, 238, 244, .17);
+}
+.tw-pomodoro-fullscreen[data-skin="black-amoled"] .tw-pomodoro-fullscreen-footer-right button {
+  color: #e4e4e7;
+  background: #090909;
+  border-color: rgba(235, 238, 244, .2);
+}
+
 /* ===== src/styles/analytics.css ===== */
 .tw-analytics-page { max-width: 1500px; }
 .tw-analytics-heading-actions { display: flex; align-items: center; gap: 9px; }
@@ -5138,6 +5258,24 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
   cursor: not-allowed;
 }
 
+
+/* True-black AMOLED preview. */
+.tw-appearance-skin-preview[data-skin-preview="black-amoled"] {
+  background: linear-gradient(90deg, #000 0 24%, #050505 24% 100%);
+  border-color: rgba(220, 224, 232, .34);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, .96);
+}
+.tw-appearance-skin-preview[data-skin-preview="black-amoled"] > i { background: rgba(232, 234, 239, .22); }
+.tw-appearance-skin-preview[data-skin-preview="black-amoled"] > i:nth-child(2) {
+  background: linear-gradient(135deg, #090909, #000);
+  border-color: rgba(220, 224, 232, .25);
+}
+.tw-appearance-skin-preview[data-skin-preview="black-amoled"] > i:nth-child(3) { background: rgba(232, 234, 239, .13); }
+.tw-appearance-skin-preview[data-skin-preview="black-amoled"] > b {
+  background: #f4f4f5;
+  box-shadow: 0 0 9px rgba(244, 244, 245, .46);
+}
+
 /* ===== src/styles/skins/emerald-citadel.css ===== */
 /* ==========================================================================\n   ACHERNUS SKIN: EMERALD CITADEL\n   Isolated experimental visual layer. No business logic or semantic task\n   states are changed here. Every selector is scoped to the skin attribute.\n   ========================================================================== */
 .tw-root[data-skin="emerald-citadel"] {
@@ -7871,4 +8009,262 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .tw-root[data-skin="emerald-citadel"] :is(.tw-crm-deal-card, .tw-gantt-bar, .tw-time-entry-row, .tw-pomodoro-tree-cell) { transition: none !important; animation: none !important; }
+}
+
+/* ===== src/styles/skins/black-amoled.css ===== */
+/* ============================================================================
+   ACHERNUS SKIN: BLACK AMOLED
+   True-black canvas and restrained monochrome surfaces. This is a presentation
+   layer only: layout, module structure, semantic states and business logic stay
+   unchanged. User-owned palette settings remain stored and resume on other skins.
+   ============================================================================ */
+
+.tw-root[data-skin="black-amoled"] {
+  --tw-bg: #000000 !important;
+  --tw-sidebar: #000000 !important;
+  --tw-surface-deep: #000000 !important;
+  --tw-surface: #050505 !important;
+  --tw-surface-raised: #090909 !important;
+  --tw-surface-hover: #111111 !important;
+  --tw-border: rgba(235, 238, 244, .105) !important;
+  --tw-border-strong: rgba(235, 238, 244, .19) !important;
+  --tw-text: #f4f4f5 !important;
+  --tw-text-muted: #a1a1aa !important;
+  --tw-text-dim: #71717a !important;
+  --tw-accent: #e4e4e7 !important;
+  --tw-accent-rgb: 228, 228, 231 !important;
+  --tw-accent-soft: rgba(228, 228, 231, .12) !important;
+  --tw-accent-light: #ffffff !important;
+  --tw-accent-deep: #a1a1aa !important;
+  --tw-accent-contrast: #000000 !important;
+  --tw-accent-border: rgba(228, 228, 231, .25) !important;
+  --tw-shadow: 0 14px 38px rgba(0, 0, 0, .82) !important;
+  color: #f4f4f5;
+  background: #000000 !important;
+}
+
+/* The AMOLED canvas stays pure black, including behind user-uploaded artwork. */
+.tw-root[data-skin="black-amoled"] .tw-custom-background,
+.tw-root[data-skin="black-amoled"] .tw-skin-atmosphere {
+  display: none !important;
+}
+.tw-root[data-skin="black-amoled"] .tw-sidebar,
+.tw-root[data-skin="black-amoled"] .tw-main,
+.tw-root[data-skin="black-amoled"] .tw-canvas,
+.tw-root[data-skin="black-amoled"] .tw-topbar,
+.tw-root[data-skin="black-amoled"] .tw-inspector,
+.tw-root[data-skin="black-amoled"] .tw-brand,
+.tw-root[data-skin="black-amoled"] .tw-sidebar-footer {
+  color: var(--tw-text) !important;
+  background: #000000 !important;
+  border-color: var(--tw-border) !important;
+  box-shadow: none;
+}
+
+/* All shared content surfaces use near-black only where separation is needed. */
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-stat-card,
+  .tw-panel,
+  .tw-placeholder-card,
+  .tw-editor-section,
+  .tw-welcome-panel,
+  .tw-today-progress-card,
+  .tw-prime-stat-card,
+  .tw-prime-project-panel,
+  .tw-quick-actions-panel,
+  .tw-task-status-panel,
+  .tw-aura-card,
+  .tw-project-task-toolbar,
+  .tw-column-picker,
+  .tw-task-table-wrap,
+  .tw-task-data-card,
+  .tw-task-filter-panel,
+  .tw-task-savedviews-row,
+  .tw-save-view-inline,
+  .tw-gantt-panel,
+  .tw-calendar-panel,
+  .tw-telemetry-dock,
+  .tw-mission-gauge-panel,
+  .tw-day-inspector,
+  .tw-appearance-section,
+  .tw-appearance-skin-card,
+  .tw-appearance-preset,
+  .tw-appearance-color-control
+) {
+  color: var(--tw-text);
+  background-color: #050505 !important;
+  background-image: none !important;
+  border-color: var(--tw-border) !important;
+  box-shadow: none;
+}
+
+/* Welcome panel and Overview use black glass rather than blue-grey gradients. */
+.tw-root[data-skin="black-amoled"] .tw-welcome-panel,
+.tw-root[data-skin="black-amoled"] .tw-prime-stat-card,
+.tw-root[data-skin="black-amoled"] .tw-prime-project-panel,
+.tw-root[data-skin="black-amoled"] .tw-quick-actions-panel,
+.tw-root[data-skin="black-amoled"] .tw-task-status-panel,
+.tw-root[data-skin="black-amoled"] .tw-aura-card {
+  background: #030303 !important;
+  border-color: rgba(235, 238, 244, .14) !important;
+}
+.tw-root[data-skin="black-amoled"] .tw-welcome-panel::before,
+.tw-root[data-skin="black-amoled"] .tw-welcome-panel::after,
+.tw-root[data-skin="black-amoled"] .tw-prime-stat-card::before {
+  opacity: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Navigation, controls and fields remain legible without adding colored chrome. */
+.tw-root[data-skin="black-amoled"] .tw-nav-item {
+  color: #a1a1aa;
+  background: #000000;
+  border-color: transparent;
+}
+.tw-root[data-skin="black-amoled"] .tw-nav-item:hover,
+.tw-root[data-skin="black-amoled"] .tw-nav-item.is-active {
+  color: #ffffff;
+  background: #0b0b0b;
+  border-color: rgba(235, 238, 244, .18);
+  box-shadow: inset 2px 0 0 #e4e4e7;
+}
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-search,
+  .tw-topbar-search,
+  .tw-topbar-quick-note,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  textarea,
+  select
+) {
+  color: var(--tw-text);
+  background-color: #050505;
+  border-color: var(--tw-border);
+}
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-search,
+  .tw-topbar-search,
+  .tw-topbar-quick-note,
+  input,
+  textarea,
+  select
+):focus,
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-search,
+  .tw-topbar-search,
+  .tw-topbar-quick-note
+):focus-within {
+  border-color: rgba(244, 244, 245, .48) !important;
+  box-shadow: 0 0 0 2px rgba(244, 244, 245, .07) !important;
+}
+.tw-root[data-skin="black-amoled"] .tw-sidebar-task-progress,
+.tw-root[data-skin="black-amoled"] .tw-topbar .tw-icon-button,
+.tw-root[data-skin="black-amoled"] .tw-secondary-button,
+.tw-root[data-skin="black-amoled"] .tw-appearance-skin-apply {
+  color: #f4f4f5;
+  background: #090909;
+  border-color: var(--tw-border-strong);
+  box-shadow: none;
+}
+.tw-root[data-skin="black-amoled"] .tw-appearance-skin-selected,
+.tw-root[data-skin="black-amoled"] .tw-panel-symbol,
+.tw-root[data-skin="black-amoled"] .tw-nav-item.is-active .tw-nav-glyph {
+  color: #f4f4f5;
+}
+
+/* Telemetry and floating widgets are also rendered on a true-black substrate. */
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-telemetry-dock,
+  .tw-telemetry-stack,
+  .tw-mission-gauge-panel,
+  .tw-telemetry-day-inspector,
+  .tw-telemetry-mode-button,
+  .tw-telemetry-controls button
+) {
+  background-color: #000000 !important;
+  background-image: none !important;
+  border-color: rgba(235, 238, 244, .14) !important;
+  box-shadow: none !important;
+}
+.tw-root[data-skin="black-amoled"] .tw-telemetry-dock {
+  --tw-telemetry-panel: #000000;
+  --tw-telemetry-panel-raised: #070707;
+  --tw-telemetry-line: rgba(235, 238, 244, .13);
+}
+
+/* Remove the blue-grey cast from common table and list surfaces. */
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-task-row,
+  .tw-task-data-table th,
+  .tw-task-group-row td,
+  .tw-task-table-wrap,
+  .tw-task-table-toolbar,
+  .tw-project-task-toolbar,
+  .tw-column-picker,
+  .tw-task-filter-panel,
+  .tw-calendar-grid,
+  .tw-calendar-day,
+  .tw-gantt-grid,
+  .tw-gantt-row
+) {
+  background-color: #000000;
+}
+.tw-root[data-skin="black-amoled"] :is(.tw-task-row:hover, .tw-task-data-table tbody tr:not(.tw-task-group-row):hover td) {
+  background-color: #0b0b0b;
+}
+
+/* Neutral monochrome selection accents; semantic task-state colors are retained. */
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-primary-button,
+  .tw-appearance-preset.is-active,
+  .tw-appearance-skin-card.is-active
+) {
+  border-color: rgba(244, 244, 245, .42);
+}
+.tw-root[data-skin="black-amoled"] :focus-visible {
+  outline-color: #e4e4e7;
+}
+
+/* Bring secondary modules and floating surfaces onto the same AMOLED canvas. */
+.tw-root[data-skin="black-amoled"] :is(
+  [class*="-panel"],
+  [class*="-card"],
+  [class*="-dialog"],
+  [class*="-popover"],
+  [class*="-toolbar"]
+) {
+  background-color: #050505;
+  background-image: none;
+  border-color: var(--tw-border);
+}
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-composer,
+  .tw-quick-launcher,
+  .tw-topbar-popover,
+  .tw-inline-tags-popover,
+  .tw-project-dialog,
+  .tw-general-note-dialog,
+  .tw-time-log-modal,
+  .tw-pomodoro-panel,
+  .tw-pomodoro-fullscreen-time-unit,
+  .tw-pomodoro-fullscreen-grove,
+  .tw-pomodoro-fullscreen-tree-scene,
+  .tw-pomodoro-ring-inner
+) {
+  color: var(--tw-text);
+  background: #030303 !important;
+  border-color: var(--tw-border) !important;
+  box-shadow: none;
+}
+.tw-root[data-skin="black-amoled"] .tw-quick-launcher-backdrop,
+.tw-root[data-skin="black-amoled"] .tw-modal-backdrop {
+  background: rgba(0, 0, 0, .92);
+  backdrop-filter: blur(5px);
+}
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-telemetry-dock,
+  .tw-telemetry-stack,
+  .tw-mission-gauge-panel,
+  .tw-telemetry-day-inspector
+) {
+  color: var(--tw-text);
 }

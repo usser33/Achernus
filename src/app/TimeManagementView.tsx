@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "rea
 import { createPortal } from "react-dom";
 import type { PriorityDefinition, Project, Task, TaskStatusDefinition, TimeEntry } from "../core/models/entities";
 import type { TimeTrackingService } from "../domain/tasks/TimeTrackingService.mjs";
+import type { WorkspaceSkinId } from "../domain/skins/skin-registry.mjs";
 import { formatDuration, formatMinutes } from "../domain/tasks/time-tracking.mjs";
 import { getPomodoroEntryLabel, getPomodoroUserNote, parsePomodoroEntryNote, summarizePomodoroEntries, createPomodoroEntryNote, splitPomodoroCountdown } from "../domain/time-tracking/pomodoro.mjs";
 import {
@@ -18,6 +19,7 @@ interface Props {
   timeTrackingService: TimeTrackingService;
   search: string;
   onSelectTask: (taskId: string) => void;
+  workspaceSkin: WorkspaceSkinId;
 }
 
 const PERIODS: Array<{ id: TimeTrackingDashboardPeriod; label: string }> = [
@@ -29,7 +31,7 @@ const PERIODS: Array<{ id: TimeTrackingDashboardPeriod; label: string }> = [
 ];
 
 export function TimeManagementView({
-  tasks, projects, entries, statuses, priorities, timeTrackingService, search, onSelectTask
+  tasks, projects, entries, statuses, priorities, timeTrackingService, search, onSelectTask, workspaceSkin
 }: Props) {
   const [now, setNow] = useState(Date.now());
   const [period, setPeriod] = useState<TimeTrackingDashboardPeriod>("month");
@@ -513,7 +515,7 @@ export function TimeManagementView({
         <div className="tw-composer-footer"><span>Overlapping time entries are not allowed.</span><button className="tw-primary-button" type="submit" disabled={busy || !formTaskId}>{busy ? "Saving…" : editingEntryId ? "Save changes" : "Save time entry"}</button></div>
       </form></div>}
       {pomodoroFullscreen && fullscreenEntry && createPortal(
-        <div className="tw-pomodoro-fullscreen" role="dialog" aria-modal="true" aria-label="Pomodoro focus display">
+        <div className="tw-pomodoro-fullscreen" data-skin={workspaceSkin} role="dialog" aria-modal="true" aria-label="Pomodoro focus display">
           <div className="tw-pomodoro-fullscreen-shell">
             <header className="tw-pomodoro-fullscreen-header">
               <div className="tw-pomodoro-fullscreen-brand">

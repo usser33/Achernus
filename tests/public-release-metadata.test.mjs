@@ -13,7 +13,7 @@ test("public manifest identifies Achernus and its author", () => {
   assert.equal(manifest.name, "Achernus");
   assert.equal(manifest.author, "usser33");
   assert.equal(manifest.id, "task-workspace");
-  assert.equal(manifest.version, "1.8.3");
+  assert.equal(manifest.version, "1.8.4");
 });
 
 test("public manifest contains all required Obsidian plugin fields", () => {

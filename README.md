@@ -16,6 +16,28 @@
 
 ![Achernus Workspace](docs/Screenshot2.jpeg)
 
+![Achernus Workspace](docs/1.png)
+
+![Achernus Workspace](docs/2.png)
+
+![Achernus Workspace](docs/3.png)
+
+![Achernus Workspace](docs/4.png)
+
+![Achernus Workspace](docs/5.png)
+
+![Achernus Workspace](docs/6.png)
+
+![Achernus Workspace](docs/7.png)
+
+![Achernus Workspace](docs/8.png)
+
+![Achernus Workspace](docs/9.png)
+
+![Achernus Workspace](docs/10.png)
+
+![Achernus Workspace](docs/11.png)
+
 Achernus combines task and project management, knowledge workflows, CRM, time tracking, dashboards, and analytics while keeping its workspace records in your local Obsidian installation.
 
 ## Features
@@ -139,12 +161,13 @@ CRM reports cover pipeline value and stage distribution, weighted forecasts, dea
 - **Astronomy Clock:** an offline local-time instrument showing calculated solar altitude and path, sunrise, solar noon, sunset, daylight duration, and an approximate lunar phase/illumination. Users may enter coordinates manually or explicitly request device-location detection. Coordinates are stored locally and are not sent to a remote astronomy service. Values are for dashboard context, not navigation or scientific instrumentation.
 - **Entropy Garden:** an ambient view with 32 animated lava lamps across four shelves, varied palettes, and fluid-shape motion. Animation pauses when the Obsidian document is hidden and respects reduced-motion preferences. It is decorative only; it does not measure physical entropy or generate cryptographic randomness.
 
-### 15. Appearance and Emerald Citadel
+### 15. Appearance and visual skins
 
-- The standard silver-black Achernus identity and the experimental **Emerald Citadel** skin.
+- The standard silver-black Achernus identity, **Emerald Citadel**, and **Black AMOLED** skins.
 - Emerald Citadel brings an obsidian, aged-bronze, and spectral-emerald gothic-fortress visual system to the workspace, including the panoramic welcome scene, ornamental frames, side pilasters, lanterns, and specialist module detailing.
+- Black AMOLED uses a true-black canvas and near-black surfaces with restrained monochrome silver contrast for AMOLED displays.
 - Global Appearance includes color presets, individual color controls, and a user-selected PNG, JPEG, or WebP workspace background with adjustable opacity.
-- Switching skins changes the Achernus interface without changing tasks, projects, notes, or workspace data. The saved custom palette is preserved when returning to the standard identity.
+- Switching skins changes the Achernus interface without changing tasks, projects, notes, or workspace data. The saved custom palette is preserved and resumes when switching back to a palette-driven skin.
 - Achernus appearance settings do not replace or modify the Obsidian theme itself.
 
 ### 16. Quick Launcher and global actions

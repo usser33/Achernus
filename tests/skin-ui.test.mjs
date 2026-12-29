@@ -7,6 +7,7 @@ const view = await readFile(new URL("../src/app/AppearanceView.tsx", import.meta
 const main = await readFile(new URL("../src/main.ts", import.meta.url), "utf8");
 const host = await readFile(new URL("../src/platform/obsidian/TaskWorkspaceView.tsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../src/styles/skins/emerald-citadel.css", import.meta.url), "utf8");
+const blackAmoledCss = await readFile(new URL("../src/styles/skins/black-amoled.css", import.meta.url), "utf8");
 const selectorCss = await readFile(new URL("../src/styles/skin-selector.css", import.meta.url), "utf8");
 const build = await readFile(new URL("../scripts/build-css.mjs", import.meta.url), "utf8");
 
@@ -15,7 +16,7 @@ test("appearance save callback is destructured before its async save handler use
   assert.match(app, /const saveAppearance = async \(settings: AppearanceSettings\) => \{\s*await onSaveAppearanceSettings\(settings\);/);
 });
 
-test("new installs receive Emerald while existing workspaces and saved preferences are preserved", () => {
+test("new installs receive Black AMOLED while existing workspaces and saved preferences are preserved", () => {
   assert.match(main, /const isFirstInstall = !savedPluginData \|\| Object\.keys\(savedPluginData\)\.length === 0/);
   assert.match(main, /getInitialWorkspaceSkin\(savedPluginData\?\.workspaceSkin, isFirstInstall\)/);
   assert.match(main, /if \(savedPluginData\?\.workspaceSkin !== workspaceSkin\) \{\s*await savePluginDataPatch\(\{ workspaceSkin \}\);/);
@@ -32,10 +33,10 @@ test("the active skin is applied as a root data attribute and the atmosphere lay
   assert.match(css, /data-skin="emerald-citadel"/);
 });
 
-test("Global Appearance identifies Emerald Citadel as the default skin and preserves selection", () => {
+test("Global Appearance identifies Black AMOLED as the default skin and preserves selection", () => {
   assert.match(view, /SKIN_SELECTOR_ENTRIES\.map/);
   assert.match(view, /onSelectSkin\(skinId\)/);
-  assert.match(view, /DEFAULT SKIN ACTIVE/);
+  assert.match(view, /activeSkin === "black-amoled" \? "DEFAULT SKIN ACTIVE"/);
   assert.match(view, /Visual skins/);
   assert.doesNotMatch(view, /EXPERIMENTAL SKIN ACTIVE/);
 });
@@ -73,4 +74,14 @@ test("skin apply actions have visible keyboard focus and disabled states", () =>
   assert.match(selectorCss, /\.tw-appearance-skin-apply:hover:not\(:disabled\)/);
   assert.match(selectorCss, /\.tw-appearance-skin-apply:focus-visible/);
   assert.match(selectorCss, /\.tw-appearance-skin-apply:disabled/);
+});
+
+
+test("Black AMOLED is a selectable third skin with a scoped true-black palette", () => {
+  assert.match(view, /SKIN_SELECTOR_ENTRIES\.map/);
+  assert.match(blackAmoledCss, /--tw-bg:\s*#000000 !important/);
+  assert.match(blackAmoledCss, /--tw-surface:\s*#050505 !important/);
+  assert.match(blackAmoledCss, /\.tw-root\[data-skin="black-amoled"\]/);
+  assert.match(selectorCss, /data-skin-preview="black-amoled"/);
+  assert.match(build, /src\/styles\/skins\/black-amoled\.css/);
 });
