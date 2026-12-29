@@ -102,6 +102,12 @@
 
 Achernus combines task and project management, knowledge workflows, CRM, time tracking, dashboards, and analytics while keeping its workspace records in your local Obsidian installation.
 
+> **Free to use · Source-available · Proprietary**
+>
+> Achernus' source code is publicly available for inspection and transparency. Public visibility does not grant a general license to modify, redistribute, republish, or incorporate Achernus code into another product. The applicable terms are set out in the [Achernus Restricted-Use License (ARUL)](LICENSE.md) for versions expressly released under it. Earlier versions distributed under the MIT License remain governed by the MIT permissions already granted for those versions.
+>
+> GitHub's own platform terms govern viewing and forking functionality on GitHub. Those platform permissions should not be described as a general right to redistribute or commercially exploit Achernus outside GitHub.
+
 ## Features
 
 ### 1. Overview and workspace command center
