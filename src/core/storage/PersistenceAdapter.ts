@@ -57,6 +57,8 @@ export interface PersistenceAdapter {
   getHabit(id: string): Promise<Habit | undefined>;
   saveHabit(habit: Habit): Promise<void>;
   createHabitBundle(habit: Habit, tracking: HabitTrackingRevision, schedule: HabitScheduleRevision): Promise<void>;
+  saveHabitWithTrackingRevision(habit: Habit, revision: HabitTrackingRevision): Promise<void>;
+  saveHabitWithScheduleRevision(habit: Habit, revision: HabitScheduleRevision): Promise<void>;
   deleteHabit(id: string): Promise<void>;
   listHabitTrackingRevisions(habitId: string): Promise<HabitTrackingRevision[]>;
   saveHabitTrackingRevision(revision: HabitTrackingRevision): Promise<void>;
