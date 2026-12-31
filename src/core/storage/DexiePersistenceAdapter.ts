@@ -177,6 +177,19 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       await this.db.syncChanges.add({ id: createId(), entityType: "habit", entityId: habit.id, operation: "upsert", localUpdatedAt: Date.now(), syncStatus: "pending", payload: habit });
     });
   }
+  async createHabitBundle(habit: Habit, tracking: HabitTrackingRevision, schedule: HabitScheduleRevision): Promise<void> {
+    await this.db.transaction("rw", [this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.syncChanges], async () => {
+      await this.db.habits.add(habit);
+      await this.db.habitTrackingRevisions.add(tracking);
+      await this.db.habitScheduleRevisions.add(schedule);
+      const timestamp = Date.now();
+      await this.db.syncChanges.bulkAdd([
+        { id: createId(), entityType: "habit", entityId: habit.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: habit },
+        { id: createId(), entityType: "habit-tracking-revision", entityId: tracking.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: tracking },
+        { id: createId(), entityType: "habit-schedule-revision", entityId: schedule.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: schedule }
+      ]);
+    });
+  }
   async deleteHabit(id: string): Promise<void> {
     await this.db.transaction("rw", [this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.habitEntries, this.db.habitExceptions, this.db.syncChanges], async () => {
       await this.db.habits.delete(id);
@@ -234,7 +247,7 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       const revision = await this.db.habitTrackingRevisions.get(entry.trackingRevisionId);
       if (revision?.config.mode === "binary") {
         const sameDay = await this.db.habitEntries.where("[habitId+localDate]").equals([entry.habitId, entry.localDate]).toArray();
-        if (sameDay.some((row) => row.id !== entry.id && row.trackingRevisionId === entry.trackingRevisionId)) {
+        if (sameDay.some((row) => row.id !== entry.id)) {
           throw new Error("This binary habit is already completed for the selected date.");
         }
       }
