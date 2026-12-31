@@ -369,6 +369,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const submitAddress = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const rawAddress = addressDraft.trim();
+    if (!rawAddress) {
+      setError("Paste an HTTPS link or enter an internal Achernus page address.");
+      return;
+    }
     const browserRoute = rawAddress.toLowerCase().replace(/\/$/, "");
     if (browserRoute === "achernus://browser/settings" || browserRoute === "achernus://browser/plugins") {
       openBrowserPanel(browserRoute.endsWith("/settings") ? "settings" : "plugins");
@@ -589,7 +593,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             </div>
             {webFrameError
               ? <div className="tw-browser-web-error"><strong>This page could not be displayed here.</strong><span>The website may block embedded viewing or may be unavailable.</span><button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open in system browser ↗</button></div>
-              : <iframe key={`${selectedWebTab.id}:${webFrameKey}`} ref={webFrameRef} className="tw-browser-web-frame" src={selectedWebTab.url} title={`Web page: ${selectedWebTab.title}`} sandbox="allow-forms allow-scripts allow-same-origin" referrerPolicy="no-referrer" onError={() => setWebFrameError(true)} />}
+              : <iframe key={`${selectedWebTab.id}:${webFrameKey}`} ref={webFrameRef} className="tw-browser-web-frame" src={selectedWebTab.url} title={`Web page: ${selectedWebTab.title}`} sandbox="allow-forms allow-scripts" referrerPolicy="no-referrer" onError={() => setWebFrameError(true)} />}
             <div className="tw-browser-web-footnote">Some websites prevent embedded viewing. External pages are isolated from Achernus workspace data.</div>
           </section>}
           {renaming && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveRename(event); }}>
