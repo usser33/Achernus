@@ -31,11 +31,11 @@ test("Achernus Browser rejects insecure, unsupported, malformed, and credential-
 test("Achernus Browser opens web pages as separate session tabs alongside internal pages", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
   assert.match(app, /const \[webTabs, setWebTabs\] = useState<BrowserWebTab\[]>\(\[\]\)/);
-  assert.match(app, /const \[selectedWebTabId, setSelectedWebTabId\] = useState\("\"?\)/);
+  assert.ok(app.includes('const [selectedWebTabId, setSelectedWebTabId] = useState("");'));
   assert.match(app, /const openWebAddress = \(value: string\)/);
   assert.match(app, /webTabs\.map\(\(tab\)/);
   assert.match(app, /const selectedWebTab = webTabs\.find/);
-  assert.match(app, /setSelectedId\("\"?\)/);
+  assert.ok(app.includes('setSelectedId("");'));
   assert.match(app, /closeWebTab\(tab\.id\)/);
   assert.match(app, /normalizeAchernusWebUrl\(value\)/);
 });
