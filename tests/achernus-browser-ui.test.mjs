@@ -159,3 +159,11 @@ test("Achernus Browser tab rows stay transparent and pinned pages use large squa
   assert.match(app, /pinnedIds\.includes\(dashboard\.id\)/);
   assert.match(app, /onClick=\{\(\) => navigateToDashboard\(dashboard\.id\)\}/);
 });
+
+
+test("Achernus Browser places the full sidebar stack slightly below the global toolbar", async () => {
+  const css = await read("../src/styles/workspace-studio.css");
+  const finalSpacing = css.slice(css.lastIndexOf("Give the entire sidebar stack a little breathing room"));
+  assert.match(finalSpacing, /\.tw-browser-shell \.tw-browser-rail \{ padding-top: 7px; \}/);
+  assert.match(finalSpacing, /\.tw-browser-shell\.is-sidebar-collapsed \.tw-browser-rail \{ padding-top: 7px; \}/);
+});
