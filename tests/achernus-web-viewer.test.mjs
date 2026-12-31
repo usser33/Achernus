@@ -94,7 +94,7 @@ test("Achernus Browser phase 3 shows loading feedback and a per-site compatibili
   const css = await read("../src/styles/workspace-studio.css");
   assert.match(app, /diagnoseAchernusWebResponse\(response\.headers/);
   assert.ok(app.includes('title="Site compatibility information" aria-label="Site compatibility information">&lt;/&gt;</button>'));
-  assert.match(app, /selectedWebTab && !selectedWebEmbed/);
+  assert.match(app, /!selectedWebEmbed && showWebDiagnostics/);
   assert.match(app, /className="tw-browser-toolbar-tools"/);
   assert.match(app, /aria-label="Site compatibility report"/);
   assert.match(app, /Loading page…/);
