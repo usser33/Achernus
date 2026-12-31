@@ -656,6 +656,32 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             {dashboards.filter((dashboard) => pinnedIds.includes(dashboard.id)).map((dashboard) => <button type="button" key={dashboard.id} className={!browserPanel && selectedId === dashboard.id ? "is-active" : ""} onClick={() => navigateToDashboard(dashboard.id)} title={dashboard.name} aria-label={"Open pinned page " + dashboard.name}><span>{dashboard.name.trim().slice(0, 1).toUpperCase()}</span></button>)}
           </div>
         </section>}
+        <button type="button" className="tw-browser-new-tab" onClick={() => { setShowSavedPages((value) => !value); setShowCreate(false); }} aria-expanded={showSavedPages}><span>＋</span> New Tab</button>
+        {showSavedPages && <section className="tw-browser-page-library" aria-label="Saved pages">
+          <div className="tw-browser-library-heading">SAVED PAGES <span>{dashboards.length}</span></div>
+          {dashboards.map((dashboard) => <div key={dashboard.id} className="tw-browser-library-row">
+            <button type="button" className="tw-browser-library-open" onClick={() => { navigateToDashboard(dashboard.id); setShowSavedPages(false); }}><strong>{dashboard.name}</strong><small>{getAchernusPageSlug(dashboard.name)}</small></button>
+            <button type="button" className={pinnedIds.includes(dashboard.id) ? "tw-browser-library-pin is-pinned" : "tw-browser-library-pin"} onClick={() => togglePin(dashboard.id)} title={pinnedIds.includes(dashboard.id) ? "Unpin page" : "Pin page"} aria-label={pinnedIds.includes(dashboard.id) ? "Unpin " + dashboard.name : "Pin " + dashboard.name}>{pinnedIds.includes(dashboard.id) ? "★" : "☆"}</button>
+          </div>)}
+          {!dashboards.length && <p className="tw-browser-library-empty">No saved pages yet.</p>}
+          <button type="button" className="tw-browser-create-page" onClick={() => { setShowCreate(true); setShowSavedPages(false); setNewDashboardName(""); setNewDashboardDescription(""); setError(null); }}>＋ Create page</button>
+        </section>}
+        <div className="tw-browser-tabs-heading"><span>TABS</span><small>{openTabs.length + webTabs.length || ""}</small></div>
+        <nav className="tw-browser-tabs" aria-label="Open tabs">
+          {openTabs.map((dashboard) => <div key={dashboard.id} className={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "tw-browser-tab is-active" : "tw-browser-tab"}>
+            <button type="button" className="tw-browser-tab-open" aria-current={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
+              <span className="tw-browser-tab-icon">◇</span><span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong></span>
+            </button>
+            <button type="button" className="tw-browser-tab-close" onClick={() => closeTab(dashboard.id)} title={"Close " + dashboard.name} aria-label={"Close tab " + dashboard.name}>×</button>
+          </div>)}
+          {webTabs.map((tab) => <div key={tab.id} className={selectedWebTabId === tab.id && !browserPanel ? "tw-browser-tab is-active" : "tw-browser-tab"}>
+            <button type="button" className="tw-browser-tab-open" aria-current={selectedWebTabId === tab.id && !browserPanel ? "page" : undefined} onClick={() => { setSelectedWebTabId(tab.id); setSelectedId(""); setBrowserPanel(null); setAddressDraft(tab.url); setWebFrameError(false); setWebFrameLoading(true); setShowWebDiagnostics(false); setWebFrameKey((current) => current + 1); }} title={tab.url}>
+              <span className="tw-browser-tab-icon" data-favicon-failed="false">{tab.faviconUrl && <img className="tw-browser-web-favicon" src={tab.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
+              <span className="tw-browser-tab-copy"><strong>{tab.title}</strong></span>
+            </button>
+            <button type="button" className="tw-browser-tab-close" onClick={() => closeWebTab(tab.id)} title={"Close " + tab.title} aria-label={"Close web tab " + tab.title}>×</button>
+          </div>)}
+        </nav>
         {showCreate && <form className="tw-browser-create-form" onSubmit={(event) => { void createDashboard(event); }}>
           <input value={newDashboardName} onChange={(event) => setNewDashboardName(event.target.value)} placeholder="Page name..." maxLength={80} autoFocus aria-label="New page name"/>
           <textarea value={newDashboardDescription} onChange={(event) => setNewDashboardDescription(event.target.value)} placeholder="Page description (optional)..." rows={2} maxLength={240} aria-label="New page description"/>
