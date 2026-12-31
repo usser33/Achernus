@@ -41,20 +41,28 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
   const [selectedDate, setSelectedDate] = useState(todayLocal());
 
   useEffect(() => {
+    setPeriod(mode === "history" ? 90 : 30);
+    setCustomRange(false);
+    setHabitFilter("all");
+    setCategoryFilter("all");
+  }, [mode]);
+
+  useEffect(() => {
     let mounted = true;
     const load = async () => {
       setLoading(true);
       setError(null);
       try {
-        if (customRange && (customStart > customEnd || customEnd > todayLocal())) {
+        const applyCustomRange = mode === "analytics" && customRange;
+        if (applyCustomRange && (customStart > customEnd || customEnd > todayLocal())) {
           throw new Error("Choose a valid date range ending today or earlier.");
         }
         const habits = await service.list({ includeArchived: true });
         const nextRows = await Promise.all(habits.map(async (habit) => {
           const definition = await service.getDefinition(habit.id);
           const today = dateInTimeZone(definition.schedule.timeZone || "UTC");
-          const endDate = customRange ? (customEnd < today ? customEnd : today) : today;
-          const startDate = customRange ? customStart : addDays(today, -(period - 1));
+          const endDate = applyCustomRange ? (customEnd < today ? customEnd : today) : today;
+          const startDate = applyCustomRange ? customStart : addDays(today, -(period - 1));
           if (endDate < startDate) return null;
           const [entries, exceptions, tracking, projection] = await Promise.all([
             service.listEntries(habit.id, startDate, endDate),
@@ -66,7 +74,7 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
         }));
         if (mounted) {
           setRows(nextRows.filter((row): row is InsightRow => row !== null));
-          setSelectedDate((current) => current < (customRange ? customStart : addDays(todayLocal(), -(period - 1))) || current > todayLocal() ? todayLocal() : current);
+          setSelectedDate((current) => current < addDays(todayLocal(), -(period - 1)) || current > todayLocal() ? todayLocal() : current);
         }
       } catch (cause) {
         if (mounted) setError(cause instanceof Error ? cause.message : "Could not load habit insights.");
@@ -77,7 +85,7 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
     void load();
     const unsubscribe = service.subscribe(() => { if (mounted) void load(); });
     return () => { mounted = false; unsubscribe(); };
-  }, [service, period, customRange, customStart, customEnd]);
+  }, [service, mode, period, customRange, customStart, customEnd]);
 
   const visibleRows = useMemo(() => rows.filter((row) => {
     if (habitFilter !== "all" && row.habit.id !== habitFilter) return false;
@@ -88,7 +96,7 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
   const allEntries = useMemo(() => visibleRows.flatMap((row) => row.entries.map((entry) => ({ ...entry, habit: row.habit }))).sort((a, b) => b.recordedAt - a.recordedAt), [visibleRows]);
   const calendarDates = useMemo(() => {
     const end = todayLocal();
-    const start = customRange && mode === "history" ? customStart : addDays(end, -(period - 1));
+    const start = addDays(end, -(period - 1));
     return makeDateRange(start, end);
   }, [period, customRange, customStart, mode]);
 
@@ -270,10 +278,9 @@ function calculateMetrics(row: InsightRow, period: PeriodDays, customStart?: str
     target.state === "active" && target.periodEnd <= row.today && target.periodStart >= startDate
   );
   completedPeriods.forEach((target) => {
-    expected += 1;
+    expected += target.targetCount;
     const sessions = row.entries.filter((entry) => entry.localDate >= target.periodStart && entry.localDate <= target.periodEnd).length;
-    const done = sessions >= target.targetCount;
-    if (done) completed += 1;
+    completed += Math.min(sessions, target.targetCount);
   });
   weekday.forEach((item) => { item.rate = item.expected ? Math.round(item.completed / item.expected * 100) : 0; });
   const current = row.projection.weeklyTargets.find((target) => target.state === "active" && target.periodStart <= row.today && target.periodEnd >= row.today);
@@ -281,7 +288,7 @@ function calculateMetrics(row: InsightRow, period: PeriodDays, customStart?: str
   return {
     expected, completed, entries: row.entries.length,
     completionRate: expected ? Math.round(completed / expected * 100) : 0,
-    frequency: row.entries.length / Math.max(1, period / 7),
+    frequency: row.entries.length / Math.max(1, ((Date.parse(row.endDate + "T00:00:00Z") - Date.parse(row.startDate + "T00:00:00Z")) / 86400000 + 1) / 7),
     weekday,
     currentWeekly: current ? { sessions: currentSessions, target: current.targetCount, progress: Math.min(100, Math.round(currentSessions / current.targetCount * 100)) } : null
   };
