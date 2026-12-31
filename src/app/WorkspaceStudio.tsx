@@ -652,7 +652,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             <button type="button" className="tw-browser-tab-close" onClick={() => closeTab(dashboard.id)} title={"Close " + dashboard.name} aria-label={"Close tab " + dashboard.name}>×</button>
           </div>)}
           {webTabs.map((tab) => <div key={tab.id} className={selectedWebTabId === tab.id && !browserPanel ? "tw-browser-tab is-active" : "tw-browser-tab"}>
-            <button type="button" className="tw-browser-tab-open" aria-current={selectedWebTabId === tab.id && !browserPanel ? "page" : undefined} onClick={() => { setSelectedWebTabId(tab.id); setSelectedId(""); setBrowserPanel(null); setAddressDraft(tab.url); setWebFrameError(false); setWebFrameKey((current) => current + 1); }} title={tab.url}>
+            <button type="button" className="tw-browser-tab-open" aria-current={selectedWebTabId === tab.id && !browserPanel ? "page" : undefined} onClick={() => { setSelectedWebTabId(tab.id); setSelectedId(""); setBrowserPanel(null); setAddressDraft(tab.url); setWebFrameError(false); setWebFrameLoading(true); setShowWebDiagnostics(false); setWebFrameKey((current) => current + 1); }} title={tab.url}>
               <span className="tw-browser-tab-icon" data-favicon-failed="false">{tab.faviconUrl && <img className="tw-browser-web-favicon" src={tab.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
               <span className="tw-browser-tab-copy"><strong>{tab.title}</strong></span>
             </button>
@@ -687,7 +687,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <div className="tw-browser-navigation">
             <button type="button" onClick={goBack} disabled={!selectedWebTab && historyIndex <= 0} title="Back" aria-label="Back">‹</button>
             <button type="button" onClick={goForward} disabled={!selectedWebTab && (historyIndex < 0 || historyIndex >= historyIds.length - 1)} title="Forward" aria-label="Forward">›</button>
-            <button type="button" onClick={() => { setAddressDraft(selectedAddress); setError(null); if (selectedWebTab) { setWebFrameError(false); setWebFrameKey((current) => current + 1); } else if (selectedId) void loadDashboards(selectedId); }} disabled={!selectedId && !selectedWebTab} title="Refresh page" aria-label="Refresh page">↻</button>
+            <button type="button" onClick={() => { setAddressDraft(selectedAddress); setError(null); if (selectedWebTab) { setWebFrameError(false); setWebFrameLoading(true); setWebFrameKey((current) => current + 1); } else if (selectedId) void loadDashboards(selectedId); }} disabled={!selectedId && !selectedWebTab} title="Refresh page" aria-label="Refresh page">↻</button>
           </div>
           <form className="tw-browser-address" onSubmit={submitAddress}>
             <span className="tw-browser-address-lock" aria-hidden="true">{selectedWebTab ? "◎" : "◇"}</span>
