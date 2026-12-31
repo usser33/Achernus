@@ -385,7 +385,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setHistoryIndex(-1);
   };
 
-  const openWebAddress = (value: string) => {
+  const openWebAddress = (value: string, knownMetadata?: Pick<BrowserHistoryEntry, "title" | "faviconUrl">) => {
     const result = normalizeAchernusWebUrl(value);
     if (result.status !== "ok") {
       setError(result.status === "unsupported-protocol"
@@ -395,12 +395,23 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       return;
     }
     const existing = webTabs.find((tab) => tab.url === result.url);
+    if (!existing && webTabs.length >= ACHERNUS_WEB_MAX_TABS) {
+      setError(`Achernus Browser supports up to ${ACHERNUS_WEB_MAX_TABS} open web tabs. Close one before opening another.`);
+      return;
+    }
     const nextTab: BrowserWebTab = existing ?? {
       id: `web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       url: result.url,
-      title: result.host
+      title: knownMetadata?.title || result.host,
+      faviconUrl: knownMetadata?.faviconUrl || getAchernusFallbackFaviconUrl(result.url),
+      metadataStatus: knownMetadata ? "ready" : "pending"
     };
     if (!existing) setWebTabs((current) => [...current, nextTab]);
+    else if (existing.metadataStatus === "unavailable") {
+      webMetadataRequests.current.delete(existing.id);
+      setWebTabs((current) => current.map((tab) => tab.id === existing.id ? { ...tab, metadataStatus: "pending" } : tab));
+    }
+    setWebHistory((current) => addAchernusWebHistory(current, nextTab, Date.now()));
     setSelectedWebTabId(nextTab.id);
     setSelectedId("");
     setWidgets([]);
@@ -448,8 +459,8 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       return;
     }
     const browserRoute = rawAddress.toLowerCase().replace(/\/$/, "");
-    if (browserRoute === "achernus://browser/settings" || browserRoute === "achernus://browser/plugins") {
-      openBrowserPanel(browserRoute.endsWith("/settings") ? "settings" : "plugins");
+    if (browserRoute === "achernus://browser/settings" || browserRoute === "achernus://browser/plugins" || browserRoute === "achernus://browser/history") {
+      openBrowserPanel(browserRoute.endsWith("/settings") ? "settings" : browserRoute.endsWith("/plugins") ? "plugins" : "history");
       return;
     }
 
