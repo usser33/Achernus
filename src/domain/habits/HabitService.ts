@@ -3,7 +3,7 @@ import { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
 import { ActivityHistoryService } from "../activity/ActivityHistoryService";
 import { addHabitDateDays, getHabitWeekStart, isValidHabitDateKey, normalizeHabitException, normalizeHabitExceptions, normalizeHabitScheduleRevision, normalizeHabitScheduleRevisions, projectHabitSchedule } from "./habit-scheduling.mjs";
-import { normalizeHabitTrackingConfig, normalizeHabitTrackingRevisions, validateHabitEntryAgainstTracking } from "./habit-validation.mjs";
+import { normalizeHabitTrackingConfig, normalizeHabitTrackingRevisions, resolveHabitTrackingRevision, validateHabitEntryAgainstTracking } from "./habit-validation.mjs";
 
 export type CreateHabitInput = {
   name: string;
@@ -34,6 +34,29 @@ export class HabitService {
     return options.includeArchived ? rows : rows.filter((habit) => habit.status !== "archived");
   }
   async get(id: string): Promise<Habit | undefined> { return this.persistence.getHabit(id); }
+  async getDefinition(id: string): Promise<{ habit: Habit; tracking: HabitTrackingRevision; schedule: HabitScheduleRevision }> {
+    const habit = await this.requireHabit(id);
+    const [trackingRows, scheduleRows] = await Promise.all([
+      this.persistence.listHabitTrackingRevisions(id),
+      this.persistence.listHabitScheduleRevisions(id)
+    ]);
+    const tracking = trackingRows.find((row) => row.id === habit.currentTrackingRevisionId);
+    const schedule = scheduleRows.find((row) => row.id === habit.currentScheduleRevisionId);
+    if (!tracking || !schedule) throw new Error("Habit configuration history is incomplete.");
+    return { habit, tracking, schedule };
+  }
+  async getTrackingRevisionForDate(id: string, localDate: string): Promise<HabitTrackingRevision> {
+    const date = validDate(localDate);
+    const rows = await this.persistence.listHabitTrackingRevisions(id);
+    return resolveHabitTrackingRevision(rows, id, date);
+  }
+  async listEntries(id: string, startDate?: string, endDate?: string): Promise<HabitEntry[]> {
+    await this.requireHabit(id);
+    if (startDate) validDate(startDate);
+    if (endDate) validDate(endDate);
+    if (startDate && endDate && endDate < startDate) throw new RangeError("endDate must not be before startDate.");
+    return this.persistence.listHabitEntries(id, startDate, endDate);
+  }
   async create(input: CreateHabitInput): Promise<Habit> {
     if (!input || !input.schedule) throw new TypeError("A habit definition and schedule are required.");
     const now = Date.now();
