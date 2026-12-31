@@ -12,6 +12,9 @@ export type WorkspaceEvent =
   | { type: "crm.deleted"; entityType: "contact" | "company" | "deal" | "activity"; entityId: string }
   | { type: "global-goals.changed"; goalId: string }
   | { type: "global-goals.deleted"; goalId: string }
+  | { type: "habits.changed"; habitId: string }
+  | { type: "habits.deleted"; habitId: string }
+  | { type: "habits.entries.changed"; habitId: string; entryId: string }
   | { type: "workspace.restored" }
   | { type: "workspace.metadata.changed" };
 
