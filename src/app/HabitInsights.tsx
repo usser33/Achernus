@@ -110,7 +110,7 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
     />;
   }
 
-  const metrics = useMemo(() => visibleRows.map((row) => ({ row, metrics: calculateMetrics(row, period, customRange ? customStart : undefined) })), [visibleRows, period, customRange, customStart]);
+
   const expected = metrics.reduce((sum, item) => sum + item.metrics.expected, 0);
   const completed = metrics.reduce((sum, item) => sum + item.metrics.completed, 0);
   const entryCount = metrics.reduce((sum, item) => sum + item.metrics.entries, 0);
