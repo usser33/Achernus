@@ -299,7 +299,7 @@ export function HabitsView({ service }: Props) {
             entries,
             weekDays: weekActivity.days,
             weekSummary: weekActivity.summary,
-            scheduledToday: Boolean(occurrence && occurrence.eligible),
+            scheduledToday: Boolean(occurrence && occurrence.state === "scheduled"),
             doneToday,
             todayProgress: tracking.config.mode === "binary"
               ? (doneToday ? "Completed today" : todayEntries.length ? "Logged today" : "Not logged yet")
@@ -350,7 +350,7 @@ export function HabitsView({ service }: Props) {
             return {
               habit, tracking, trackingHistory, todayDate: today, historyStart,
               schedule: definition.schedule, projection, entries,
-              scheduledToday: Boolean(occurrence && occurrence.eligible), doneToday,
+              scheduledToday: Boolean(occurrence && occurrence.state === "scheduled"), doneToday,
               todayProgress: tracking.config.mode === "binary" ? (doneToday ? "Completed today" : "Not logged yet") : (todayEntries.length ? formatMetric(todayValue, tracking.config.unit) : "No entries today"),
               weeklyTarget: target ? { targetCount: target.targetCount, periodStart: target.periodStart, periodEnd: target.periodEnd } : null,
               weeklyCount,
