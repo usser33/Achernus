@@ -1004,7 +1004,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
                   {browserSettingsFilter && <button type="button" onClick={() => setBrowserSettingsFilter("")} aria-label="Clear settings search">×</button>}
                 </label>
                 <nav className="tw-browser-settings-nav" aria-label="Settings sections">
-                  {visibleBrowserSettings.map((item, index) => <React.Fragment key={item.id}>
+                  {visibleBrowserSettings.map((item) => <React.Fragment key={item.id}>
                     {item.id === "privacy" && <div className="tw-browser-settings-nav-divider"/>}
                     <button type="button"
                       className={!item.locked && browserSettingsSection === item.id ? "is-active" : item.locked ? "is-locked" : ""}
@@ -1015,7 +1015,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
                       title={item.locked ? "Locked · planned for a future version" : item.label}>
                       <span className="tw-browser-settings-nav-icon">{item.glyph}</span>
                       <span className="tw-browser-settings-nav-label">{item.label}</span>
-                      {item.locked && <span className="tw-browser-settings-lock" aria-label="Locked">⌑</span>}
+                      {item.locked && <span className="tw-browser-settings-lock" aria-label="Locked">🔒</span>}
                     </button>
                   </React.Fragment>)}
                   {!visibleBrowserSettings.length && <div className="tw-browser-settings-no-results">No settings found.</div>}
