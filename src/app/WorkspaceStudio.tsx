@@ -492,7 +492,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             <button type="button" className={isFullscreen ? "is-active" : ""} onClick={() => void toggleBrowserFullscreen()} title={isFullscreen ? "Exit fullscreen (Ctrl+Shift+F)" : "Open fullscreen (Ctrl+Shift+F)"} aria-label={isFullscreen ? "Exit fullscreen" : "Open fullscreen"}>{isFullscreen ? "⤢" : "⛶"}</button>
           </div>
         </header>
-        <div className={selectedDashboard ? "tw-browser-viewport" : "tw-browser-viewport is-empty"}>
+        <div className={selectedDashboard || browserPanel ? "tw-browser-viewport" : "tw-browser-viewport is-empty"}>
           {error && <div className="tw-error" role="alert">{error}<button type="button" className="tw-error-dismiss" onClick={() => setError(null)}>Dismiss</button></div>}
           {renaming && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveRename(event); }}>
             <label>PAGE NAME<input value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label>
