@@ -60,7 +60,7 @@ import type { WorkspaceLockService } from "../domain/security/workspace-lock.mjs
 import type { WorkspaceTelemetrySettings } from "../domain/overview/workspace-telemetry.mjs";
 import type { AstronomyLocation } from "../domain/overview/astronomy-clock.mjs";
 
-type ModuleId = "overview" | "pages" | "sanctuary" | "inbox" | "tasks" | "gantt" | "entropy-garden" | "projects" | "goals" | "habits" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security";
+type ModuleId = "overview" | "sanctuary" | "inbox" | "tasks" | "gantt" | "pages" | "entropy-garden" | "projects" | "goals" | "habits" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security";
 
 const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: string }> = [
   { id: "overview", label: "Overview", glyph: "◫", section: "WORKSPACE" },
@@ -630,7 +630,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             {activeModule === "notes-dashboard" && <NotesDashboardView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "appearance" && <AppearanceView value={appearanceDraft} savedValue={savedAppearanceSettings} activeSkin={workspaceSkin} onSelectSkin={saveWorkspaceSkin} backgroundImageUrl={customBackgroundUrl} savedBackgroundImageUrl={savedCustomBackgroundUrl} onBackgroundPreviewChange={updateCustomBackgroundPreview} onUploadBackground={onUploadAppearanceBackground} onDeleteBackground={onDeleteAppearanceBackground} onChange={setAppearanceDraft} onSave={saveAppearance} />}
             {activeModule === "boards" && <BoardManager boards={boards} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null)} statuses={statuses} priorities={priorities} tags={tags} taskTagLinks={taskTagLinks} search={search} boardService={boardService} taskService={taskService} onSelectTask={selectTask} onCreateBoard={() => { setNewBoardName(""); setShowBoardComposer(true); }} onRefresh={refreshWorkspace} />}
-            {!( ["overview", "pages", "sanctuary", "tasks", "inbox", "gantt", "entropy-garden", "projects", "goals", "habits", "crm", "calendar", "boards", "time", "analytics", "studio", "activity", "health", "appearance", "security", "notes", "notes-dashboard"] as ModuleId[]).includes(activeModule) && <ModulePlaceholder module={currentItem.label} />}
+            {!( ["overview", "sanctuary", "tasks", "pages", "inbox", "gantt", "entropy-garden", "projects", "goals", "habits", "crm", "calendar", "boards", "time", "analytics", "studio", "activity", "health", "appearance", "security", "notes", "notes-dashboard"] as ModuleId[]).includes(activeModule) && <ModulePlaceholder module={currentItem.label} />}
           </section>
 
           {selectedTask && <TaskEditor task={selectedTask} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null || project.id === selectedTask.projectId)} taskService={taskService} onClose={() => setSelectedTaskId(null)} onSaved={refreshWorkspace} onDelete={() => void deleteSelectedTask()} onSelectTask={selectTask} />}
