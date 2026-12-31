@@ -626,7 +626,9 @@ function editorFromDefinition(definition: { habit: Habit; tracking: HabitTrackin
 function buildTrackingConfig(editor: EditorState): HabitTrackingConfig {
   if (editor.trackingMode === "binary") return { mode: "binary" };
   const targetValue = editor.targetValue.trim() ? Number(editor.targetValue) : null;
-  if (editor.targetValue.trim() && (!Number.isFinite(targetValue) || targetValue! < 0)) throw new RangeError("Enter a valid non-negative daily target.");
+  if (editor.targetValue.trim() && (targetValue === null || !Number.isFinite(targetValue) || targetValue < 0)) {
+    throw new RangeError("Enter a valid non-negative daily target.");
+  }
   return {
     mode: "measurable",
     metric: editor.metric,
