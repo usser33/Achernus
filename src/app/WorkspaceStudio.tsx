@@ -5,6 +5,7 @@ import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../d
 import { normalizeDashboardWidgetConfiguration } from "../domain/dashboards/dashboard-layout.mjs";
 import { normalizeAchernusWebUrl } from "../domain/dashboards/achernus-web-url.mjs";
 import { resolveAchernusBrowserEmbed } from "../domain/dashboards/achernus-web-embeds.mjs";
+import { searchAchernusWorkspace } from "../domain/dashboards/achernus-browser-search.mjs";
 import {
   ACHERNUS_WEB_HISTORY_STORAGE_KEY,
   ACHERNUS_WEB_MAX_TABS,
@@ -22,7 +23,7 @@ import {
 } from "../domain/dashboards/achernus-web-session.mjs";
 import { getAchernusPageAddress, getAchernusPageSlug, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
 
-type BrowserPanel = "settings" | "plugins" | "history" | null;
+type BrowserPanel = "settings" | "plugins" | "history" | "search" | null;
 type BrowserWebTab = AchernusWebTabRecord;
 type BrowserHistoryEntry = AchernusWebHistoryRecord;
 type BrowserTheme = "obsidian" | "amethyst" | "tidal" | "ember";
@@ -40,10 +41,10 @@ function getBrowserAddressDisplay(value: string): string {
   return value.replace(/^https:\/\//i, "");
 }
 
-function restoreBrowserAddressInput(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  return /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : "https://" + trimmed;
+function isBrowserWebAddress(value: string): boolean {
+  const rawAddress = value.trim();
+  if (!rawAddress || /^achernus:\/\//i.test(rawAddress)) return false;
+  return /^(?:https?:\/\/|[a-z][a-z\d+.-]*:|(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:[:/?#]|$))/i.test(rawAddress);
 }
 
 const BROWSER_QUICK_LINKS = [
@@ -86,6 +87,8 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const [descriptionValue, setDescriptionValue] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addressDraft, setAddressDraft] = useState("");
+  const [addressFocused, setAddressFocused] = useState(false);
+  const [browserSearchQuery, setBrowserSearchQuery] = useState("");
   const [openTabIds, setOpenTabIds] = useState<string[]>([]);
   const [webTabs, setWebTabs] = useState<BrowserWebTab[]>(() => {
     if (typeof window === "undefined") return [];
@@ -214,8 +217,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const openTabs = openTabIds.map((id) => dashboards.find((item) => item.id === id)).filter((item): item is Dashboard => Boolean(item));
   const selectedWebTab = webTabs.find((tab) => tab.id === selectedWebTabId) ?? null;
   const selectedWebEmbed = selectedWebTab ? resolveAchernusBrowserEmbed(selectedWebTab.url) : null;
-  const selectedAddress = browserPanel ? `achernus://browser/${browserPanel}` : selectedWebTab ? selectedWebTab.url : selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
+  const selectedAddress = browserPanel === "search" ? `achernus://browser/search?q=${encodeURIComponent(browserSearchQuery)}` : browserPanel ? `achernus://browser/${browserPanel}` : selectedWebTab ? selectedWebTab.url : selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
   const pageActive = Boolean(selectedDashboard && !browserPanel);
+  const browserSearchResults = useMemo(() => searchAchernusWorkspace(browserSearchQuery, { tasks, pages: dashboards }), [browserSearchQuery, tasks, dashboards]);
+  const showSearchSuggestion = Boolean(addressFocused && addressDraft.trim() && !isBrowserWebAddress(addressDraft));
   const activeTasks = useMemo(() => tasks.filter((task) => task.archivedAt === null && !statuses.some((status) => status.id === task.status && status.isCompleted) && task.status !== "cancelled"), [tasks, statuses]);
 
   useEffect(() => { setAddressDraft(browserPanel || selectedId || selectedWebTabId ? selectedAddress : ""); }, [selectedAddress, selectedId, selectedWebTabId, browserPanel]);
@@ -489,6 +494,31 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setPinnedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   };
 
+  const openAchernusSearch = (query: string) => {
+    const normalizedQuery = query.trim();
+    if (!normalizedQuery) return;
+    setBrowserSearchQuery(normalizedQuery);
+    setBrowserPanel("search");
+    setSelectedWebTabId("");
+    setSelectedId("");
+    setWidgets([]);
+    setAddressDraft(\`achernus://browser/search?q=\${encodeURIComponent(normalizedQuery)}\`);
+    setAddressFocused(false);
+    setShowBrowserMenu(false);
+    setShowSavedPages(false);
+    setShowCreate(false);
+    setShowCatalog(false);
+    setEditingLayout(false);
+    setRenaming(false);
+    setConfirmDelete(false);
+    setShowWebDiagnostics(false);
+    setWebFrameError(false);
+    setWebFrameLoading(false);
+    setError(null);
+    setHistoryIds([]);
+    setHistoryIndex(-1);
+  };
+
   const openBrowserPanel = (panel: Exclude<BrowserPanel, null>) => {
     setShowBrowserMenu(false);
     setSelectedWebTabId("");
@@ -510,9 +540,19 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     event.preventDefault();
     const rawAddress = addressDraft.trim();
     if (!rawAddress) {
-      setError("Paste an HTTPS link or enter an internal Achernus page address.");
+      setError("Enter a search term, paste an HTTPS link or open an internal Achernus page.");
       return;
     }
+
+    const searchRoute = rawAddress.match(/^achernus:\/\/browser\/search(?:\?q=(.*))?$/i);
+    if (searchRoute) {
+      let query = "";
+      try { query = decodeURIComponent(searchRoute[1] ?? ""); }
+      catch { setError("That Achernus Search address is malformed."); return; }
+      openAchernusSearch(query);
+      return;
+    }
+
     const browserRoute = rawAddress.toLowerCase().replace(/\/$/, "");
     if (browserRoute === "achernus://browser/settings" || browserRoute === "achernus://browser/plugins" || browserRoute === "achernus://browser/history") {
       openBrowserPanel(browserRoute.endsWith("/settings") ? "settings" : browserRoute.endsWith("/plugins") ? "plugins" : "history");
@@ -520,16 +560,19 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     }
 
     const isInternalRoute = /^achernus:\/\//i.test(rawAddress);
-    const looksLikeWebAddress = !isInternalRoute && /^(?:https?:\/\/|[a-z][a-z\d+.-]*:|(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:[:/?#]|$))/i.test(rawAddress);
-    if (looksLikeWebAddress) {
+    if (isBrowserWebAddress(rawAddress)) {
       openWebAddress(rawAddress);
       return;
     }
 
-    const internalAddress = isInternalRoute ? rawAddress : `achernus://workspace/${rawAddress}`;
+    const internalAddress = isInternalRoute ? rawAddress : \`achernus://workspace/\${rawAddress}\`;
     const resolution = resolveAchernusPageAddress(internalAddress, dashboards);
     if (resolution.status === "found") {
       navigateToDashboard(resolution.pageId);
+      return;
+    }
+    if (!isInternalRoute && resolution.status === "not-found") {
+      openAchernusSearch(rawAddress);
       return;
     }
     const messages = {
@@ -664,10 +707,18 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <button type="button" onClick={() => setShowWebDiagnostics((value) => !value)} disabled={!selectedWebTab || Boolean(selectedWebEmbed)} className={showWebDiagnostics ? "is-active" : ""} title="Site compatibility information" aria-label="Site compatibility information">&lt;/&gt;</button>
           <button type="button" onClick={() => void toggleBrowserFullscreen()} className={isFullscreen ? "is-active" : ""} title={isFullscreen ? "Exit fullscreen" : "Fullscreen"} aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}>▣</button>
         </div>
+        <div className="tw-browser-address-wrap">
           <form className="tw-browser-address" onSubmit={submitAddress}>
-            <span className="tw-browser-address-lock" aria-hidden="true">⛓</span>
-            <input ref={addressInputRef} value={getBrowserAddressDisplay(addressDraft)} onChange={(event) => setAddressDraft(restoreBrowserAddressInput(event.target.value))} onFocus={(event) => event.currentTarget.select()} spellCheck={false} maxLength={2048} placeholder="Enter a web address or achernus:// page" aria-label="Web or internal Achernus address"/>
+            <span className="tw-browser-address-lock" aria-hidden="true">⌕</span>
+            <input ref={addressInputRef} value={getBrowserAddressDisplay(addressDraft)} onChange={(event) => { setAddressDraft(event.target.value); setError(null); }} onFocus={(event) => { event.currentTarget.select(); setAddressFocused(true); }} onBlur={() => setAddressFocused(false)} spellCheck={false} maxLength={2048} placeholder="Search or enter a web address" aria-label="Search or enter a web address"/>
           </form>
+          {showSearchSuggestion && <div className="tw-browser-search-suggestions" role="listbox" aria-label="Achernus suggestions">
+            <button type="button" role="option" aria-selected="false" onMouseDown={(event) => event.preventDefault()} onClick={() => openAchernusSearch(addressDraft.trim())}>
+              <span className="tw-browser-search-suggestion-icon">⌕</span>
+              <span className="tw-browser-search-suggestion-copy"><strong>{addressDraft.trim()}</strong><small>— Search with <b>Achernus</b></small></span>
+            </button>
+          </div>}
+        </div>
         <div className="tw-browser-toolbar-actions">
           {selectedWebTab && <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")} title="Open outside Achernus" aria-label="Open outside Achernus">↗</button>}
           {pageActive && <>
@@ -802,6 +853,43 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           {showCatalog && selectedDashboard && <section className="tw-studio-catalog tw-panel tw-browser-catalog">
             <div className="tw-panel-heading"><div><h2>Page block library</h2><p>Combine native Achernus widgets with freeform content blocks.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close block library">×</button></div>
             <div className="tw-studio-catalog-grid">{WIDGET_CATALOG.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add block</em></button>)}</div>
+          </section>}
+          {browserPanel === "search" && <section className="tw-browser-utility-view tw-browser-search-view">
+            <header className="tw-browser-utility-heading">
+              <span className="tw-eyebrow">ACHERNUS / LOCAL WORKSPACE SEARCH</span>
+              <h1>Search results</h1>
+              <p>Results for <strong>“{browserSearchQuery}”</strong> across your tasks and Custom Pages.</p>
+            </header>
+            <div className="tw-browser-search-results-heading">
+              <span>{browserSearchResults.length} {browserSearchResults.length === 1 ? "RESULT" : "RESULTS"}</span>
+              <small>LOCAL · PRIVATE · WORKSPACE ONLY</small>
+            </div>
+            {browserSearchResults.length
+              ? <div className="tw-browser-search-results">
+                  {browserSearchResults.map((result) => <button type="button" className="tw-browser-search-result" key={result.kind + ":" + result.id} onClick={() => {
+                    if (result.kind === "task") {
+                      setBrowserPanel(null);
+                      setAddressFocused(false);
+                      onSelectTask(result.id);
+                    } else {
+                      navigateToDashboard(result.id);
+                    }
+                  }}>
+                    <span className={"tw-browser-search-result-icon is-" + result.kind}>{result.kind === "task" ? "▤" : "▦"}</span>
+                    <span className="tw-browser-search-result-copy">
+                      <strong>{result.title}</strong>
+                      <small>{result.kind === "task" ? "TASK" : "CUSTOM PAGE"} · {result.reference}</small>
+                      {result.description && <span>{result.description}</span>}
+                    </span>
+                    <span className="tw-browser-search-result-arrow">↗</span>
+                  </button>)}
+                </div>
+              : <div className="tw-browser-search-empty">
+                  <span>⌕</span>
+                  <strong>No matching workspace items</strong>
+                  <p>Try another phrase, task identifier or Custom Page name.</p>
+                </div>}
+            <p className="tw-browser-search-privacy">Achernus Search runs locally against your workspace data. It does not send this query to an external search provider.</p>
           </section>}
           {browserPanel === "settings" && <section className="tw-browser-utility-view tw-browser-settings-view">
             <header className="tw-browser-utility-heading"><span className="tw-eyebrow">ACHERNUS BROWSER / PREFERENCES</span><h1>Settings</h1><p>Personalize the browser environment without changing Achernus or your Obsidian theme.</p></header>
