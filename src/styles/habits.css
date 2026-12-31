@@ -246,3 +246,8 @@
   .tw-habits-history-summary { flex-wrap: wrap; }
   .tw-habits-calendar-grid, .tw-habits-calendar-weekdays { gap: 3px; }
 }
+
+.tw-habits-exception-actions { display: flex; gap: 4px; }
+.tw-habits-exception-actions button, .tw-habits-exception-action { min-height: 23px; padding: 0 7px; color: var(--tw-text-muted); background: rgba(var(--tw-accent-rgb), .07); border: 1px solid rgba(var(--tw-accent-rgb), .2); border-radius: 5px; font: inherit; font-size: 7px; cursor: pointer; }
+.tw-habits-exception-actions button:hover, .tw-habits-exception-action:hover { color: var(--tw-text); border-color: rgba(var(--tw-accent-rgb), .42); }
+.tw-habits-exception-actions button:disabled, .tw-habits-exception-action:disabled { cursor: wait; opacity: .5; }
