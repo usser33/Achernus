@@ -33,7 +33,7 @@ test("Achernus Browser opens web pages as separate session tabs alongside intern
   assert.match(app, /const \[webTabs, setWebTabs\] = useState<BrowserWebTab\[]>\(\[\]\)/);
   assert.ok(app.includes('const [selectedWebTabId, setSelectedWebTabId] = useState("");'));
   assert.match(app, /const openWebAddress = \(value: string\)/);
-  assert.match(app, /const isInternalRoute = \/\^achernus:|const isInternalRoute/);
+  assert.ok(app.includes('const isInternalRoute = /^achernus:\\/\\//i.test(rawAddress);'));
   assert.match(app, /webTabs\.map\(\(tab\)/);
   assert.match(app, /const selectedWebTab = webTabs\.find/);
   assert.ok(app.includes('setSelectedId("");'));
