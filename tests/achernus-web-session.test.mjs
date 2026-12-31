@@ -4,6 +4,7 @@ import {
   ACHERNUS_WEB_MAX_HISTORY,
   ACHERNUS_WEB_MAX_TABS,
   addAchernusWebHistory,
+  diagnoseAchernusWebResponse,
   getAchernusFallbackFaviconUrl,
   parseAchernusWebMetadata,
   restoreAchernusWebHistory,
@@ -93,4 +94,81 @@ test("browsing history is bounded and fallback favicons stay on the HTTPS origin
   assert.equal(restoreAchernusWebHistory(history).length, ACHERNUS_WEB_MAX_HISTORY);
   assert.equal(getAchernusFallbackFaviconUrl("https://example.com/path"), "https://example.com/favicon.ico");
   assert.equal(getAchernusFallbackFaviconUrl("http://example.com"), "");
+});
+
+
+test("site diagnostics identify frame restrictions without attempting to bypass them", () => {
+  const denied = diagnoseAchernusWebResponse({
+    "Content-Type": "text/html",
+    "X-Frame-Options": "DENY"
+  }, 200, "<html><title>Denied</title></html>", "https://video.example", 100);
+  assert.equal(denied.frameStatus, "blocked");
+  assert.match(denied.detail, /X-Frame-Options: DENY/);
+  assert.equal(denied.statusCode, 200);
+
+  const sameOrigin = diagnoseAchernusWebResponse({
+    "content-type": "text/html",
+    "x-frame-options": "SAMEORIGIN"
+  }, 200, "<html></html>", "https://same.example", 101);
+  assert.equal(sameOrigin.frameStatus, "blocked");
+
+  const cspNone = diagnoseAchernusWebResponse({
+    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
+    "Content-Type": "text/html"
+  }, 200, "<html></html>", "https://csp.example", 102);
+  assert.equal(cspNone.frameStatus, "blocked");
+
+  const allowList = diagnoseAchernusWebResponse({
+    "content-security-policy": "frame-ancestors https://trusted.example",
+    "content-type": "text/html"
+  }, 200, "<html></html>", "https://allowlist.example", 103);
+  assert.equal(allowList.frameStatus, "restricted");
+
+  const wildcard = diagnoseAchernusWebResponse({
+    "content-security-policy": "frame-ancestors *",
+    "content-type": "text/html"
+  }, 200, "<html></html>", "https://open.example", 104);
+  assert.equal(wildcard.frameStatus, "allowed");
+});
+
+test("site diagnostics distinguish HTTP errors, non-HTML responses, and unknown frame policy", () => {
+  const serverError = diagnoseAchernusWebResponse({ "content-type": "text/html" }, 429, "<html></html>", "https://rate.example", 110);
+  assert.equal(serverError.frameStatus, "http-error");
+  assert.equal(serverError.statusCode, 429);
+
+  const nonHtml = diagnoseAchernusWebResponse({ "content-type": "application/json" }, 200, '{"ok":true}', "https://api.example", 111);
+  assert.equal(nonHtml.frameStatus, "non-html");
+  assert.equal(nonHtml.contentType, "application/json");
+
+  const unknown = diagnoseAchernusWebResponse({ "content-type": "text/html" }, 200, "<html></html>", "https://plain.example", 112);
+  assert.equal(unknown.frameStatus, "unknown");
+});
+
+test("restored web tabs keep safe, validated compatibility diagnostics", () => {
+  const tabs = restoreAchernusWebTabs([
+    {
+      id: "diagnosed",
+      url: "https://example.com",
+      title: "Example",
+      metadataStatus: "ready",
+      diagnostics: {
+        frameStatus: "blocked",
+        statusCode: 200,
+        contentType: "text/html",
+        detail: "X-Frame-Options: DENY blocks embedding.",
+        checkedAt: 123
+      }
+    },
+    {
+      id: "invalid-diagnostic",
+      url: "https://second.example",
+      title: "Second",
+      metadataStatus: "ready",
+      diagnostics: { frameStatus: "arbitrary", statusCode: 999 }
+    }
+  ]);
+  assert.equal(tabs[0].diagnostics.frameStatus, "blocked");
+  assert.equal(tabs[0].diagnostics.checkedAt, 123);
+  assert.equal(tabs[1].diagnostics, undefined);
+  assert.equal(tabs[1].metadataStatus, "pending");
 });
