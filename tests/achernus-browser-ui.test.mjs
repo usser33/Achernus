@@ -19,7 +19,7 @@ test("Achernus Browser keeps saved pages, pins, and open tabs as separate concep
 test("Achernus Browser starts without selecting a saved page and leaves the canvas blank without an open tab", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
   assert.match(app, /browserMode \? "" : rows\[0\]\?\.id \?\? ""/);
-  assert.match(app, /!loading && selectedDashboard && <>/);
+  assert.match(app, /!browserPanel && !loading && selectedDashboard && <>/);
   assert.doesNotMatch(app, /No internal page selected/);
 });
 
