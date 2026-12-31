@@ -340,7 +340,7 @@ function calculateMetrics(row: InsightRow, period: PeriodDays, customStart?: str
   return {
     expected, completed, entries: periodEntries.length,
     completionRate: expected ? Math.round(completed / expected * 100) : 0,
-    frequency: row.entries.length / Math.max(1, ((Date.parse(row.endDate + "T00:00:00Z") - Date.parse(row.startDate + "T00:00:00Z")) / 86400000 + 1) / 7),
+    frequency: periodEntries.length / Math.max(1, ((Date.parse(row.endDate + "T00:00:00Z") - Date.parse(row.startDate + "T00:00:00Z")) / 86400000 + 1) / 7),
     weekday,
     currentWeekly: current ? { sessions: currentSessions, target: current.targetCount, progress: Math.min(100, Math.round(currentSessions / current.targetCount * 100)) } : null
   };
