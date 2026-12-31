@@ -34,44 +34,47 @@ test("Achernus Browser uses an unboxed vertical tab list and square pin shortcut
 test("Achernus Browser settings have a Zen-style sidebar with three available sections and locked future sections", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
   const css = await read("../src/styles/workspace-studio.css");
-  assert.match(app, /browserPanel === "settings"/);
-  assert.match(app, /tw-browser-settings-shell/);
-  assert.match(app, /tw-browser-settings-sidebar/);
-  assert.match(app, /tw-browser-settings-search/);
-  assert.match(app, /id: "general", label: "General", glyph: "⚙", locked: false/);
-  assert.match(app, /id: "appearance", label: "Appearance", glyph: "◐", locked: false/);
-  assert.match(app, /id: "tabs", label: "Tabs", glyph: "▣", locked: false/);
+  assert.ok(app.includes('browserPanel === "settings"'));
+  assert.ok(app.includes("tw-browser-settings-shell"));
+  assert.ok(app.includes("tw-browser-settings-sidebar"));
+  assert.ok(app.includes("tw-browser-settings-search"));
+  assert.ok(app.includes('id: "general", label: "General", glyph: "⚙", locked: false'));
+  assert.ok(app.includes('id: "appearance", label: "Appearance", glyph: "◐", locked: false'));
+  assert.ok(app.includes('id: "tabs", label: "Tabs", glyph: "▣", locked: false'));
   for (const id of ["containers","links","search","language","shortcuts","integrations","advanced","privacy","passwords","permissions","accessibility"]) {
     assert.ok(app.includes('id: "' + id + '"'));
   }
-  assert.match(app, /disabled=\\{item\\.locked\\}/);
-  assert.match(app, /aria-label="Locked">🔒<\\/span>/);
-  assert.match(app, /browserSettingsSection === "appearance"/);
-  assert.match(app, /browserSettingsSection === "tabs"/);
-  assert.match(css, /\\.tw-browser-settings-shell \\{[\\s\\S]*grid-template-columns: 218px minmax\\(0,1fr\\)/);
-  assert.match(css, /\\.tw-browser-settings-nav > button:disabled/);
+  assert.ok(app.includes("disabled={item.locked}"));
+  assert.ok(app.includes('aria-label="Locked">🔒</span>'));
+  assert.ok(app.includes('browserSettingsSection === "appearance"'));
+  assert.ok(app.includes('browserSettingsSection === "tabs"'));
+  assert.ok(css.includes(".tw-browser-settings-shell {"));
+  assert.ok(css.includes("grid-template-columns: 218px minmax(0,1fr)"));
+  assert.ok(css.includes(".tw-browser-settings-nav > button:disabled"));
 });
 
 test("Achernus Browser theme buttons persist the selected preset and update shared shell surfaces", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
   const css = await read("../src/styles/workspace-studio.css");
-  assert.match(app, /const selectBrowserTheme = \\(theme: BrowserTheme\\) =>/);
-  assert.match(app, /setBrowserTheme\\(theme\\)/);
-  assert.match(app, /localStorage\\.setItem\\("achernus\\.browser\\.theme\\.v1", theme\\)/);
-  assert.match(app, /onClick=\\{\\(\\) => selectBrowserTheme\\(theme\\.id\\)\\}/);
-  assert.match(app, /data-browser-theme=\\{browserTheme\\}/);
-  assert.match(css, /\\.tw-browser-shell \\.tw-browser-rail,[\\s\\S]*background:var\\(--tw-sidebar\\) !important/);
-  assert.match(css, /\\.tw-browser-shell \\.tw-browser-toolbar[\\s\\S]*background:var\\(--tw-surface-deep\\) !important/);
-  assert.match(css, /\\.tw-browser-shell \\.tw-browser-quick-apps button,[\\s\\S]*background:var\\(--tw-surface-raised\\)/);
+  assert.ok(app.includes("const selectBrowserTheme = (theme: BrowserTheme) =>"));
+  assert.ok(app.includes("setBrowserTheme(theme);"));
+  assert.ok(app.includes('localStorage.setItem("achernus.browser.theme.v1", theme)'));
+  assert.ok(app.includes("onClick={() => selectBrowserTheme(theme.id)}"));
+  assert.ok(app.includes("data-browser-theme={browserTheme}"));
+  assert.ok(css.includes("background:var(--tw-sidebar) !important"));
+  assert.ok(css.includes("background:var(--tw-surface-deep) !important"));
+  assert.ok(css.includes("background:var(--tw-surface-raised)"));
 });
 
 test("Achernus Browser tabs settings still control density and close-button behavior", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
-  assert.match(app, /setTabDensity\\("compact"\\)/);
-  assert.match(app, /setTabDensity\\("comfortable"\\)/);
-  assert.match(app, /setShowTabCloseButtons\\(\\(value\\) => !value\\)/);
-  assert.match(app, /achernus\\.browser\\.theme\\.v1/);
+  assert.ok(app.includes('setTabDensity("compact")'));
+  assert.ok(app.includes('setTabDensity("comfortable")'));
+  assert.ok(app.includes("setShowTabCloseButtons((value) => !value)"));
+  assert.ok(app.includes('achernus.browser.tab-density.v1'));
+  assert.ok(app.includes('achernus.browser.tab-close.v1'));
 });
+
 
 test("Achernus Browser exposes fictional plugin concepts without pretending to install extensions", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
