@@ -1,0 +1,202 @@
+/* ===== Daily Timeline: HEY-inspired night curtains, native Achernus language ===== */
+.tw-daily-timeline {
+  --tw-daily-night: #17132b;
+  --tw-daily-night-hi: #29234c;
+  --tw-daily-day: color-mix(in srgb, var(--background-secondary, #20232d) 92%, #8175cf 8%);
+  --tw-daily-border: var(--background-modifier-border, rgba(150, 154, 180, .2));
+  --tw-daily-text: var(--text-normal, #e8e9f1);
+  --tw-daily-muted: var(--text-muted, #999daf);
+  --tw-daily-accent: var(--interactive-accent, #9183f4);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  color: var(--tw-daily-text);
+}
+
+.tw-daily-toolbar,
+.tw-daily-toolbar-left,
+.tw-daily-toolbar-right,
+.tw-daily-zoom,
+.tw-daily-heading-row,
+.tw-daily-curtain-actions,
+.tw-daily-popover-actions,
+.tw-daily-dialog-actions {
+  display: flex;
+  align-items: center;
+}
+
+.tw-daily-toolbar { justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tw-daily-toolbar-left, .tw-daily-toolbar-right { gap: 7px; flex-wrap: wrap; }
+.tw-daily-toolbar button,
+.tw-daily-toolbar select,
+.tw-daily-curtain-actions button,
+.tw-daily-popover-actions button,
+.tw-daily-dialog-actions button,
+.tw-daily-confirm-panel button {
+  font: inherit;
+}
+.tw-daily-button,
+.tw-daily-icon-button,
+.tw-daily-zoom button,
+.tw-daily-toolbar-right select,
+.tw-daily-curtain-actions button {
+  min-height: 32px;
+  border: 1px solid var(--tw-daily-border);
+  border-radius: 9px;
+  color: var(--tw-daily-text);
+  background: var(--background-secondary, rgba(255,255,255,.04));
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.tw-daily-icon-button { width: 32px; padding: 0; font-size: 22px !important; line-height: 1; }
+.tw-daily-button:hover, .tw-daily-icon-button:hover, .tw-daily-zoom button:hover,
+.tw-daily-toolbar-right select:hover, .tw-daily-curtain-actions button:hover { border-color: color-mix(in srgb, var(--tw-daily-accent) 65%, var(--tw-daily-border)); }
+.tw-daily-button.is-primary { background: var(--tw-daily-accent); border-color: var(--tw-daily-accent); color: white; }
+.tw-daily-button.is-subtle { background: transparent; }
+.tw-daily-button:disabled, .tw-daily-zoom button:disabled { opacity: .4; cursor: not-allowed; }
+.tw-daily-date-picker { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 650; }
+.tw-daily-date-picker input { width: 35px; min-width: 35px; height: 30px; padding: 2px; color: var(--tw-daily-muted); background: transparent; border: 1px solid var(--tw-daily-border); border-radius: 8px; }
+.tw-daily-date-picker input::-webkit-calendar-picker-indicator { opacity: .65; cursor: pointer; }
+.tw-daily-zoom { gap: 4px; padding: 3px; border: 1px solid var(--tw-daily-border); background: var(--background-secondary, rgba(255,255,255,.025)); border-radius: 10px; }
+.tw-daily-zoom button { min-width: 29px; min-height: 27px; padding: 1px 7px; border: 0; background: transparent; }
+.tw-daily-zoom span { min-width: 34px; text-align: center; font-size: 11px; color: var(--tw-daily-muted); font-variant-numeric: tabular-nums; }
+.tw-daily-zoom .tw-daily-reset { padding-inline: 8px; font-size: 10px; }
+.tw-daily-toolbar-right select { min-height: 33px; padding: 4px 8px; font-size: 11px; }
+
+.tw-daily-heading-row { justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.tw-daily-heading-row h2 { margin: 3px 0 2px; font-size: clamp(18px, 2vw, 23px); font-weight: 680; letter-spacing: -.025em; }
+.tw-daily-heading-row p { margin: 0; color: var(--tw-daily-muted); font-size: 11px; }
+.tw-daily-eyebrow { display: block; color: var(--tw-daily-muted); font-size: 9px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+.tw-daily-curtain-actions { gap: 6px; flex-wrap: wrap; }
+.tw-daily-curtain-actions button { font-size: 10px; color: var(--tw-daily-muted); background: transparent; }
+.tw-daily-curtain-actions button.is-active { color: #c5baff; border-color: rgba(153,133,255,.4); background: rgba(129,105,230,.1); }
+.tw-daily-error { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid rgba(216,100,119,.35); border-radius: 9px; color: var(--text-error, #ee99a6); background: rgba(180,65,85,.08); font-size: 12px; }
+.tw-daily-error button { color: inherit; background: transparent; border: 0; cursor: pointer; }
+
+.tw-daily-viewport {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--tw-daily-border);
+  border-radius: 15px;
+  background: var(--background-primary, #17191f);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(145,131,244,.4) transparent;
+  overscroll-behavior-x: contain;
+}
+.tw-daily-canvas { position: relative; min-width: 100%; padding-bottom: 12px; isolation: isolate; }
+.tw-daily-segment-backdrops { position: absolute; inset: 0 0 0; z-index: -2; pointer-events: none; }
+.tw-daily-segment { position: absolute; top: 0; bottom: 0; overflow: hidden; }
+.tw-daily-segment.is-day { background: var(--tw-daily-day); }
+.tw-daily-segment.is-night {
+  background: radial-gradient(ellipse at 50% 8%, rgba(119,101,205,.22), transparent 60%),
+    linear-gradient(180deg, #201a3b 0%, var(--tw-daily-night) 62%, #11101f 100%);
+}
+.tw-daily-segment.is-night::before,
+.tw-daily-segment.is-night::after { content: ""; position: absolute; top: 0; bottom: 0; width: 42px; pointer-events: none; }
+.tw-daily-segment.is-night:first-child::after { right: 0; background: linear-gradient(90deg, transparent, rgba(32,26,59,.78)); }
+.tw-daily-segment.is-night:last-child::before { left: 0; background: linear-gradient(90deg, rgba(32,26,59,.78), transparent); }
+.tw-daily-segment.is-night.is-collapsed { background: linear-gradient(180deg, #241d43, #151229); }
+.tw-daily-stars { position: absolute; inset: 0; opacity: .72; pointer-events: none; }
+.tw-daily-stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #d9d1ff; box-shadow: 0 0 6px rgba(199,185,255,.75); }
+.tw-daily-stars i:nth-child(1) { left: 19%; top: 16%; }
+.tw-daily-stars i:nth-child(2) { left: 66%; top: 27%; width: 1px; height: 1px; }
+.tw-daily-stars i:nth-child(3) { left: 39%; top: 61%; }
+.tw-daily-stars i:nth-child(4) { left: 82%; top: 76%; width: 1px; height: 1px; }
+.tw-daily-stars i:nth-child(5) { left: 12%; top: 86%; width: 1px; height: 1px; }
+.tw-daily-segment-headings { position: relative; height: 57px; }
+.tw-daily-segment-heading { position: absolute; inset-block: 0; overflow: hidden; }
+.tw-daily-segment-heading.is-collapsed button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1px; width: 100%; height: 100%; padding: 4px; border: 0; color: #d6d0ff; background: transparent; cursor: pointer; }
+.tw-daily-segment-heading.is-collapsed button:hover { background: rgba(154,132,255,.12); }
+.tw-daily-moon { font-size: 17px; line-height: 17px; color: #c2b3ff; }
+.tw-daily-segment-heading.is-collapsed strong { font-size: 8px; letter-spacing: .18em; }
+.tw-daily-night-count { display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; color: #fff; background: rgba(144,125,236,.32); font-size: 9px; font-variant-numeric: tabular-nums; }
+.tw-daily-segment-heading.is-collapsed small { font-size: 7px; letter-spacing: .1em; opacity: .58; }
+.tw-daily-expanded-heading { display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 15px; color: #d5d0ea; }
+.tw-daily-expanded-heading > span { font-size: 9px; font-weight: 750; letter-spacing: .15em; }
+.tw-daily-expanded-heading strong { font-size: 10px; font-weight: 500; opacity: .74; font-variant-numeric: tabular-nums; }
+.tw-daily-expanded-heading button { margin-left: auto; padding: 4px 8px; border: 1px solid rgba(210,202,255,.2); border-radius: 6px; color: #d8d0ff; background: rgba(255,255,255,.035); font-size: 9px; cursor: pointer; }
+.tw-daily-time-axis { position: relative; height: 31px; border-top: 1px solid var(--tw-daily-border); border-bottom: 1px solid var(--tw-daily-border); background: rgba(18,19,25,.16); }
+.tw-daily-hour-tick { position: absolute; top: 0; height: 100%; width: 1px; background: color-mix(in srgb, var(--tw-daily-border) 72%, transparent); }
+.tw-daily-hour-tick span { position: absolute; top: 8px; left: 5px; color: var(--tw-daily-muted); font-size: 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tw-daily-all-day-heading, .tw-daily-timed-heading { display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 12px; color: var(--tw-daily-muted); }
+.tw-daily-all-day-heading { border-bottom: 1px solid var(--tw-daily-border); }
+.tw-daily-all-day-heading > span, .tw-daily-timed-heading > span { font-size: 8px; font-weight: 800; letter-spacing: .16em; }
+.tw-daily-all-day-heading small, .tw-daily-timed-heading small { font-size: 9px; opacity: .65; }
+.tw-daily-all-day-track { position: relative; border-bottom: 1px solid var(--tw-daily-border); background: rgba(255,255,255,.018); }
+.tw-daily-all-day-event { position: absolute; z-index: 3; display: flex; align-items: center; gap: 5px; min-width: 0; height: 25px; padding: 0 9px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--tw-daily-event-color) 52%, transparent); border-left: 3px solid var(--tw-daily-event-color); border-radius: 6px; color: var(--tw-daily-text); background: color-mix(in srgb, var(--tw-daily-event-color) 18%, var(--background-secondary, #242631)); text-align: left; font-size: 10px; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.tw-daily-all-day-event > span:not(.tw-daily-continuation) { overflow: hidden; text-overflow: ellipsis; }
+.tw-daily-all-day-event:hover { filter: brightness(1.16); }
+.tw-daily-all-day-empty { position: absolute; left: 13px; top: 13px; color: var(--tw-daily-muted); font-size: 9px; opacity: .6; }
+.tw-daily-timed-heading { height: 28px; }
+.tw-daily-timed-track { position: relative; min-height: 112px; isolation: isolate; touch-action: pan-y; }
+.tw-daily-hour-grid { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.tw-daily-hour-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--tw-daily-border) 72%, transparent); }
+.tw-daily-event { position: absolute; z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; height: 44px; padding: 4px 9px 4px 12px; overflow: visible; border: 1px solid color-mix(in srgb, var(--tw-daily-event-color) 43%, transparent); border-left: 3px solid var(--tw-daily-event-color); border-radius: 8px; color: var(--tw-daily-text); background: color-mix(in srgb, var(--tw-daily-event-color) 17%, var(--background-secondary, #252732)); box-shadow: 0 3px 11px rgba(0,0,0,.11); text-align: left; cursor: grab; user-select: none; touch-action: none; }
+.tw-daily-event:hover, .tw-daily-event.is-selected { z-index: 5; border-color: color-mix(in srgb, var(--tw-daily-event-color) 78%, white 8%); background: color-mix(in srgb, var(--tw-daily-event-color) 25%, var(--background-secondary, #252732)); }
+.tw-daily-event:active { cursor: grabbing; }
+.tw-daily-event.is-completed { opacity: .56; }
+.tw-daily-event.is-estimated { border-style: dashed; }
+.tw-daily-event.is-previewing { opacity: .76; outline: 1px dashed var(--tw-daily-accent); }
+.tw-daily-event.is-point { width: 18px !important; min-width: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--tw-daily-event-color); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tw-daily-event-color) 19%, transparent), 0 0 12px color-mix(in srgb, var(--tw-daily-event-color) 35%, transparent); }
+.tw-daily-event.is-point > * { display: none; }
+.tw-daily-event-time { color: var(--tw-daily-muted); font-size: 8px; line-height: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tw-daily-event strong { display: block; overflow: hidden; font-size: 10px; font-weight: 680; line-height: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.tw-daily-event > small { position: absolute; right: 6px; top: 4px; color: var(--tw-daily-muted); font-size: 7px; letter-spacing: .1em; }
+.tw-daily-event-accent { position: absolute; left: -3px; top: 8px; bottom: 8px; width: 2px; border-radius: 3px; background: var(--tw-daily-event-color); opacity: .9; }
+.tw-daily-resize-handle { position: absolute; z-index: 7; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+.tw-daily-resize-handle.is-start { left: -2px; }
+.tw-daily-resize-handle.is-end { right: -2px; }
+.tw-daily-resize-handle:hover { background: color-mix(in srgb, var(--tw-daily-event-color) 55%, transparent); }
+.tw-daily-continuation { position: absolute; z-index: 8; top: 0; bottom: 0; width: 7px; pointer-events: none; }
+.tw-daily-continuation.is-before { left: 0; border-left: 2px dashed rgba(255,255,255,.72); }
+.tw-daily-continuation.is-after { right: 0; border-right: 2px dashed rgba(255,255,255,.72); }
+.tw-daily-now-marker { position: absolute; z-index: 6; top: 0; bottom: 0; width: 1px; background: #f47d91; pointer-events: none; box-shadow: 0 0 8px rgba(244,125,145,.55); }
+.tw-daily-now-marker::before { content: ""; position: absolute; top: -3px; left: -3px; width: 7px; height: 7px; border-radius: 50%; background: #f47d91; }
+.tw-daily-now-marker > span { position: absolute; top: 4px; left: 6px; padding: 3px 5px; border-radius: 4px; color: #fff; background: #b94e68; font-size: 8px; font-weight: 750; white-space: nowrap; }
+.tw-daily-empty-state { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--tw-daily-muted); font-size: 10px; opacity: .58; pointer-events: none; white-space: nowrap; }
+.tw-daily-footer-scale { display: flex; justify-content: space-between; padding: 5px 10px 0; color: var(--tw-daily-muted); font-size: 8px; opacity: .65; font-variant-numeric: tabular-nums; }
+.tw-daily-selection-ghost { position: absolute; top: 6px; bottom: 6px; left: 0; width: 40px; border: 1px dashed var(--tw-daily-accent); border-radius: 7px; background: color-mix(in srgb, var(--tw-daily-accent) 14%, transparent); pointer-events: none; }
+
+.tw-daily-quick-popover, .tw-daily-confirm-panel { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--tw-daily-border); border-radius: 11px; background: var(--background-secondary, #22242e); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.tw-daily-popover-main { min-width: 0; }
+.tw-daily-popover-main > strong, .tw-daily-confirm-panel strong { display: block; margin-top: 3px; font-size: 12px; }
+.tw-daily-popover-main p, .tw-daily-confirm-panel p { margin: 3px 0 0; color: var(--tw-daily-muted); font-size: 10px; }
+.tw-daily-popover-main > small { display: block; margin-top: 5px; color: var(--tw-daily-muted); font-size: 10px; }
+.tw-daily-popover-actions { flex-shrink: 0; gap: 6px; }
+.tw-daily-popover-actions button { padding: 6px 9px; border: 1px solid var(--tw-daily-border); border-radius: 7px; color: var(--tw-daily-text); background: transparent; font-size: 10px; cursor: pointer; }
+.tw-daily-popover-actions button.is-quiet { width: 28px; padding: 4px; font-size: 16px; }
+.tw-daily-confirm-panel > div:last-child { display: flex; flex-shrink: 0; gap: 6px; }
+.tw-daily-confirm-panel .tw-daily-button { font-size: 10px; }
+
+.tw-daily-modal-backdrop { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(7,8,14,.58); backdrop-filter: blur(5px); }
+.tw-daily-create-dialog { display: flex; flex-direction: column; gap: 14px; width: min(430px, 100%); padding: 19px; border: 1px solid var(--tw-daily-border); border-radius: 15px; color: var(--tw-daily-text); background: var(--background-primary, #20222c); box-shadow: 0 22px 70px rgba(0,0,0,.34); }
+.tw-daily-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; }
+.tw-daily-dialog-heading h3 { margin: 4px 0 0; font-size: 17px; }
+.tw-daily-dialog-heading > button { width: 29px; height: 29px; border: 1px solid var(--tw-daily-border); border-radius: 8px; color: var(--tw-daily-muted); background: transparent; font-size: 17px; cursor: pointer; }
+.tw-daily-create-dialog label { display: flex; flex-direction: column; gap: 6px; color: var(--tw-daily-muted); font-size: 10px; font-weight: 650; }
+.tw-daily-create-dialog input { width: 100%; min-width: 0; min-height: 37px; padding: 7px 9px; border: 1px solid var(--tw-daily-border); border-radius: 8px; color: var(--tw-daily-text); background: var(--background-secondary, #282a35); font: inherit; font-size: 12px; }
+.tw-daily-time-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tw-daily-dialog-note { margin: -4px 0 0; color: var(--tw-daily-muted); font-size: 10px; }
+.tw-daily-dialog-actions { justify-content: flex-end; gap: 7px; }
+.tw-daily-dialog-actions button { font-size: 11px; }
+
+@media (max-width: 760px) {
+  .tw-daily-heading-row { align-items: flex-start; }
+  .tw-daily-toolbar-right { width: 100%; }
+  .tw-daily-quick-popover, .tw-daily-confirm-panel { align-items: flex-start; flex-direction: column; }
+  .tw-daily-popover-actions, .tw-daily-confirm-panel > div:last-child { align-self: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tw-daily-timeline *, .tw-daily-timeline *::before, .tw-daily-timeline *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+.tw-daily-curtain-actions .tw-daily-new-block {
+  color: #eeeaff;
+  border-color: color-mix(in srgb, var(--tw-daily-accent) 60%, transparent);
+  background: color-mix(in srgb, var(--tw-daily-accent) 19%, transparent);
+}
+.tw-daily-selection-ghost { z-index: 4; pointer-events: none; }
