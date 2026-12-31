@@ -82,6 +82,8 @@ export class HabitService {
     if (!current || current.id !== habit.currentScheduleRevisionId) {
       throw new Error("Habit schedule history is missing or its current revision pointer is out of date.");
     }
+    const expectedCurrentState = habit.status === "active" ? "active" : "paused";
+    if (current.state !== expectedCurrentState) throw new Error("Habit status and current schedule revision are inconsistent.");
     const nextState = status === "active" ? "active" : "paused";
     const timestamp = Date.now();
     let appliedEffectiveFrom = current.effectiveFrom;
