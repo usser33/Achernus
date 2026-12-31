@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, type FormEvent } from 'react';
+import React, { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { GlobalGoal, Project, ProjectGoal, Task, TaskStatusDefinition } from '../core/models/entities';
 import { GlobalGoalsService, type GlobalGoalInput } from '../domain/goals/GlobalGoalsService';
 import { getGlobalGoalProgress, buildGlobalGoalsDashboard, filterAndSortGlobalGoals, type GoalDashboardItem } from '../domain/goals/global-goals.mjs';
@@ -13,6 +13,8 @@ interface Props {
   statuses: TaskStatusDefinition[];
   onSelectProject: (id: string, tab?: 'overview' | 'goals') => void;
   onSelectTask: (id: string) => void;
+  initialGoalId?: string | null;
+  onInitialGoalHandled?: () => void;
 }
 
 type SourceKind = 'global' | 'project';
@@ -46,7 +48,7 @@ const EMPTY_EDITOR: EditorValue = {
   currentValue: '', targetValue: '', unit: '', owner: '', linkedProjectIds: [], linkedProjectGoalIds: [], linkedTaskIds: []
 };
 
-export function GlobalGoalsView({ service, projectWorkspaceService, projects, tasks, statuses, onSelectProject, onSelectTask }: Props) {
+export function GlobalGoalsView({ service, projectWorkspaceService, projects, tasks, statuses, onSelectProject, onSelectTask, initialGoalId, onInitialGoalHandled }: Props) {
   const [globalGoals, setGlobalGoals] = useState<GlobalGoal[]>([]);
   const [projectGoalRows, setProjectGoalRows] = useState<ProjectGoalRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -64,6 +66,7 @@ export function GlobalGoalsView({ service, projectWorkspaceService, projects, ta
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorValue>(EMPTY_EDITOR);
+  const handledInitialGoalId = useRef<string | null>(null);
 
   const refresh = async () => {
     setLoading(true);
@@ -165,6 +168,15 @@ export function GlobalGoalsView({ service, projectWorkspaceService, projects, ta
     });
     setError(null); setNotice(null); setShowEditor(true);
   };
+
+  useEffect(() => {
+    if (!initialGoalId || loading || handledInitialGoalId.current === initialGoalId) return;
+    const target = globalGoals.find((goal) => goal.id === initialGoalId);
+    handledInitialGoalId.current = initialGoalId;
+    if (target) openEdit(target);
+    onInitialGoalHandled?.();
+  }, [globalGoals, initialGoalId, loading, onInitialGoalHandled]);
+
   const setEditorField = <K extends keyof EditorValue>(key: K, value: EditorValue[K]) => setEditor((current) => ({ ...current, [key]: value }));
   const toggleEditorArray = (key: 'linkedProjectIds' | 'linkedProjectGoalIds' | 'linkedTaskIds', id: string) => {
     setEditor((current) => ({ ...current, [key]: current[key].includes(id) ? current[key].filter((item) => item !== id) : [...current[key], id] }));
