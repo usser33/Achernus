@@ -84,3 +84,21 @@ test("Achernus Browser phase 2 persists web tabs, loads metadata, and exposes br
   assert.match(session, /export function restoreAchernusWebHistory/);
   assert.match(session, /export function addAchernusWebHistory/);
 });
+
+
+test("Achernus Browser phase 3 shows loading feedback and a per-site compatibility report", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const session = await read("../src/domain/dashboards/achernus-web-session.mjs");
+  const css = await read("../src/styles/workspace-studio.css");
+  assert.match(app, /diagnoseAchernusWebResponse\(response\.headers/);
+  assert.match(app, />Site info ⓘ<\/button>/);
+  assert.match(app, /aria-label="Site compatibility report"/);
+  assert.match(app, /Loading page…/);
+  assert.match(app, /onLoad=\{\(\) => setWebFrameLoading\(false\)\}/);
+  assert.match(app, /Check again/);
+  assert.match(session, /export function diagnoseAchernusWebResponse/);
+  assert.match(session, /x-frame-options/);
+  assert.match(session, /frame-ancestors/);
+  assert.match(css, /\.tw-browser-site-diagnostics/);
+  assert.match(css, /\.tw-browser-web-loading/);
+});
