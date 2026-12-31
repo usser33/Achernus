@@ -130,6 +130,11 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
     return { day, expected: expectedCount, completed: completedCount, rate: expectedCount ? Math.round(completedCount / expectedCount * 100) : 0 };
   });
   const bestWeekday = weekdayTotals.filter((day) => day.expected > 0).sort((a, b) => b.rate - a.rate || b.completed - a.completed)[0];
+  const activityByWeekday = WEEKDAYS.map((day, index) => ({
+    day,
+    count: visibleRows.reduce((sum, row) => sum + row.entries.filter((entry) => isoWeekday(entry.localDate) === index + 1).length, 0)
+  }));
+  const maxWeekdayActivity = Math.max(1, ...activityByWeekday.map((item) => item.count));
 
   return <section className="tw-habits-insights">
     <div className="tw-habits-insights-heading">
@@ -169,6 +174,10 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
             <span>{day.day}</span><div className="tw-habits-weekday-track"><i style={{ width: day.rate + "%" }} /></div><b>{day.expected ? day.rate + "%" : "—"}</b><small>{day.completed}/{day.expected}</small>
           </div>)}</div>
           <div className="tw-habits-insights-footnote">{bestWeekday ? "Strongest day: " + bestWeekday.day + " (" + bestWeekday.rate + "%)." : "No completed schedule history in this period yet."} Rest and excused days are excluded from the denominator.</div>
+          <div className="tw-habits-weekday-subheading">RECORDED ACTIVITY</div>
+          <div className="tw-habits-weekday-chart">{activityByWeekday.map((day) => <div className="tw-habits-weekday-row is-activity" key={day.day}>
+            <span>{day.day}</span><div className="tw-habits-weekday-track"><i style={{ width: (day.count / maxWeekdayActivity * 100) + "%" }} /></div><b>{day.count}</b><small>logs</small>
+          </div>)}</div>
         </section>
       </div>
       <section className="tw-panel tw-habits-insights-panel tw-habits-insights-current">
@@ -200,10 +209,15 @@ function HistoryView({ service, rows, loading, error, period, setPeriod, habitFi
       const weekly = row.projection.weeklyTargets.find((item) => item.periodStart <= selectedDate && item.periodEnd >= selectedDate);
       const occurrence = row.projection.dailyOccurrences.find((item) => item.localDate === selectedDate && item.state === "scheduled");
       if (!weekly && !occurrence) throw new Error("There is no active scheduled occurrence to excuse on this date.");
+      const exceptionStart = weekly ? weekly.periodStart : selectedDate;
+      const exceptionEnd = weekly ? weekly.periodEnd : selectedDate;
+      if (row.entries.some((entry) => entry.localDate >= exceptionStart && entry.localDate <= exceptionEnd)) {
+        throw new Error("This day or weekly period already contains a logged entry; it cannot also be marked as rest or excused.");
+      }
       await service.addException({
         id: createId(), habitId: row.habit.id,
-        startDate: weekly ? weekly.periodStart : selectedDate,
-        endDate: weekly ? weekly.periodEnd : selectedDate,
+        startDate: exceptionStart,
+        endDate: exceptionEnd,
         kind, note: "", createdAt: Date.now()
       });
     } catch (cause) {
