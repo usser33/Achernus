@@ -64,8 +64,10 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
           const endDate = applyCustomRange ? (customEnd < today ? customEnd : today) : today;
           const startDate = applyCustomRange ? customStart : addDays(today, -(period - 1));
           if (endDate < startDate) return null;
+          const currentWeekStart = addDays(today, -((isoWeekday(today) - definition.schedule.weekStartsOn + 7) % 7));
+          const entriesStartDate = definition.schedule.rule.kind === "weekly-target" && currentWeekStart < startDate ? currentWeekStart : startDate;
           const [entries, exceptions, tracking, projection] = await Promise.all([
-            service.listEntries(habit.id, startDate, endDate),
+            service.listEntries(habit.id, entriesStartDate, endDate),
             service.listExceptions(habit.id),
             service.listTrackingRevisions(habit.id),
             service.getProjection(habit.id, startDate, endDate)
@@ -307,7 +309,8 @@ function HistoryView({ service, rows, loading, error, period, setPeriod, habitFi
 }
 
 function calculateMetrics(row: InsightRow, period: PeriodDays, customStart?: string): HabitMetrics {
-  const startDate = customStart ?? addDays(row.today, -(period - 1));
+  const startDate = customStart ?? row.startDate;
+  const periodEntries = row.entries.filter((entry) => entry.localDate >= startDate && entry.localDate <= row.today);
   const weekday = WEEKDAYS.map(() => ({ day: "", expected: 0, completed: 0, rate: 0 }));
   let expected = 0;
   let completed = 0;
@@ -335,7 +338,7 @@ function calculateMetrics(row: InsightRow, period: PeriodDays, customStart?: str
   const current = row.projection.weeklyTargets.find((target) => target.state === "active" && target.periodStart <= row.today && target.periodEnd >= row.today);
   const currentSessions = current ? row.entries.filter((entry) => entry.localDate >= current.periodStart && entry.localDate <= row.today).length : 0;
   return {
-    expected, completed, entries: row.entries.length,
+    expected, completed, entries: periodEntries.length,
     completionRate: expected ? Math.round(completed / expected * 100) : 0,
     frequency: row.entries.length / Math.max(1, ((Date.parse(row.endDate + "T00:00:00Z") - Date.parse(row.startDate + "T00:00:00Z")) / 86400000 + 1) / 7),
     weekday,
