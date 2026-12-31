@@ -78,7 +78,7 @@ export function HabitsView({ service }: Props) {
     setLoading(true);
     try {
       const habits = await service.list({ includeArchived: true });
-      const nextRows = await Promise.all(habits.map(async (habit) => {
+      const nextRows: Array<HabitRow | null> = await Promise.all(habits.map(async (habit) => {
         try {
           const definition = await service.getDefinition(habit.id);
           const today = dateInTimeZone(definition.schedule.timeZone);
@@ -131,7 +131,7 @@ export function HabitsView({ service }: Props) {
     const load = async () => {
       try {
         const habits = await service.list({ includeArchived: true });
-        const nextRows = await Promise.all(habits.map(async (habit) => {
+        const nextRows: Array<HabitRow | null> = await Promise.all(habits.map(async (habit) => {
           try {
             const definition = await service.getDefinition(habit.id);
             const today = dateInTimeZone(definition.schedule.timeZone);
@@ -467,7 +467,7 @@ function HabitTodayRow({ row, value, logging, onValueChange, onLog, onEdit }: {
       <small>{measurable ? row.todayProgress : alreadyDone ? "Completed for today" : row.habit.category || "Daily habit"}</small>
     </button>
     {measurable ? <div className="tw-habits-log-control">
-      <input type="number" min="0" step="any" value={value} onChange={(event) => onValueChange(event.target.value)} placeholder={row.tracking.config.unit} aria-label={`Log ${row.habit.name}`} />
+      <input type="number" min="0" step="any" value={value} onChange={(event) => onValueChange(event.target.value)} placeholder={row.tracking.config.mode === "measurable" ? row.tracking.config.unit : ""} aria-label={`Log ${row.habit.name}`} />
       <button type="button" disabled={logging || !value.trim() || !Number.isFinite(Number(value)) || Number(value) < 0} onClick={() => onLog(Number(value))}>{logging ? "…" : "Log"}</button>
     </div> : <button type="button" className={`tw-habits-check ${alreadyDone ? "is-checked" : ""}`} disabled={alreadyDone || logging} onClick={() => onLog(null)} aria-label={alreadyDone ? `${row.habit.name} completed` : `Complete ${row.habit.name}`}>{alreadyDone ? "✓" : logging ? "…" : "＋"}</button>}
   </div>;
