@@ -197,8 +197,11 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       throw new Error("The tracking revision and habit pointer must belong to the same habit.");
     }
     await this.db.transaction("rw", [this.db.habits, this.db.habitTrackingRevisions, this.db.syncChanges], async () => {
-      if (!(await this.db.habits.get(habit.id))) throw new Error("Cannot revise a habit that no longer exists.");
+      const storedHabit = await this.db.habits.get(habit.id);
+      if (!storedHabit) throw new Error("Cannot revise a habit that no longer exists.");
       const rows = await this.db.habitTrackingRevisions.where("habitId").equals(habit.id).toArray();
+      const latest = rows.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
+      if (!latest || storedHabit.currentTrackingRevisionId !== latest.id) throw new Error("Habit tracking was changed by another operation. Reload and try again.");
       normalizeHabitTrackingRevisions([...rows, revision], habit.id);
       await this.db.habitTrackingRevisions.add(revision);
       await this.db.habits.put(habit);
@@ -216,8 +219,11 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       throw new Error("The schedule revision, habit status and current revision pointer must agree.");
     }
     await this.db.transaction("rw", [this.db.habits, this.db.habitScheduleRevisions, this.db.syncChanges], async () => {
-      if (!(await this.db.habits.get(habit.id))) throw new Error("Cannot revise a habit that no longer exists.");
+      const storedHabit = await this.db.habits.get(habit.id);
+      if (!storedHabit) throw new Error("Cannot revise a habit that no longer exists.");
       const rows = await this.db.habitScheduleRevisions.where("habitId").equals(habit.id).toArray();
+      const latest = rows.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
+      if (!latest || storedHabit.currentScheduleRevisionId !== latest.id) throw new Error("Habit schedule was changed by another operation. Reload and try again.");
       normalizeHabitScheduleRevisions([...rows, revision]);
       await this.db.habitScheduleRevisions.add(revision);
       await this.db.habits.put(habit);
