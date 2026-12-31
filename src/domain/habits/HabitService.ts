@@ -84,6 +84,7 @@ export class HabitService {
     }
     const nextState = status === "active" ? "active" : "paused";
     const timestamp = Date.now();
+    let appliedEffectiveFrom = current.effectiveFrom;
     const next: Habit = {
       ...habit,
       status,
@@ -95,9 +96,9 @@ export class HabitService {
     if (current.state === nextState) {
       await this.persistence.saveHabit(next);
     } else {
-      const appliedDate = resolveStatusEffectiveDate(requestedDate, current);
+      appliedEffectiveFrom = resolveStatusEffectiveDate(requestedDate, current);
       const nextRevision = normalizeHabitScheduleRevision({
-        ...current, id: createId(), effectiveFrom: appliedDate,
+        ...current, id: createId(), effectiveFrom: appliedEffectiveFrom,
         state: nextState, createdAt: timestamp
       });
       normalizeHabitScheduleRevisions([...revisions, nextRevision]);
@@ -106,7 +107,7 @@ export class HabitService {
     }
 
     const action = status === "archived" ? "habit.archived" : status === "paused" ? "habit.paused" : "habit.resumed";
-    await this.activity.record("habit", id, action, { effectiveFrom: requestedDate });
+    await this.activity.record("habit", id, action, { requestedEffectiveFrom: requestedDate, effectiveFrom: appliedEffectiveFrom });
     this.events.emit({ type: "habits.changed", habitId: id });
     return next;
   }
@@ -135,7 +136,9 @@ export class HabitService {
       throw new Error("Habit schedule history is missing or its current revision pointer is out of date.");
     }
     const revision = normalizeHabitScheduleRevision({
-      ...schedule, effectiveFrom: validDate(schedule.effectiveFrom),
+      ...schedule,
+      effectiveFrom: validDate(schedule.effectiveFrom),
+      state: habit.status === "active" ? "active" : "paused",
       id: createId(), habitId: id, createdAt: Date.now()
     });
     normalizeHabitScheduleRevisions([...rows, revision]);
