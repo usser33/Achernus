@@ -104,6 +104,7 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
 
   if (mode === "history") {
     return <HistoryView
+      service={service}
       rows={visibleRows}
       loading={loading}
       error={error}
@@ -146,6 +147,7 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
       <label>Category <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
     </div>
     {error && <div className="tw-error" role="alert">{error}</div>}
+    {exceptionError && <div className="tw-error" role="alert">{exceptionError}<button type="button" className="tw-error-dismiss" onClick={() => setExceptionError(null)}>Dismiss</button></div>}
     {loading ? <InsightLoading /> : <>
       <div className="tw-habits-kpis tw-habits-insights-kpis">
         <InsightKpi label="SCHEDULE ADHERENCE" value={expected ? overallRate + "%" : "—"} detail={completed + " of " + expected + " completed"} tone="violet" />
@@ -185,11 +187,43 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
   </section>;
 }
 
-function HistoryView({ rows, loading, error, period, setPeriod, habitFilter, setHabitFilter, selectedDate, setSelectedDate, dates, entries }: {
-  rows: InsightRow[]; loading: boolean; error: string | null; period: PeriodDays; setPeriod: (value: PeriodDays) => void;
+function HistoryView({ service, rows, loading, error, period, setPeriod, habitFilter, setHabitFilter, selectedDate, setSelectedDate, dates, entries }: {
+  service: HabitService; rows: InsightRow[]; loading: boolean; error: string | null; period: PeriodDays; setPeriod: (value: PeriodDays) => void;
   habitFilter: string; setHabitFilter: (value: string) => void; selectedDate: string; setSelectedDate: (value: string) => void;
   dates: string[]; entries: Array<HabitEntry & { habit: Habit }>;
 }) {
+  const [exceptionBusy, setExceptionBusy] = useState<string | null>(null);
+  const [exceptionError, setExceptionError] = useState<string | null>(null);
+  const markException = async (row: InsightRow, kind: "rest" | "excused") => {
+    setExceptionBusy(row.habit.id);
+    setExceptionError(null);
+    try {
+      const weekly = row.projection.weeklyTargets.find((item) => item.periodStart <= selectedDate && item.periodEnd >= selectedDate);
+      const occurrence = row.projection.dailyOccurrences.find((item) => item.localDate === selectedDate && item.state === "scheduled");
+      if (!weekly && !occurrence) throw new Error("There is no active scheduled occurrence to excuse on this date.");
+      await service.addException({
+        id: createId(), habitId: row.habit.id,
+        startDate: weekly ? weekly.periodStart : selectedDate,
+        endDate: weekly ? weekly.periodEnd : selectedDate,
+        kind, note: "", createdAt: Date.now()
+      });
+    } catch (cause) {
+      setExceptionError(cause instanceof Error ? cause.message : "Could not save this exception.");
+    } finally {
+      setExceptionBusy(null);
+    }
+  };
+  const removeException = async (row: InsightRow, exception: HabitException) => {
+    setExceptionBusy(row.habit.id);
+    setExceptionError(null);
+    try {
+      await service.removeException(exception.id, row.habit.id);
+    } catch (cause) {
+      setExceptionError(cause instanceof Error ? cause.message : "Could not remove this exception.");
+    } finally {
+      setExceptionBusy(null);
+    }
+  };
   const visibleEntries = entries.filter((entry) => entry.localDate >= dates[0] && entry.localDate <= dates[dates.length - 1]);
   const dayCounts = new Map<string, number>();
   visibleEntries.forEach((entry) => dayCounts.set(entry.localDate, (dayCounts.get(entry.localDate) ?? 0) + 1));
@@ -236,7 +270,8 @@ function HistoryView({ rows, loading, error, period, setPeriod, habitFilter, set
           {selectedRows.length ? <div className="tw-habits-history-day-list">{selectedRows.map(({ row, occurrence, exception, weekly, weeklyEntries }) => <div className="tw-habits-history-status" key={row.habit.id}>
             <span className="tw-habit-icon" style={{ "--habit-color": row.habit.color } as React.CSSProperties}>{row.habit.icon}</span>
             <div><strong>{row.habit.name}</strong><small>{exception ? exception.kind + (exception.note ? " · " + exception.note : "") : occurrence ? occurrence.state === "scheduled" ? "Scheduled occurrence" : occurrence.state : weekly ? "Weekly target period" : "Recorded activity"}{weekly ? " · " + weeklyEntries + "/" + weekly.targetCount + " sessions" : ""}</small></div>
-            <b className={row.entries.some((entry) => entry.localDate === selectedDate) ? "is-complete" : exception ? "is-neutral" : "is-pending"}>{row.entries.some((entry) => entry.localDate === selectedDate) ? "Logged" : exception ? "Excused" : "Open"}</b>
+            <b className={row.entries.some((entry) => entry.localDate === selectedDate) ? "is-complete" : exception ? "is-neutral" : "is-pending"}>{row.entries.some((entry) => entry.localDate === selectedDate) ? "Logged" : exception ? exception.kind === "rest" ? "Rest" : exception.kind === "excused" ? "Excused" : "Skipped" : "Open"}</b>
+            {exception ? <button type="button" className="tw-habits-exception-action" disabled={exceptionBusy === row.habit.id} onClick={() => void removeException(row, exception)}>Undo</button> : (occurrence?.state === "scheduled" || weekly?.state === "active") ? <div className="tw-habits-exception-actions"><button type="button" disabled={exceptionBusy === row.habit.id} onClick={() => void markException(row, "rest")}>Rest</button><button type="button" disabled={exceptionBusy === row.habit.id} onClick={() => void markException(row, "excused")}>Excuse</button></div> : null}
           </div>)}</div> : <InsightEmpty text="No scheduled activity or entries for this date." />}
           {selectedEntries.length > 0 && <div className="tw-habits-history-entry-list">{selectedEntries.map((entry) => <div className="tw-habits-history-entry" key={entry.id}>
             <span className="tw-habit-icon" style={{ "--habit-color": entry.habit.color } as React.CSSProperties}>{entry.habit.icon}</span>
@@ -321,6 +356,7 @@ function InsightKpi({ label, value, detail, tone }: { label: string; value: stri
 function InsightEmpty({ text }: { text: string }) { return <div className="tw-habits-empty-inline"><strong>{text}</strong></div>; }
 function InsightLoading() { return <div className="tw-habits-loading"><span /><span /><span /></div>; }
 
+function createId(): string { return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10); }
 function todayLocal(): string {
   const date = new Date();
   return dateKey(date);
