@@ -9,6 +9,7 @@ const sources = [
   "src/styles/project-dashboard.css",
   "src/styles/project-operations.css",
   "src/styles/calendar.css",
+  "src/styles/daily-timeline.css",
   "src/styles/time-management.css",
   "src/styles/analytics.css",
   "src/styles/workspace-studio.css",
