@@ -64,7 +64,6 @@ type ModuleId = "overview" | "sanctuary" | "inbox" | "tasks" | "gantt" | "pages"
 
 const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: string }> = [
   { id: "overview", label: "Overview", glyph: "◫", section: "WORKSPACE" },
-  { id: "pages", label: "Achernus Browser", glyph: "▣", section: "WORKSPACE" },
   { id: "sanctuary", label: "Sanctuary", glyph: "✧", section: "WORKSPACE" },
   { id: "inbox", label: "Inbox", glyph: "↓", section: "WORKSPACE" },
   { id: "tasks", label: "Task Manager", glyph: "✓", section: "WORKSPACE" },
@@ -78,6 +77,7 @@ const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: st
   { id: "notes-dashboard", label: "Notes Dashboard", glyph: "◩", section: "TOOLS" },
   { id: "calendar", label: "Calendar & Scheduler", glyph: "▣", section: "WORKSPACE" },
   { id: "boards", label: "Boards", glyph: "▤", section: "WORKSPACE" },
+  { id: "pages", label: "Achernus Browser", glyph: "▣", section: "WORKSPACE" },
   { id: "time", label: "Time Tracking", glyph: "◷", section: "TOOLS" },
   { id: "analytics", label: "Analytics", glyph: "⌁", section: "TOOLS" },
   { id: "studio", label: "Workspace Studio", glyph: "⚙", section: "SYSTEM" },
