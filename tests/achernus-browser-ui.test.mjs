@@ -142,3 +142,18 @@ test("Achernus Search routes free-text queries to a private local workspace resu
   assert.ok(app.includes('navigateToDashboard(result.id)'));
   assert.ok(app.includes('does not send this query to an external search provider'));
 });
+
+
+test("Achernus Browser tab rows stay transparent and pinned pages use large square shortcuts", async () => {
+  const css = await read("../src/styles/workspace-studio.css");
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const finalTabs = css.slice(css.lastIndexOf("Zen-inspired sidebar tabs: transparent rows"));
+  const finalPins = css.slice(css.lastIndexOf("Pinned pages use the same large square visual weight"));
+  assert.match(finalTabs, /\.tw-browser-shell \.tw-browser-tabs \.tw-browser-tab\.is-active[\s\S]*?background: transparent !important/);
+  assert.match(finalTabs, /\.tw-browser-tab\.is-active::before \{ opacity: 1; \}/);
+  assert.match(finalTabs, /\.tw-browser-tab\.open/);
+  assert.match(finalPins, /grid-template-columns: repeat\(3, 48px\)/);
+  assert.match(finalPins, /width: 48px;[\s\S]*height: 48px/);
+  assert.match(app, /className="tw-browser-pins"/);
+  assert.match(app, /pinnedIds\.includes\(dashboard\.id\)/);
+});
