@@ -106,7 +106,7 @@ export function resolveAchernusBrowserEmbed(input) {
     if (!/^[A-Za-z0-9_]{1,15}$/.test(handle) || reserved.has(handle.toLowerCase())) return null;
 
     const statusIndex = segments.findIndex((segment) => segment.toLowerCase() === "status");
-    if (statusIndex > 0) {
+    if (statusIndex === 1) {
       const postHandle = (segments[0] || "").replace(/^@/, "");
       const postId = segments[statusIndex + 1] || "";
       if (!/^[A-Za-z0-9_]{1,15}$/.test(postHandle) || !/^\d{5,30}$/.test(postId)) return null;
