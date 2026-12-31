@@ -1,5 +1,10 @@
 import type {
   ActivityRecord,
+  Habit,
+  HabitTrackingRevision,
+  HabitScheduleRevision,
+  HabitEntry,
+  HabitException,
   CrmActivity,
   CrmCompany,
   CrmContact,
@@ -48,6 +53,24 @@ export interface PersistenceAdapter {
   listCrmActivities(): Promise<CrmActivity[]>;
   saveCrmActivity(activity: CrmActivity): Promise<void>;
   deleteCrmActivity(id: string): Promise<void>;
+  listHabits(): Promise<Habit[]>;
+  getHabit(id: string): Promise<Habit | undefined>;
+  saveHabit(habit: Habit): Promise<void>;
+  createHabitBundle(habit: Habit, tracking: HabitTrackingRevision, schedule: HabitScheduleRevision): Promise<void>;
+  saveHabitWithTrackingRevision(habit: Habit, revision: HabitTrackingRevision): Promise<void>;
+  saveHabitWithScheduleRevision(habit: Habit, revision: HabitScheduleRevision): Promise<void>;
+  deleteHabit(id: string): Promise<void>;
+  listHabitTrackingRevisions(habitId: string): Promise<HabitTrackingRevision[]>;
+  saveHabitTrackingRevision(revision: HabitTrackingRevision): Promise<void>;
+  listHabitScheduleRevisions(habitId: string): Promise<HabitScheduleRevision[]>;
+  saveHabitScheduleRevision(revision: HabitScheduleRevision): Promise<void>;
+  listHabitEntries(habitId: string, startDate?: string, endDate?: string): Promise<HabitEntry[]>;
+  getHabitEntry(id: string): Promise<HabitEntry | undefined>;
+  saveHabitEntry(entry: HabitEntry): Promise<void>;
+  deleteHabitEntry(id: string): Promise<void>;
+  listHabitExceptions(habitId: string): Promise<HabitException[]>;
+  saveHabitException(exception: HabitException): Promise<void>;
+  deleteHabitException(id: string): Promise<void>;
   listGlobalGoals(): Promise<GlobalGoal[]>;
   getGlobalGoal(id: string): Promise<GlobalGoal | undefined>;
   saveGlobalGoal(goal: GlobalGoal): Promise<void>;

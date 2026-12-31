@@ -2,6 +2,11 @@ import Dexie, { type Table } from "dexie";
 import { normalizeTaskIssueKeys } from "../../domain/tasks/task-issue-keys.mjs";
 import type {
   ActivityRecord,
+  Habit,
+  HabitTrackingRevision,
+  HabitScheduleRevision,
+  HabitEntry,
+  HabitException,
   CrmActivity,
   CrmCompany,
   CrmContact,
@@ -66,6 +71,11 @@ export class WorkspaceDatabase extends Dexie {
   activityLog!: Table<ActivityRecord, string>;
   syncChanges!: Table<SyncChange, string>;
   taskSequences!: Table<TaskSequence, string>;
+  habits!: Table<Habit, string>;
+  habitTrackingRevisions!: Table<HabitTrackingRevision, string>;
+  habitScheduleRevisions!: Table<HabitScheduleRevision, string>;
+  habitEntries!: Table<HabitEntry, string>;
+  habitExceptions!: Table<HabitException, string>;
 
   constructor(databaseName: string) {
     super(databaseName);
@@ -297,6 +307,46 @@ export class WorkspaceDatabase extends Dexie {
       activityLog: "id, entityType, entityId, action, timestamp",
       syncChanges: "id, entityType, entityId, operation, localUpdatedAt, syncStatus, [syncStatus+localUpdatedAt]",
       taskSequences: "id"
+    });
+
+    // v9 adds first-class Habits records without rewriting existing workspace data.
+        this.version(9).stores({
+      tasks: "id, &issueKey, status, priority, projectId, parentId, dueAt, startAt, createdAt, updatedAt, archivedAt, [status+dueAt], [parentId+order]",
+      projects: "id, name, status, dueAt, createdAt, updatedAt, archivedAt",
+      boards: "id, name, updatedAt",
+      tags: "id, name",
+      taskTags: "[taskId+tagId], taskId, tagId",
+      dependencies: "[taskId+dependsOnTaskId], taskId, dependsOnTaskId",
+      statuses: "id, order, isCompleted",
+      priorities: "level, order",
+      fieldDefinitions: "id, key, name, order",
+      timeEntries: "id, taskId, startedAt, endedAt",
+      recurrenceRules: "id, taskId, frequency",
+      savedViews: "id, name, module, updatedAt",
+      dashboards: "id, name, updatedAt",
+      widgets: "id, dashboardId, type, order",
+      projectGoals: "id, projectId, status, dueAt, updatedAt",
+      projectMilestones: "id, projectId, status, dueAt, order",
+      projectCrmRecords: "id, projectId, type, name, updatedAt",
+      projectCrmActivities: "id, projectId, type, recordId, occurredAt",
+      projectFields: "id, projectId, key, order",
+      projectMetrics: "id, projectId, name, updatedAt",
+      projectTeamMembers: "id, projectId, name, email, isLead",
+      projectTaskTypes: "id, projectId, name, order, createdAt",
+      projectNotes: "id, projectId, title, updatedAt",
+      crmContacts: "id, name, email, companyId, lifecycleStage, updatedAt",
+      crmCompanies: "id, name, domain, industry, updatedAt",
+      crmDeals: "id, title, stage, companyId, contactId, projectId, expectedCloseAt, updatedAt",
+      crmActivities: "id, type, contactId, companyId, dealId, projectId, taskId, occurredAt",
+      globalGoals: "id, status, priority, dueAt, updatedAt",
+      activityLog: "id, entityType, entityId, action, timestamp",
+      syncChanges: "id, entityType, entityId, operation, localUpdatedAt, syncStatus, [syncStatus+localUpdatedAt]",
+      taskSequences: "id",
+      habits: "id, status, category, order, updatedAt",
+      habitTrackingRevisions: "id, habitId, effectiveFrom",
+      habitScheduleRevisions: "id, habitId, effectiveFrom",
+      habitEntries: "id, habitId, localDate, trackingRevisionId, recordedAt, [habitId+localDate]",
+      habitExceptions: "id, habitId, startDate, endDate, [habitId+startDate]"
     });
   }
 }

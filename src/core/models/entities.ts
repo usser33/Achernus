@@ -457,14 +457,14 @@ export interface DashboardWidget {
 
 export interface ActivityRecord {
   id: string;
-  entityType: "task" | "project" | "board" | "time-entry" | "dashboard" | "note" | "system" | "crm-contact" | "crm-company" | "crm-deal" | "crm-activity" | "global-goal";
+  entityType: "task" | "project" | "board" | "time-entry" | "dashboard" | "note" | "system" | "crm-contact" | "crm-company" | "crm-deal" | "crm-activity" | "global-goal" | "habit";
   entityId: string;
   action: string;
   timestamp: number;
   metadata: Record<string, unknown>;
 }
 
-export type SyncEntityType = "task" | "time-entry" | "project" | "board" | "dashboard" | "dashboard-widget" | "saved-view" | "tag" | "task-tags" | "task-dependencies" | "task-status" | "priority-definition" | "task-field-definition" | "project-workspace-data" | "recurrence-rule" | "crm-contact" | "crm-company" | "crm-deal" | "crm-activity" | "global-goal";
+export type SyncEntityType = "habit" | "habit-tracking-revision" | "habit-schedule-revision" | "habit-entry" | "habit-exception" | "task" | "time-entry" | "project" | "board" | "dashboard" | "dashboard-widget" | "saved-view" | "tag" | "task-tags" | "task-dependencies" | "task-status" | "priority-definition" | "task-field-definition" | "project-workspace-data" | "recurrence-rule" | "crm-contact" | "crm-company" | "crm-deal" | "crm-activity" | "global-goal";
 export type SyncOperation = "upsert" | "delete";
 
 export interface SyncChange {
@@ -476,6 +476,17 @@ export interface SyncChange {
   syncStatus: "pending" | "synced";
   payload: unknown;
 }
+
+
+export type HabitStatus = "active" | "paused" | "archived";
+export type HabitTrackingConfig =
+  | { mode: "binary" }
+  | { mode: "measurable"; metric: "duration" | "quantity" | "numeric"; unit: string; targetValue: number | null; targetOperator: "at-least" | "at-most" | "exact"; aggregation: "sum" | "latest" | "max" };
+export interface Habit { id: string; name: string; description: string; icon: string; color: string; category: string; status: HabitStatus; currentTrackingRevisionId: string; currentScheduleRevisionId: string; linkedGlobalGoalIds: string[]; linkedProjectIds: string[]; order: number; createdAt: number; updatedAt: number; archivedAt: number | null; }
+export interface HabitTrackingRevision { id: string; habitId: string; effectiveFrom: string; config: HabitTrackingConfig; createdAt: number; }
+export interface HabitScheduleRevision { id: string; habitId: string; effectiveFrom: string; rule: import("../../domain/habits/habit-scheduling.mjs").HabitScheduleRule; timeZone: string; weekStartsOn: import("../../domain/habits/habit-scheduling.mjs").HabitIsoWeekday; state: "active" | "paused"; createdAt: number; }
+export interface HabitEntry { id: string; habitId: string; localDate: string; trackingRevisionId: string; recordedAt: number; value: number | null; unitSnapshot: string | null; note: string; source: "manual" | "timer" | "task"; sourceId: string | null; createdAt: number; updatedAt: number; }
+export interface HabitException { id: string; habitId: string; startDate: string; endDate: string; kind: "rest" | "excused" | "skipped"; note: string; createdAt: number; }
 
 export interface WorkspaceSnapshot {
   schemaVersion: number;
@@ -513,6 +524,11 @@ export interface WorkspaceSnapshot {
   crmActivities?: CrmActivity[];
   /** Workspace-wide goals introduced in snapshot schema v8. */
   globalGoals?: GlobalGoal[];
+  habits?: Habit[];
+  habitTrackingRevisions?: HabitTrackingRevision[];
+  habitScheduleRevisions?: HabitScheduleRevision[];
+  habitEntries?: HabitEntry[];
+  habitExceptions?: HabitException[];
 }
 
 export const DEFAULT_STATUSES: TaskStatusDefinition[] = [

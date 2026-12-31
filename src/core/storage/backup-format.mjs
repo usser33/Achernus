@@ -6,7 +6,8 @@ const COLLECTIONS = [
   'recurrenceRules', 'savedViews', 'dashboards', 'widgets', 'activityLog', 'syncChanges',
   'projectGoals', 'projectMilestones', 'projectCrmRecords', 'projectCrmActivities', 'projectFields',
   'projectMetrics', 'projectTeamMembers', 'projectTaskTypes', 'projectNotes', 'taskSequences',
-  'crmContacts', 'crmCompanies', 'crmDeals', 'crmActivities', 'globalGoals'
+  'crmContacts', 'crmCompanies', 'crmDeals', 'crmActivities', 'globalGoals',
+  'habits', 'habitTrackingRevisions', 'habitScheduleRevisions', 'habitEntries', 'habitExceptions'
 ];
 
 const REQUIRED_FIELDS = {
@@ -37,7 +38,12 @@ const REQUIRED_FIELDS = {
   crmCompanies: ['id', 'name'],
   crmDeals: ['id', 'title', 'stage'],
   crmActivities: ['id', 'title', 'type'],
-  globalGoals: ['id', 'title', 'status']
+  globalGoals: ['id', 'title', 'status'],
+  habits: ['id', 'name', 'status', 'currentTrackingRevisionId', 'currentScheduleRevisionId'],
+  habitTrackingRevisions: ['id', 'habitId', 'effectiveFrom'],
+  habitScheduleRevisions: ['id', 'habitId', 'effectiveFrom'],
+  habitEntries: ['id', 'habitId', 'localDate', 'trackingRevisionId'],
+  habitExceptions: ['id', 'habitId', 'startDate', 'endDate', 'kind']
 };
 
 /** Parse and normalize a Achernus backup envelope without touching storage. */
@@ -57,7 +63,7 @@ export function parseBackup(raw, defaults = {}) {
   }
 
   const snapshot = parsed.snapshot;
-  if (!isRecord(snapshot) || ![1, 2, 3, 4, 5, 6, 7, 8].includes(snapshot.schemaVersion)
+  if (!isRecord(snapshot) || ![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(snapshot.schemaVersion)
     || typeof snapshot.exportedAt !== 'number' || !Number.isFinite(snapshot.exportedAt)) {
     throw new Error('The backup has an invalid or unsupported snapshot header.');
   }
@@ -69,7 +75,8 @@ export function parseBackup(raw, defaults = {}) {
         || (name === 'projectTaskTypes' && snapshot.schemaVersion < 5)
         || (name === 'taskSequences' && snapshot.schemaVersion < 6)
         || (name.startsWith('crm') && snapshot.schemaVersion < 7)
-        || (name === 'globalGoals' && snapshot.schemaVersion < 8);
+        || (name === 'globalGoals' && snapshot.schemaVersion < 8)
+        || (name.startsWith('habit') && snapshot.schemaVersion < 9);
       if (!legacyOptional) throw new Error(`The backup is incomplete: "${name}" is missing or invalid.`);
     }
   }
@@ -87,7 +94,7 @@ export function parseBackup(raw, defaults = {}) {
 
   return {
     ...snapshot,
-    schemaVersion: 8,
+    schemaVersion: snapshot.schemaVersion === 9 ? 9 : 8,
     boards: arrayOrEmpty(snapshot.boards),
     statuses: arrayOrFallback(snapshot.statuses, defaults.statuses),
     priorities: arrayOrFallback(snapshot.priorities, defaults.priorities),
@@ -106,7 +113,12 @@ export function parseBackup(raw, defaults = {}) {
     crmCompanies: arrayOrEmpty(snapshot.crmCompanies),
     crmDeals: arrayOrEmpty(snapshot.crmDeals),
     crmActivities: arrayOrEmpty(snapshot.crmActivities),
-    globalGoals: arrayOrEmpty(snapshot.globalGoals)
+    globalGoals: arrayOrEmpty(snapshot.globalGoals),
+    habits: arrayOrEmpty(snapshot.habits),
+    habitTrackingRevisions: arrayOrEmpty(snapshot.habitTrackingRevisions),
+    habitScheduleRevisions: arrayOrEmpty(snapshot.habitScheduleRevisions),
+    habitEntries: arrayOrEmpty(snapshot.habitEntries),
+    habitExceptions: arrayOrEmpty(snapshot.habitExceptions)
   };
 }
 

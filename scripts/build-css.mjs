@@ -21,6 +21,7 @@ const sources = [
   "src/styles/notes-dashboard.css",
   "src/styles/crm.css",
   "src/styles/goals.css",
+  "src/styles/habits.css",
   "src/styles/gantt.css",
   "src/styles/quick-launcher.css",
   "src/styles/workspace-telemetry.css",

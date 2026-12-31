@@ -81,6 +81,58 @@ test('schema 7 backups without the Global Goals collection remain restorable', (
   assert.equal(parsed.schemaVersion, 8);
 });
 
+test('schema 8 backups remain compatible and receive empty habit collections', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, statuses: defaults.statuses,
+    priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 8), defaults);
+  assert.equal(parsed.schemaVersion, 8);
+  assert.deepEqual(parsed.habits, []);
+  assert.deepEqual(parsed.habitTrackingRevisions, []);
+  assert.deepEqual(parsed.habitScheduleRevisions, []);
+  assert.deepEqual(parsed.habitEntries, []);
+  assert.deepEqual(parsed.habitExceptions, []);
+});
+
+
+const habitCollections = {
+  habits: [{ id: 'habit-1', name: 'Read', status: 'active', currentTrackingRevisionId: 'tracking-1', currentScheduleRevisionId: 'schedule-1' }],
+  habitTrackingRevisions: [{ id: 'tracking-1', habitId: 'habit-1', effectiveFrom: '2026-12-31' }],
+  habitScheduleRevisions: [{ id: 'schedule-1', habitId: 'habit-1', effectiveFrom: '2026-12-31' }],
+  habitEntries: [{ id: 'entry-1', habitId: 'habit-1', localDate: '2026-12-31', trackingRevisionId: 'tracking-1' }],
+  habitExceptions: [{ id: 'exception-1', habitId: 'habit-1', startDate: '2026-12-31', endDate: '2026-12-31', kind: 'rest' }]
+};
+
+test('schema 9 backups preserve every Habits collection', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 9), defaults);
+  assert.equal(parsed.schemaVersion, 9);
+  assert.equal(parsed.habits[0].id, 'habit-1');
+  assert.equal(parsed.habitTrackingRevisions[0].id, 'tracking-1');
+  assert.equal(parsed.habitScheduleRevisions[0].id, 'schedule-1');
+  assert.equal(parsed.habitEntries[0].id, 'entry-1');
+  assert.equal(parsed.habitExceptions[0].id, 'exception-1');
+});
+
+test('schema 9 backups require every Habits collection', () => {
+  const payload = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 9));
+  delete payload.snapshot.habitEntries;
+  assert.throws(() => parseBackup(JSON.stringify(payload), defaults), /"habitEntries" is missing or invalid/);
+});
+
+test('rejects malformed Habits records before restore', () => {
+  assert.throws(() => parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections,
+    habits: [{ id: 'habit-1', name: 'Read', status: 'active' }],
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 9), defaults), /invalid record in "habits"/);
+});
+
 test('schema 8 backups require the Global Goals collection', () => {
   const payload = JSON.parse(envelope({ ...projectCollections, ...crmCollections }));
   delete payload.snapshot.globalGoals;
@@ -98,7 +150,7 @@ test('rejects unknown format identifiers and envelope versions', () => {
 
 test('rejects invalid envelope timestamps and unsupported schema versions', () => {
   assert.throws(() => parseBackup(envelope({}, { exportedAt: 'today' })), /export timestamp/);
-  assert.throws(() => parseBackup(envelope({}, {}, 9)), /invalid or unsupported/);
+  assert.throws(() => parseBackup(envelope({}, {}, 10)), /invalid or unsupported/);
 });
 
 test('rejects backups missing required current-schema collections', () => {
