@@ -65,3 +65,11 @@ test("Achernus Browser fullscreen uses the Fullscreen API and can be exited", as
   assert.match(app, /aria-label=\{isFullscreen \? "Exit fullscreen" : "Open fullscreen"\}/);
   assert.match(css, /\.tw-browser-shell:fullscreen/);
 });
+
+test("Achernus Browser utility panels remain usable with no page tab open and have internal routes", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  assert.match(app, /selectedDashboard \|\| browserPanel \? "tw-browser-viewport" : "tw-browser-viewport is-empty"/);
+  assert.match(app, /achernus:\/\/browser\/settings/);
+  assert.match(app, /achernus:\/\/browser\/plugins/);
+  assert.match(app, /\^\(workspace\|browser\)\\\//);
+});
