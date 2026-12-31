@@ -125,20 +125,20 @@ test("Achernus Browser uses a full-width 38px toolbar row above the sidebar and 
 
 test("Achernus shows a Search with Achernus suggestion for free text but not URLs or internal routes", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
-  assert.match(app, /tw-browser-search-suggestions/);
-  assert.match(app, /Search with <b>Achernus<\\/b>/);
-  assert.match(app, /showSearchSuggestion = Boolean\\(addressFocused/);
-  assert.match(app, /!\\/\\^achernus:\\\\\\/\\\\\\//i\\.test\\(addressDraft\\.trim\\(\\)\\)/);
-  assert.match(app, /!isBrowserWebAddress\\(addressDraft\\)/);
-  assert.match(app, /onClick=\\{\\(\\) => openAchernusSearch\\(addressDraft\\.trim\\(\\)\\)\\}/);
+  assert.ok(app.includes('className="tw-browser-search-suggestions"'));
+  assert.ok(app.includes('Search with <b>Achernus</b>'));
+  assert.ok(app.includes('const showSearchSuggestion = Boolean(addressFocused'));
+  assert.ok(app.includes('!/^achernus:\\/\\//i.test(addressDraft.trim())'));
+  assert.ok(app.includes('!isBrowserWebAddress(addressDraft)'));
+  assert.ok(app.includes('onClick={() => openAchernusSearch(addressDraft.trim())}'));
 });
 
 test("Achernus Search routes free-text queries to a private local workspace results page", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
-  assert.match(app, /achernus:\\/\\/browser\\/search\\?q=/);
-  assert.match(app, /searchAchernusWorkspace\\(browserSearchQuery, tasks, dashboards\\)/);
-  assert.match(app, /browserPanel === "search"/);
-  assert.match(app, /onSelectTask\\(result\\.id\\)/);
-  assert.match(app, /navigateToDashboard\\(result\\.id\\)/);
-  assert.match(app, /does not send this query to an external search provider/);
+  assert.ok(app.includes('achernus://browser/search?q='));
+  assert.ok(app.includes('searchAchernusWorkspace(browserSearchQuery, tasks, dashboards)'));
+  assert.ok(app.includes('browserPanel === "search"'));
+  assert.ok(app.includes('onSelectTask(result.id)'));
+  assert.ok(app.includes('navigateToDashboard(result.id)'));
+  assert.ok(app.includes('does not send this query to an external search provider'));
 });
