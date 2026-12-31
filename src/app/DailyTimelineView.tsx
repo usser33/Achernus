@@ -92,6 +92,7 @@ export function DailyTimelineView({ tasks, projects, statuses, onSelectTask, onC
   const suppressClickRef = useRef(false);
   const previousLayoutRef = useRef<TimelineLayout | null>(null);
   const initialScrollDoneRef = useRef(false);
+  const navigationFocusRef = useRef<{ kind: "auto" } | { kind: "minutes"; minutes: number } | null>(null);
 
   const windowRange = useMemo<DailyTimelineWindow>(() => createDailyTimelineWindow(selectedDate), [selectedDate]);
   const layout = useMemo(() => createTimelineLayout(windowRange, {
@@ -131,21 +132,32 @@ export function DailyTimelineView({ tasks, projects, statuses, onSelectTask, onC
     if (!viewport) return;
     const previous = previousLayoutRef.current;
     if (previous && previous !== layout) {
-      const anchor = sameLocalDate(selectedDate, new Date())
-        ? now
-        : localDateAtHour(selectedDate, 9).getTime();
-      if (anchor >= previous.startAt && anchor <= previous.endAt && anchor >= layout.startAt && anchor <= layout.endAt) {
-        viewport.scrollLeft = calculateAnchoredScrollLeft({
-          previousLayout: previous,
-          nextLayout: layout,
-          anchorTimestamp: anchor,
-          currentScrollLeft: viewport.scrollLeft,
-          viewportWidth: viewport.clientWidth
-        });
+      const navigationFocus = navigationFocusRef.current;
+      if (navigationFocus) {
+        const anchor = navigationFocus.kind === "minutes"
+          ? localDateAtMinutes(selectedDate, navigationFocus.minutes).getTime()
+          : (sameLocalDate(selectedDate, new Date()) ? now : localDateAtHour(selectedDate, 9).getTime());
+        const boundedAnchor = clamp(anchor, layout.startAt, layout.endAt);
+        viewport.scrollLeft = Math.max(0, timeToX(boundedAnchor, layout) - 180);
+        navigationFocusRef.current = null;
+      } else {
+        // Preserve the timestamp at the viewport center when zoom or curtain state changes.
+        // The current-time marker must never pull the user's manually scrolled viewport.
+        const centerX = clamp(viewport.scrollLeft + viewport.clientWidth / 2, 0, previous.totalWidth);
+        const anchor = xToTime(centerX, previous);
+        if (anchor >= layout.startAt && anchor <= layout.endAt) {
+          viewport.scrollLeft = calculateAnchoredScrollLeft({
+            previousLayout: previous,
+            nextLayout: layout,
+            anchorTimestamp: anchor,
+            currentScrollLeft: viewport.scrollLeft,
+            viewportWidth: viewport.clientWidth
+          });
+        }
       }
     }
     previousLayoutRef.current = layout;
-  }, [layout, now, selectedDate]);
+  }, [layout, selectedDate]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -162,18 +174,23 @@ export function DailyTimelineView({ tasks, projects, statuses, onSelectTask, onC
     setCreateTitle("");
   }, [createDraft]);
 
-  const goToDate = (date: Date) => {
+  const goToDate = (date: Date, focus: "auto" | { kind: "minutes"; minutes: number } = "auto") => {
+    navigationFocusRef.current = focus === "auto" ? { kind: "auto" } : focus;
     setSelectedDate(startOfLocalDay(date));
     setSelectedTaskId(null);
     setPendingTaskChange(null);
     setTaskGesturePreview(null);
-    initialScrollDoneRef.current = false;
   };
 
   const shiftDay = (direction: -1 | 1) => {
     const next = new Date(selectedDate);
     next.setDate(next.getDate() + direction);
-    goToDate(next);
+    const viewport = viewportRef.current;
+    const centerTimestamp = viewport
+      ? xToTime(clamp(viewport.scrollLeft + viewport.clientWidth / 2, 0, layout.totalWidth), layout)
+      : localDateAtHour(selectedDate, 9).getTime();
+    const centerDate = new Date(centerTimestamp);
+    goToDate(next, { kind: "minutes", minutes: centerDate.getHours() * 60 + centerDate.getMinutes() });
   };
 
   const getCanvasX = (clientX: number) => {
@@ -486,6 +503,11 @@ function startOfLocalDay(date: Date): Date {
 
 function localDateAtHour(date: Date, hour: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, 0, 0, 0);
+}
+
+function localDateAtMinutes(date: Date, minutes: number): Date {
+  const safeMinutes = clamp(minutes, 0, 1439);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), Math.floor(safeMinutes / 60), safeMinutes % 60, 0, 0);
 }
 
 function sameLocalDate(left: Date, right: Date): boolean {
