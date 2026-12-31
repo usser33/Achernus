@@ -60,10 +60,11 @@ import type { WorkspaceLockService } from "../domain/security/workspace-lock.mjs
 import type { WorkspaceTelemetrySettings } from "../domain/overview/workspace-telemetry.mjs";
 import type { AstronomyLocation } from "../domain/overview/astronomy-clock.mjs";
 
-type ModuleId = "overview" | "sanctuary" | "inbox" | "tasks" | "gantt" | "entropy-garden" | "projects" | "goals" | "habits" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security";
+type ModuleId = "overview" | "pages" | "sanctuary" | "inbox" | "tasks" | "gantt" | "entropy-garden" | "projects" | "goals" | "habits" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security";
 
 const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: string }> = [
   { id: "overview", label: "Overview", glyph: "◫", section: "WORKSPACE" },
+  { id: "pages", label: "Achernus Browser", glyph: "▣", section: "WORKSPACE" },
   { id: "sanctuary", label: "Sanctuary", glyph: "✧", section: "WORKSPACE" },
   { id: "inbox", label: "Inbox", glyph: "↓", section: "WORKSPACE" },
   { id: "tasks", label: "Task Manager", glyph: "✓", section: "WORKSPACE" },
@@ -578,6 +579,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
               {topbarMenu === "more" && <div className="tw-topbar-popover tw-more-popover">
                 <div className="tw-topbar-popover-heading">WORKSPACE</div>
                 <button type="button" onClick={() => { setTopbarMenu(null); setShowQuickLauncher(true); }}><span>⌘</span><strong>Quick Launcher</strong><kbd>⇧K</kbd></button>
+                <button type="button" onClick={() => navigateFromTopbar("pages")}><span>▣</span><strong>Achernus Browser</strong></button>
                 <button type="button" onClick={() => navigateFromTopbar("studio")}><span>⚙</span><strong>Workspace Studio</strong></button>
                 <button type="button" onClick={() => navigateFromTopbar("activity")}><span>◷</span><strong>Activity History</strong></button>
                 <button type="button" onClick={() => navigateFromTopbar("health")}><span>⌁</span><strong>Data Health</strong></button>
@@ -618,6 +620,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             {activeModule === "gantt" && <GanttView tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} onCreateTask={() => openTaskComposer()} onUpdateTask={async (id, patch) => { await taskService.updateTask(id, patch); await refreshWorkspace(); }} /> }
             {activeModule === "time" && <TimeManagementView tasks={tasks} projects={projects} entries={timeEntries} statuses={statuses} priorities={priorities} timeTrackingService={timeTrackingService} search={search} onSelectTask={selectTask} workspaceSkin={workspaceSkin} />}
             {activeModule === "analytics" && <AnalyticsView tasks={tasks} projects={projects} entries={timeEntries} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} />}
+            {activeModule === "pages" && <WorkspaceStudio browserMode dashboardService={dashboardService} tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={selectTask} />}
             {activeModule === "studio" && <WorkspaceStudio dashboardService={dashboardService} tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={selectTask} />}
             {activeModule === "security" && <WorkspaceSecurityView lockService={workspaceLockService} />}
             {activeModule === "activity" && <ActivityHistoryView service={activityHistoryService} />}
@@ -627,7 +630,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             {activeModule === "notes-dashboard" && <NotesDashboardView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "appearance" && <AppearanceView value={appearanceDraft} savedValue={savedAppearanceSettings} activeSkin={workspaceSkin} onSelectSkin={saveWorkspaceSkin} backgroundImageUrl={customBackgroundUrl} savedBackgroundImageUrl={savedCustomBackgroundUrl} onBackgroundPreviewChange={updateCustomBackgroundPreview} onUploadBackground={onUploadAppearanceBackground} onDeleteBackground={onDeleteAppearanceBackground} onChange={setAppearanceDraft} onSave={saveAppearance} />}
             {activeModule === "boards" && <BoardManager boards={boards} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null)} statuses={statuses} priorities={priorities} tags={tags} taskTagLinks={taskTagLinks} search={search} boardService={boardService} taskService={taskService} onSelectTask={selectTask} onCreateBoard={() => { setNewBoardName(""); setShowBoardComposer(true); }} onRefresh={refreshWorkspace} />}
-            {!( ["overview", "sanctuary", "tasks", "inbox", "gantt", "entropy-garden", "projects", "goals", "habits", "crm", "calendar", "boards", "time", "analytics", "studio", "activity", "health", "appearance", "security", "notes", "notes-dashboard"] as ModuleId[]).includes(activeModule) && <ModulePlaceholder module={currentItem.label} />}
+            {!( ["overview", "pages", "sanctuary", "tasks", "inbox", "gantt", "entropy-garden", "projects", "goals", "habits", "crm", "calendar", "boards", "time", "analytics", "studio", "activity", "health", "appearance", "security", "notes", "notes-dashboard"] as ModuleId[]).includes(activeModule) && <ModulePlaceholder module={currentItem.label} />}
           </section>
 
           {selectedTask && <TaskEditor task={selectedTask} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null || project.id === selectedTask.projectId)} taskService={taskService} onClose={() => setSelectedTaskId(null)} onSaved={refreshWorkspace} onDelete={() => void deleteSelectedTask()} onSelectTask={selectTask} />}
