@@ -25,7 +25,7 @@ test("Achernus Browser starts without selecting a saved page and leaves the canv
 
 test("Achernus Browser uses an unboxed vertical tab list and square pin shortcuts", async () => {
   const css = await read("../src/styles/workspace-studio.css");
-  assert.match(css, /\.tw-browser-pins button \{ width: 34px; height: 34px;/);
+  assert.match(css, /\.tw-browser-quick-apps button \{[\s\S]*height: 46px;/);
   assert.match(css, /\.tw-browser-tab-open \{[^}]*border: 0;/);
   assert.match(css, /\.tw-browser-tab\.is-active \{[^}]*box-shadow: inset 2px 0 0 var\(--tw-accent-light\);/);
   assert.match(css, /\.tw-browser-viewport\.is-empty \{ padding: 0; overflow: hidden; \}/);
@@ -77,4 +77,25 @@ test("Achernus Browser utility panels remain usable with no page tab open and ha
   assert.match(app, /const isInternalRoute = \/\^achernus:|const isInternalRoute/);
   assert.match(app, /const looksLikeWebAddress = !isInternalRoute/);
   assert.match(app, /const internalAddress = isInternalRoute \? rawAddress/);
+});
+
+
+test("Achernus Browser follows the compact black reference geometry and quick-access rail", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const css = await read("../src/styles/workspace-studio.css");
+  assert.match(app, /tw-browser-quick-apps/);
+  assert.match(app, /Open Gmail/);
+  assert.match(app, /Open YouTube/);
+  assert.match(app, /Collapse sidebar/);
+  assert.match(css, /grid-template-columns: 200px minmax\\(0,1fr\\)/);
+  assert.match(css, /height:38px;[\\s\\S]*flex:0 0 38px/);
+  assert.match(css, /max-width:636px/);
+  assert.match(css, /\\.tw-browser-web-meta \\{ display:none; \\}/);
+  assert.match(css, /\\.tw-browser-web-footnote \\{ display:none; \\}/);
+});
+
+test("Achernus Browser keeps New Tab above the open tab list", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  assert.ok(app.indexOf('className="tw-browser-new-tab"') < app.indexOf('aria-label="Open tabs"'));
+  assert.match(app, /setSidebarCollapsed\\(\\(value\\) => !value\\)/);
 });
