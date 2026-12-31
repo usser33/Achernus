@@ -36,6 +36,16 @@ const BROWSER_THEMES: Array<{ id: BrowserTheme; name: string; description: strin
   { id: "ember", name: "Ember", description: "Warm graphite · copper accents" }
 ];
 
+function getBrowserAddressDisplay(value: string): string {
+  return value.replace(/^https:\/\//i, "");
+}
+
+function restoreBrowserAddressInput(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : "https://" + trimmed;
+}
+
 const BROWSER_QUICK_LINKS = [
   { id: "mail", name: "Gmail", url: "https://mail.google.com/", glyph: "M" },
   { id: "x", name: "X", url: "https://x.com/home", glyph: "𝕏" },
@@ -126,6 +136,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     }
   });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [showBrowserMenu, setShowBrowserMenu] = useState(false);
   const [showTabCloseButtons, setShowTabCloseButtons] = useState(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -479,6 +490,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   };
 
   const openBrowserPanel = (panel: Exclude<BrowserPanel, null>) => {
+    setShowBrowserMenu(false);
     setSelectedWebTabId("");
     setBrowserPanel(panel);
     setShowSavedPages(false);
@@ -641,8 +653,44 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
   return browserMode ? (
     <div ref={browserShellRef} className={sidebarCollapsed ? "tw-browser-shell is-sidebar-collapsed" : "tw-browser-shell"} data-browser-theme={browserTheme} data-tab-density={tabDensity} data-close-behavior={showTabCloseButtons ? "always" : "hover"}>
-      <aside className="tw-browser-rail">
+      <header className="tw-browser-toolbar" aria-label="Browser navigation">
         <button type="button" className="tw-browser-sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>◧</button>
+        <div className="tw-browser-navigation">
+          <button type="button" onClick={goBack} disabled={!selectedWebTab && historyIndex <= 0} title="Back" aria-label="Back">‹</button>
+          <button type="button" onClick={goForward} disabled={!selectedWebTab && (historyIndex < 0 || historyIndex >= historyIds.length - 1)} title="Forward" aria-label="Forward">›</button>
+          <button type="button" onClick={() => { setAddressDraft(selectedAddress); setError(null); if (selectedWebTab) { setWebFrameError(false); setWebFrameLoading(true); setWebFrameKey((current) => current + 1); } else if (selectedId) void loadDashboards(selectedId); }} disabled={!selectedId && !selectedWebTab} title="Refresh page" aria-label="Refresh page">↻</button>
+        </div>
+        <div className="tw-browser-toolbar-tools">
+          <button type="button" onClick={() => setShowWebDiagnostics((value) => !value)} disabled={!selectedWebTab || Boolean(selectedWebEmbed)} className={showWebDiagnostics ? "is-active" : ""} title="Site compatibility information" aria-label="Site compatibility information">&lt;/&gt;</button>
+          <button type="button" onClick={() => void toggleBrowserFullscreen()} className={isFullscreen ? "is-active" : ""} title={isFullscreen ? "Exit fullscreen" : "Fullscreen"} aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}>▣</button>
+        </div>
+          <form className="tw-browser-address" onSubmit={submitAddress}>
+            <span className="tw-browser-address-lock" aria-hidden="true">⛓</span>
+            <input ref={addressInputRef} value={getBrowserAddressDisplay(addressDraft)} onChange={(event) => setAddressDraft(restoreBrowserAddressInput(event.target.value))} onFocus={(event) => event.currentTarget.select()} spellCheck={false} maxLength={2048} placeholder="Enter a web address or achernus:// page" aria-label="Web or internal Achernus address"/>
+          </form>
+        <div className="tw-browser-toolbar-actions">
+          {selectedWebTab && <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")} title="Open outside Achernus" aria-label="Open outside Achernus">↗</button>}
+          {pageActive && <>
+            <button type="button" className={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "is-pinned" : ""} onClick={() => selectedDashboard && togglePin(selectedDashboard.id)} title={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"} aria-label={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"}>{selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "★" : "☆"}</button>
+            <button type="button" onClick={() => void duplicateCurrent()} title="Duplicate page" aria-label="Duplicate page">▣</button>
+            <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setDescriptionValue(selectedDashboard?.description ?? ""); setRenaming((value) => !value); }} title="Page settings" aria-label="Page settings">Aa</button>
+            <button type="button" className="is-primary" onClick={() => { setShowCatalog((value) => !value); setEditingLayout(true); }}>＋ Block</button>
+            <button type="button" className={editingLayout ? "is-active" : ""} onClick={() => { setEditingLayout((value) => !value); setShowCatalog(false); }}>{editingLayout ? "✓ Done" : "Edit"}</button>
+            <button type="button" className="is-danger" onClick={() => setConfirmDelete((value) => !value)} disabled={dashboards.length <= 1} title="Delete page" aria-label="Delete page">×</button>
+          </>}
+          <div className="tw-browser-toolbar-menu">
+            <button type="button" onClick={() => setShowBrowserMenu((value) => !value)} aria-expanded={showBrowserMenu} aria-label="Browser menu" title="Browser menu">⋯</button>
+            {showBrowserMenu && <div className="tw-browser-menu-panel" role="menu">
+              <button type="button" role="menuitem" onClick={() => openBrowserPanel("history")}>Browsing history</button>
+              <button type="button" role="menuitem" onClick={() => openBrowserPanel("plugins")}>Plugin concepts</button>
+              <button type="button" role="menuitem" onClick={() => openBrowserPanel("settings")}>Browser settings</button>
+              <button type="button" role="menuitem" onClick={() => { setShowTabCloseButtons((value) => !value); setShowBrowserMenu(false); }}>Tab close buttons: {showTabCloseButtons ? "Always" : "On hover"}</button>
+            </div>}
+          </div>
+        </div>
+      </header>
+      <aside className="tw-browser-rail">
+        
         <div className="tw-browser-quick-apps" aria-label="Quick apps">
           {BROWSER_QUICK_LINKS.map((item) => <button type="button" key={item.id} className={"tw-browser-quick-app is-" + item.id} onClick={() => openWebAddress(item.url)} title={item.name} aria-label={"Open " + item.name}><span>{item.glyph}</span></button>)}
         </div>
@@ -696,31 +744,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       </aside>
 
       <main className="tw-browser-main">
-        <header className="tw-browser-toolbar">
-          <div className="tw-browser-navigation">
-            <button type="button" onClick={goBack} disabled={!selectedWebTab && historyIndex <= 0} title="Back" aria-label="Back">‹</button>
-            <button type="button" onClick={goForward} disabled={!selectedWebTab && (historyIndex < 0 || historyIndex >= historyIds.length - 1)} title="Forward" aria-label="Forward">›</button>
-            <button type="button" onClick={() => { setAddressDraft(selectedAddress); setError(null); if (selectedWebTab) { setWebFrameError(false); setWebFrameLoading(true); setWebFrameKey((current) => current + 1); } else if (selectedId) void loadDashboards(selectedId); }} disabled={!selectedId && !selectedWebTab} title="Refresh page" aria-label="Refresh page">↻</button>
-          </div>
-          <form className="tw-browser-address" onSubmit={submitAddress}>
-            <span className="tw-browser-address-lock" aria-hidden="true">{selectedWebTab ? "◎" : "◇"}</span>
-            <input ref={addressInputRef} value={addressDraft} onChange={(event) => setAddressDraft(event.target.value)} onFocus={(event) => event.currentTarget.select()} spellCheck={false} maxLength={2048} placeholder="Paste an HTTPS link or achernus://workspace/page" aria-label="Web or internal Achernus address"/>
-            <kbd>CTRL L</kbd>
-          </form>
-          <div className="tw-browser-toolbar-actions">
-            {selectedWebTab && <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")} title="Open outside Achernus" aria-label="Open outside Achernus">↗</button>}
-            {selectedWebTab && !selectedWebEmbed && <button type="button" className={showWebDiagnostics ? "is-active" : ""} onClick={() => setShowWebDiagnostics((value) => !value)} title="Site information" aria-label="Site information">ⓘ</button>}
-            {pageActive && <> 
-            <button type="button" className={pageActive && selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "is-pinned" : ""} onClick={() => selectedDashboard && togglePin(selectedDashboard.id)} disabled={!pageActive} title={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"} aria-label={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"}>{selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "★" : "☆"}</button>
-            <button type="button" onClick={() => void duplicateCurrent()} disabled={!pageActive} title="Duplicate page" aria-label="Duplicate page">▣</button>
-            <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setDescriptionValue(selectedDashboard?.description ?? ""); setRenaming((value) => !value); }} disabled={!pageActive} title="Page settings" aria-label="Page settings">Aa</button>
-            <button type="button" className="is-primary" onClick={() => { setShowCatalog((value) => !value); setEditingLayout(true); }} disabled={!pageActive}>＋ Block</button>
-            <button type="button" className={editingLayout ? "is-active" : ""} onClick={() => { setEditingLayout((value) => !value); setShowCatalog(false); }} disabled={!pageActive}>{editingLayout ? "✓ Done" : "Edit"}</button>
-            <button type="button" className="is-danger" onClick={() => setConfirmDelete((value) => !value)} disabled={!pageActive || dashboards.length <= 1} title="Delete page" aria-label="Delete page">×</button>
-            </>}
-            <button type="button" className={isFullscreen ? "is-active" : ""} onClick={() => void toggleBrowserFullscreen()} title={isFullscreen ? "Exit fullscreen (Ctrl+Shift+F)" : "Open fullscreen (Ctrl+Shift+F)"} aria-label={isFullscreen ? "Exit fullscreen" : "Open fullscreen"}>{isFullscreen ? "⤢" : "⛶"}</button>
-          </div>
-        </header>
+
         <div className={selectedWebTab && !browserPanel ? "tw-browser-viewport is-web-view" : selectedDashboard || browserPanel ? "tw-browser-viewport" : "tw-browser-viewport is-empty"}>
           {error && <div className="tw-error" role="alert">{error}<button type="button" className="tw-error-dismiss" onClick={() => setError(null)}>Dismiss</button></div>}
           {selectedWebTab && !browserPanel && <section className="tw-browser-web-view" aria-label="External web page">
