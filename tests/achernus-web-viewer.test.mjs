@@ -63,7 +63,9 @@ test("Achernus Browser keeps the empty canvas blank and retains native Achernus 
   assert.match(app, /!browserPanel && !loading && selectedDashboard && <>/);
   assert.match(app, /achernus:\/\/browser\/settings/);
   assert.match(app, /achernus:\/\/browser\/plugins/);
-  assert.match(app, /Paste an HTTPS link or achernus:\/\/workspace\/page/);
+  assert.match(app, /placeholder="Search or enter a web address"/);
+  assert.match(app, /if \(!isInternalRoute && resolution\.status === "not-found"\)/);
+  assert.match(app, /openAchernusSearch\(rawAddress\)/);
 });
 
 
