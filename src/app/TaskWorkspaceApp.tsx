@@ -59,8 +59,11 @@ import { WorkspaceSecurityView } from "./WorkspaceLock";
 import type { WorkspaceLockService } from "../domain/security/workspace-lock.mjs";
 import type { WorkspaceTelemetrySettings } from "../domain/overview/workspace-telemetry.mjs";
 import type { AstronomyLocation } from "../domain/overview/astronomy-clock.mjs";
+import { ObjectGraphView } from "./ObjectGraphView";
+import type { ObjectGraphService } from "../domain/object-graph/ObjectGraphService";
+import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
 
-type ModuleId = "overview" | "sanctuary" | "inbox" | "tasks" | "gantt" | "pages" | "entropy-garden" | "projects" | "goals" | "habits" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security";
+type ModuleId = "overview" | "sanctuary" | "inbox" | "tasks" | "gantt" | "pages" | "entropy-garden" | "projects" | "goals" | "habits" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security" | "object-graph";
 
 const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: string }> = [
   { id: "overview", label: "Overview", glyph: "◫", section: "WORKSPACE" },
@@ -75,6 +78,7 @@ const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: st
   { id: "crm", label: "CRM", glyph: "◈", section: "WORKSPACE" },
   { id: "notes", label: "General Notes", glyph: "▤", section: "WORKSPACE" },
   { id: "notes-dashboard", label: "Notes Dashboard", glyph: "◩", section: "TOOLS" },
+  { id: "object-graph", label: "Qubit Graph", glyph: "⌘", section: "TOOLS" },
   { id: "calendar", label: "Calendar & Scheduler", glyph: "▣", section: "WORKSPACE" },
   { id: "boards", label: "Boards", glyph: "▤", section: "WORKSPACE" },
   { id: "pages", label: "Achernus Browser", glyph: "▣", section: "WORKSPACE" },
@@ -87,10 +91,11 @@ const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: st
   { id: "security", label: "Security & Access", glyph: "⛨", section: "SYSTEM" }
 ];
 
-interface Props { app: App; taskService: TaskService; projectService: ProjectService; projectWorkspaceService: ProjectWorkspaceService; notesService: VaultNotesService; boardService: BoardService; timeTrackingService: TimeTrackingService; dashboardService: DashboardService; activityHistoryService: ActivityHistoryService; dataHealthService: DataHealthService; crmService: CrmService; globalGoalsService: GlobalGoalsService; habitService: HabitService; writingRhythmService: WritingRhythmService; onOpenWritingFile: (path: string) => void; appearanceSettings: AppearanceSettings; workspaceSkin: WorkspaceSkinId; onSaveWorkspaceSkin: (skinId: WorkspaceSkinId) => Promise<void>; onSaveAppearanceSettings: (settings: AppearanceSettings) => Promise<void>; telemetrySettings: WorkspaceTelemetrySettings; onSaveTelemetrySettings: (settings: WorkspaceTelemetrySettings) => Promise<void>; astronomyLocation: AstronomyLocation | null; onSaveAstronomyLocation: (location: AstronomyLocation | null) => Promise<void>; workspaceLockService: WorkspaceLockService; brandLogoUrl: string; sanctuaryBackgroundUrl: string; emeraldCitadelPanoramaUrl: string; emeraldCitadelFrameUrl: string; emeraldCitadelPillarUrl: string; emeraldCitadelLanternUrl: string; initialCustomBackgroundUrl: string | null; onCustomBackgroundPreviewChange: (url: string | null) => void; onUploadAppearanceBackground: (file: File) => Promise<{ path: string; url: string }>; onDeleteAppearanceBackground: (path: string) => Promise<void>; }
+interface Props { app: App; taskService: TaskService; projectService: ProjectService; projectWorkspaceService: ProjectWorkspaceService; notesService: VaultNotesService; boardService: BoardService; timeTrackingService: TimeTrackingService; dashboardService: DashboardService; activityHistoryService: ActivityHistoryService; dataHealthService: DataHealthService; crmService: CrmService; globalGoalsService: GlobalGoalsService; habitService: HabitService; writingRhythmService: WritingRhythmService; onOpenWritingFile: (path: string) => void; appearanceSettings: AppearanceSettings; workspaceSkin: WorkspaceSkinId; onSaveWorkspaceSkin: (skinId: WorkspaceSkinId) => Promise<void>; onSaveAppearanceSettings: (settings: AppearanceSettings) => Promise<void>; telemetrySettings: WorkspaceTelemetrySettings; onSaveTelemetrySettings: (settings: WorkspaceTelemetrySettings) => Promise<void>; astronomyLocation: AstronomyLocation | null; onSaveAstronomyLocation: (location: AstronomyLocation | null) => Promise<void>; workspaceLockService: WorkspaceLockService; brandLogoUrl: string; sanctuaryBackgroundUrl: string; emeraldCitadelPanoramaUrl: string; emeraldCitadelFrameUrl: string; emeraldCitadelPillarUrl: string; emeraldCitadelLanternUrl: string; initialCustomBackgroundUrl: string | null; onCustomBackgroundPreviewChange: (url: string | null) => void; onUploadAppearanceBackground: (file: File) => Promise<{ path: string; url: string }>; onDeleteAppearanceBackground: (path: string) => Promise<void>; objectGraphService: ObjectGraphService; objectGraphSettings: ObjectGraphSettings; onSaveObjectGraphSettings: (settings: ObjectGraphSettings) => Promise<void>; }
 
-export function TaskWorkspaceApp({ app, taskService, projectService, projectWorkspaceService, notesService, boardService, timeTrackingService, dashboardService, activityHistoryService, dataHealthService, crmService, globalGoalsService, habitService, writingRhythmService, onOpenWritingFile, appearanceSettings: initialAppearanceSettings, workspaceSkin: initialWorkspaceSkin, onSaveWorkspaceSkin, onSaveAppearanceSettings, telemetrySettings: initialTelemetrySettings, onSaveTelemetrySettings, astronomyLocation: initialAstronomyLocation, onSaveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, initialCustomBackgroundUrl, onCustomBackgroundPreviewChange, onUploadAppearanceBackground, onDeleteAppearanceBackground }: Props) {
+export function TaskWorkspaceApp({ app, taskService, projectService, projectWorkspaceService, notesService, boardService, timeTrackingService, dashboardService, activityHistoryService, dataHealthService, crmService, globalGoalsService, habitService, writingRhythmService, onOpenWritingFile, appearanceSettings: initialAppearanceSettings, workspaceSkin: initialWorkspaceSkin, onSaveWorkspaceSkin, onSaveAppearanceSettings, telemetrySettings: initialTelemetrySettings, onSaveTelemetrySettings, astronomyLocation: initialAstronomyLocation, onSaveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, initialCustomBackgroundUrl, onCustomBackgroundPreviewChange, onUploadAppearanceBackground, onDeleteAppearanceBackground, objectGraphService, objectGraphSettings: initialObjectGraphSettings, onSaveObjectGraphSettings }: Props) {
   const [activeModule, setActiveModule] = useState<ModuleId>("overview");
+  const [objectGraphSettings, setObjectGraphSettings] = useState<ObjectGraphSettings>(initialObjectGraphSettings);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notes, setNotes] = useState<Awaited<ReturnType<VaultNotesService["listAllNotes"]>>>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -159,6 +164,11 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   const updateTelemetrySettings = (next: WorkspaceTelemetrySettings) => {
     setTelemetrySettings(next);
     void onSaveTelemetrySettings(next).catch((cause) => setError(cause instanceof Error ? cause.message : "Telemetry preferences could not be saved."));
+  };
+
+  const persistObjectGraphSettings = async (next: ObjectGraphSettings): Promise<void> => {
+    await onSaveObjectGraphSettings(next);
+    setObjectGraphSettings(next);
   };
 
   const refreshWorkspace = async () => {
@@ -625,6 +635,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             {activeModule === "security" && <WorkspaceSecurityView lockService={workspaceLockService} />}
             {activeModule === "activity" && <ActivityHistoryView service={activityHistoryService} />}
             {activeModule === "health" && <DataHealthView service={dataHealthService} />}
+            {activeModule === "object-graph" && <ObjectGraphView service={objectGraphService} settings={objectGraphSettings} onChangeSettings={persistObjectGraphSettings} />}
             {activeModule === "crm" && <CrmView service={crmService} projects={projects.filter((project) => project.archivedAt === null)} tasks={tasks} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} />}
             {activeModule === "notes" && <GeneralNotesView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "notes-dashboard" && <NotesDashboardView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
