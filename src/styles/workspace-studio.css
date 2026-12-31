@@ -468,3 +468,14 @@
 .tw-browser-web-loading { min-height: 19px; flex: 0 0 19px; display: flex; align-items: center; gap: 7px; padding: 0 12px; color: #6e7f95; background: #f8f9fb; font-size: 7px; }
 .tw-browser-web-loading > span { width: 8px; height: 8px; display: block; border: 1px solid rgba(70,90,120,.22); border-top-color: #677b99; border-radius: 50%; animation: tw-browser-load-spin .75s linear infinite; }
 @keyframes tw-browser-load-spin { to { transform: rotate(360deg); } }
+
+
+/* Dedicated, sandboxed media integrations. */
+.tw-browser-embed-stage { width: 100%; min-height: 0; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 22px; overflow: auto; box-sizing: border-box; background: radial-gradient(ellipse at center,rgba(34,43,61,.48),rgba(8,11,17,.98) 72%); }
+.tw-browser-embed-stage.is-youtube { align-items: center; }
+.tw-browser-embed-frame { display: block; width: min(100%,1100px); min-height: 200px; aspect-ratio: 16 / 9; flex: 0 1 auto; border: 0; border-radius: 7px; background: #000; box-shadow: 0 18px 60px rgba(0,0,0,.32); }
+.tw-browser-x-embed-frame { width: 100%; min-height: 0; height: 100%; aspect-ratio: auto; flex: 1 1 auto; border: 0; border-radius: 0; background: #0c1018; box-shadow: none; }
+@media (max-width: 760px) {
+  .tw-browser-embed-stage { padding: 10px; }
+  .tw-browser-embed-frame { width: 100%; min-height: 200px; }
+}
