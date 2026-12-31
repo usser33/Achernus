@@ -182,7 +182,9 @@ export function restoreAchernusWebTabs(value) {
             ? Number(rawDiagnostics.checkedAt) : 0
         }
       : undefined;
-    const metadataStatus = diagnostics && (entry.metadataStatus === "ready" || entry.metadataStatus === "unavailable")
+    const hasStoredDiagnostics = rawDiagnostics !== undefined && rawDiagnostics !== null;
+    const validMetadataStatus = entry.metadataStatus === "ready" || entry.metadataStatus === "unavailable";
+    const metadataStatus = validMetadataStatus && (!hasStoredDiagnostics || diagnostics)
       ? entry.metadataStatus : "pending";
     tabs.push({
       id: entry.id.slice(0, 100),
