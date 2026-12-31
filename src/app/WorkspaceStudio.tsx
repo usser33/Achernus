@@ -10,10 +10,12 @@ import {
   ACHERNUS_WEB_SELECTED_TAB_STORAGE_KEY,
   ACHERNUS_WEB_TABS_STORAGE_KEY,
   addAchernusWebHistory,
+  diagnoseAchernusWebResponse,
   getAchernusFallbackFaviconUrl,
   parseAchernusWebMetadata,
   restoreAchernusWebHistory,
   restoreAchernusWebTabs,
+  type AchernusWebDiagnostics,
   type AchernusWebHistoryRecord,
   type AchernusWebTabRecord
 } from "../domain/dashboards/achernus-web-session.mjs";
@@ -85,6 +87,8 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   });
   const [webFrameKey, setWebFrameKey] = useState(0);
   const [webFrameError, setWebFrameError] = useState(false);
+  const [webFrameLoading, setWebFrameLoading] = useState(false);
+  const [showWebDiagnostics, setShowWebDiagnostics] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -235,7 +239,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   useEffect(() => {
     if (!browserMode) return;
     for (const tab of webTabs) {
-      if (tab.metadataStatus !== "pending" || webMetadataRequests.current.has(tab.id)) continue;
+      if ((tab.metadataStatus !== "pending" && tab.diagnostics) || webMetadataRequests.current.has(tab.id)) continue;
       webMetadataRequests.current.add(tab.id);
       void requestUrl({
         url: tab.url,
@@ -243,23 +247,42 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
         headers: { Accept: "text/html,application/xhtml+xml" },
         throw: false
       }).then((response) => {
-        if (response.status < 200 || response.status >= 400) throw new Error("Page metadata is unavailable.");
         const metadata = parseAchernusWebMetadata(response.text, tab.url);
+        const diagnostics = diagnoseAchernusWebResponse(response.headers ?? {}, response.status, response.text, tab.url);
         const title = metadata.title || tab.title;
         const faviconUrl = metadata.faviconUrl || getAchernusFallbackFaviconUrl(tab.url);
         setWebTabs((current) => current.map((item) => item.id === tab.id
-          ? { ...item, title, faviconUrl, metadataStatus: "ready" }
+          ? { ...item, title, faviconUrl, metadataStatus: response.status >= 400 ? "unavailable" : "ready", diagnostics }
           : item));
         setWebHistory((current) => current.map((entry) => entry.url === tab.url
           ? { ...entry, title, faviconUrl }
           : entry));
       }).catch(() => {
+        const diagnostics: AchernusWebDiagnostics = {
+          frameStatus: "unknown",
+          statusCode: 0,
+          contentType: "unknown",
+          detail: "Achernus could not inspect this site's response. The page may still be available in the web view.",
+          checkedAt: Date.now()
+        };
         setWebTabs((current) => current.map((item) => item.id === tab.id
-          ? { ...item, metadataStatus: "unavailable" }
+          ? { ...item, metadataStatus: "unavailable", diagnostics }
           : item));
+      }).finally(() => {
+        webMetadataRequests.current.delete(tab.id);
       });
     }
   }, [browserMode, webTabs]);
+
+  useEffect(() => {
+    if (!selectedWebTabId) {
+      setWebFrameLoading(false);
+      return;
+    }
+    setWebFrameLoading(true);
+    const timeoutId = window.setTimeout(() => setWebFrameLoading(false), 18000);
+    return () => window.clearTimeout(timeoutId);
+  }, [selectedWebTabId, webFrameKey]);
 
   useEffect(() => {
     if (!selectedId || historyIds.length) return;
@@ -413,6 +436,8 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     }
     setWebHistory((current) => addAchernusWebHistory(current, nextTab, Date.now()));
     setSelectedWebTabId(nextTab.id);
+    setWebFrameLoading(true);
+    setShowWebDiagnostics(false);
     setSelectedId("");
     setWidgets([]);
     setBrowserPanel(null);
@@ -425,9 +450,18 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setError(null);
     setAddressDraft(result.url);
     setWebFrameError(false);
+    setWebFrameLoading(true);
+    setShowWebDiagnostics(false);
     setWebFrameKey((current) => current + 1);
     setHistoryIds([]);
     setHistoryIndex(-1);
+  };
+
+  const recheckWebDiagnostics = (tab: BrowserWebTab) => {
+    webMetadataRequests.current.delete(tab.id);
+    setWebTabs((current) => current.map((item) => item.id === tab.id
+      ? { ...item, metadataStatus: "pending", diagnostics: undefined }
+      : item));
   };
 
   const togglePin = (id: string) => {
