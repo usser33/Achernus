@@ -438,6 +438,7 @@ export function splitTimedProjectionIntoSegments(item, layout) {
         || (fragmentStart === layout.startAt && item.continuesBefore === true),
       continuesAfter: fragmentEnd < endAt
         || (fragmentEnd === layout.endAt && item.continuesAfter === true)
-    });+  }
+    });
+  }
   return fragments;
 }
