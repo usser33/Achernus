@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildNativeObjectGraph, layoutGraphNodes, getObjectGraphTypeLabel } from "../src/domain/object-graph/object-graph.mjs";
+import { DEFAULT_OBJECT_GRAPH_SETTINGS, normalizeObjectGraphSettings } from "../src/domain/object-graph/object-graph-settings.mjs";
+
+test("Qubit Graph settings default to disabled and normalize invalid values", () => {
+  assert.equal(DEFAULT_OBJECT_GRAPH_SETTINGS.enabled, false);
+  assert.deepEqual(normalizeObjectGraphSettings(undefined), { enabled: false, includeArchived: false, visibleNodeLimit: 180 });
+  assert.deepEqual(normalizeObjectGraphSettings({ enabled: true, includeArchived: true, visibleNodeLimit: 999 }), { enabled: true, includeArchived: true, visibleNodeLimit: 300 });
+  assert.equal(normalizeObjectGraphSettings({ visibleNodeLimit: 2 }).visibleNodeLimit, 60);
+});
+
+test("native graph joins existing records with namespaced nodes and relationships", () => {
+  const graph = buildNativeObjectGraph({
+    tasks: [
+      { id: "t1", issueKey: "UVO-1", title: "Draft", status: "todo", projectId: "p1", parentId: null, archivedAt: null, updatedAt: 1 },
+      { id: "t2", title: "Review", status: "doing", projectId: null, parentId: null, archivedAt: null, updatedAt: 2 },
+      { id: "t3", title: "Archived", status: "done", projectId: null, parentId: null, archivedAt: 3, updatedAt: 3 }
+    ],
+    projects: [{ id: "p1", name: "Launch", status: "active", color: "#7788aa", archivedAt: null, updatedAt: 1 }],
+    habits: [{ id: "h1", name: "Write", status: "active", linkedProjectIds: ["p1"], linkedGlobalGoalIds: ["g1"], updatedAt: 1 }],
+    goals: [{ id: "g1", title: "Publish", status: "active", linkedProjectIds: ["p1"], linkedTaskIds: ["t2"], updatedAt: 1 }],
+    boards: [{ id: "b1", name: "Flow", filters: { projectId: "p1" }, updatedAt: 1 }],
+    dependencies: [{ taskId: "t2", dependsOnTaskId: "t1", relationType: "depends-on" }]
+  });
+  assert.equal(graph.source, "native");
+  assert.equal(graph.nodes.length, 6);
+  assert.equal(graph.counts.byType.task, 2);
+  assert.ok(graph.nodes.some((node) => node.id === "achernus:task:t1"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:task:t1" && edge.target === "achernus:project:p1" && edge.relation === "belongs-to"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:task:t2" && edge.target === "achernus:task:t1" && edge.relation === "depends-on"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:habit:h1" && edge.target === "achernus:goal:g1"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:board:b1" && edge.target === "achernus:project:p1"));
+});
+
+test("archived objects are filtered by default and relation targets must exist", () => {
+  const graph = buildNativeObjectGraph({
+    tasks: [{ id: "t1", title: "Archived task", archivedAt: 1 }],
+    projects: [],
+    dependencies: [{ taskId: "t1", dependsOnTaskId: "missing", relationType: "depends-on" }]
+  }, { includeArchived: true });
+  assert.equal(graph.nodes.length, 1);
+  assert.equal(graph.edges.length, 0);
+});
+
+test("layout is deterministic and labels cover native object types", () => {
+  const graph = buildNativeObjectGraph({ tasks: [{ id: "t1", title: "Task", archivedAt: null }], projects: [{ id: "p1", name: "Project", archivedAt: null }] });
+  const first = layoutGraphNodes(graph.nodes);
+  assert.deepEqual(first, layoutGraphNodes(graph.nodes));
+  assert.equal(first.length, 2);
+  assert.equal(getObjectGraphTypeLabel("project"), "Projects");
+});
