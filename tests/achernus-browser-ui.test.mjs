@@ -73,7 +73,8 @@ test("Achernus Browser utility panels remain usable with no page tab open and ha
   assert.match(app, /achernus:\/\/browser\/plugins/);
   assert.match(app, /achernus:\/\/browser\/history/);
   assert.match(app, /browserPanel === "history"/);
-  assert.match(app, /onChange=\{\(event\) => setAddressDraft\(event\.target\.value\)\}/);
+  assert.ok(app.includes("setAddressDraft(event.target.value); setError(null);"));
+  assert.ok(app.includes('placeholder="Search or enter a web address"'));
   assert.match(app, /const isInternalRoute = \/\^achernus:|const isInternalRoute/);
   assert.match(app, /const looksLikeWebAddress = !isInternalRoute/);
   assert.match(app, /const internalAddress = isInternalRoute \? rawAddress/);
@@ -119,4 +120,25 @@ test("Achernus Browser uses a full-width 38px toolbar row above the sidebar and 
   assert.ok(css.includes('grid-template-columns: 200px 80px 54px minmax(0, 1fr) 132px'));
   assert.ok(css.includes('.tw-browser-toolbar-tools'));
   assert.ok(css.includes('.tw-browser-menu-panel'));
+});
+
+
+test("Achernus shows a Search with Achernus suggestion for free text but not URLs or internal routes", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  assert.match(app, /tw-browser-search-suggestions/);
+  assert.match(app, /Search with <b>Achernus<\\/b>/);
+  assert.match(app, /showSearchSuggestion = Boolean\\(addressFocused/);
+  assert.match(app, /!\\/\\^achernus:\\\\\\/\\\\\\//i\\.test\\(addressDraft\\.trim\\(\\)\\)/);
+  assert.match(app, /!isBrowserWebAddress\\(addressDraft\\)/);
+  assert.match(app, /onClick=\\{\\(\\) => openAchernusSearch\\(addressDraft\\.trim\\(\\)\\)\\}/);
+});
+
+test("Achernus Search routes free-text queries to a private local workspace results page", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  assert.match(app, /achernus:\\/\\/browser\\/search\\?q=/);
+  assert.match(app, /searchAchernusWorkspace\\(browserSearchQuery, tasks, dashboards\\)/);
+  assert.match(app, /browserPanel === "search"/);
+  assert.match(app, /onSelectTask\\(result\\.id\\)/);
+  assert.match(app, /navigateToDashboard\\(result\\.id\\)/);
+  assert.match(app, /does not send this query to an external search provider/);
 });
