@@ -103,7 +103,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   }, [browserMode]);
 
   const navigateToDashboard = (id: string, addHistory = true) => {
-    if (!dashboards.some((dashboard) => dashboard.id === id)) return;
+    if (!id) return;
     setSelectedId(id);
     setEditingLayout(false);
     setShowCatalog(false);
@@ -241,9 +241,28 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
   const deleteCurrent = async () => {
     if (!selectedDashboard) return;
-    const oldId = selectedDashboard.id;
-    await run(() => dashboardService.deleteDashboard(oldId));
-    setConfirmDelete(false);
+    try {
+      const oldId = selectedDashboard.id;
+      await dashboardService.deleteDashboard(oldId);
+      const rows = await dashboardService.listDashboards();
+      const fallback = rows[0] ?? null;
+      setDashboards(rows);
+      if (fallback) {
+        setSelectedId(fallback.id);
+        setWidgets(await dashboardService.listWidgets(fallback.id));
+        setHistoryIds([fallback.id]);
+        setHistoryIndex(0);
+      } else {
+        setSelectedId("");
+        setWidgets([]);
+        setHistoryIds([]);
+        setHistoryIndex(-1);
+      }
+      setConfirmDelete(false);
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete this page.");
+    }
   };
 
   return browserMode ? (
