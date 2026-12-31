@@ -113,7 +113,6 @@ function buildOverviewStats(rows: HabitRow[]): OverviewStats {
   const activeDates = new Set<string>();
   const perfectDays = new Map<string, { expected: number; completed: number }>();
   const weekdayTotals = WEEKDAYS.map((day) => ({ label: day.label, completed: 0, expected: 0, rate: 0, activity: 0 }));
-  const logCounts = new Map<string, number>();
   const activityCounts = new Map<string, number>();
   const categoryCounts = new Map<string, number>();
   const habitScores: Array<{ name: string; rate: number; completed: number; expected: number }> = [];
@@ -136,7 +135,6 @@ function buildOverviewStats(rows: HabitRow[]): OverviewStats {
       if (entry.localDate >= periodStart && entry.localDate <= row.todayDate) {
         logs30 += 1;
         activeDates.add(entry.localDate);
-        logCounts.set(entry.localDate, (logCounts.get(entry.localDate) ?? 0) + 1);
         weekdayTotals[isoWeekday(entry.localDate) - 1].activity += 1;
       }
     });
