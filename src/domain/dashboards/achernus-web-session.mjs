@@ -24,12 +24,12 @@ function decodeHtmlEntities(value) {
 }
 
 function readAttribute(tag, attribute) {
-  const match = tag.match(new RegExp("(?:^|\\\\s)" + attribute + "\\\\s*=\\\\s*(?:\\"([^\\"]*)\\"|'([^']*)'|([^\\\\s>]+))", "i"));
+  const match = tag.match(new RegExp("(?:^|\\s)" + attribute + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i"));
   return match ? decodeHtmlEntities(match[1] ?? match[2] ?? match[3] ?? "") : "";
 }
 
 function cleanText(value, maxLength = 180) {
-  return decodeHtmlEntities(String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim()).slice(0, maxLength);
+  return decodeHtmlEntities(String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()).slice(0, maxLength);
 }
 
 function safeFaviconUrl(candidate, pageUrl) {
@@ -60,17 +60,17 @@ export function parseAchernusWebMetadata(html, pageUrl) {
   if (safeUrl.status !== "ok") return { title: "", faviconUrl: "" };
   const source = typeof html === "string" ? html.slice(0, 1_500_000) : "";
 
-  const metaTags = source.match(/<meta\\b[^>]*>/gi) ?? [];
+  const metaTags = source.match(/<meta\b[^>]*>/gi) ?? [];
   const metaTitle = metaTags.map((tag) => {
     const property = (readAttribute(tag, "property") || readAttribute(tag, "name")).toLowerCase();
     return ["og:title", "twitter:title"].includes(property) ? readAttribute(tag, "content") : "";
   }).find(Boolean) ?? "";
-  const titleTag = source.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title\\s*>/i);
+  const titleTag = source.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i);
   const title = cleanText(metaTitle || titleTag?.[1] || "", 180);
 
-  const linkTags = source.match(/<link\\b[^>]*>/gi) ?? [];
+  const linkTags = source.match(/<link\b[^>]*>/gi) ?? [];
   const iconTag = linkTags.find((tag) => {
-    const rel = readAttribute(tag, "rel").toLowerCase().split(/\\s+/);
+    const rel = readAttribute(tag, "rel").toLowerCase().split(/\s+/);
     return rel.includes("icon") || (rel.includes("shortcut") && rel.includes("icon")) || rel.includes("apple-touch-icon");
   });
   const faviconUrl = iconTag
