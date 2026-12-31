@@ -30,9 +30,9 @@ test("Achernus Browser rejects insecure, unsupported, malformed, and credential-
 
 test("Achernus Browser opens web pages as separate session tabs alongside internal pages", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
-  assert.match(app, /const \[webTabs, setWebTabs\] = useState<BrowserWebTab\[]>\(\[\]\)/);
-  assert.ok(app.includes('const [selectedWebTabId, setSelectedWebTabId] = useState("");'));
-  assert.match(app, /const openWebAddress = \(value: string\)/);
+  assert.match(app, /const \[webTabs, setWebTabs\] = useState<BrowserWebTab\[]>\(\(\) =>/);
+  assert.match(app, /const \[selectedWebTabId, setSelectedWebTabId\] = useState\(\(\) =>/);
+  assert.match(app, /const openWebAddress = \(value: string, knownMetadata\?/);
   assert.ok(app.includes("const isInternalRoute = /^achernus:"));
   assert.ok(app.includes("i.test(rawAddress);"));
   assert.match(app, /webTabs\.map\(\(tab\)/);
