@@ -211,8 +211,9 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
   }
 
   async saveHabitWithScheduleRevision(habit: Habit, revision: HabitScheduleRevision): Promise<void> {
-    if (revision.habitId !== habit.id || habit.currentScheduleRevisionId !== revision.id) {
-      throw new Error("The schedule revision and habit pointer must belong to the same habit.");
+    const expectedState = habit.status === "active" ? "active" : "paused";
+    if (revision.habitId !== habit.id || habit.currentScheduleRevisionId !== revision.id || revision.state !== expectedState) {
+      throw new Error("The schedule revision, habit status and current revision pointer must agree.");
     }
     await this.db.transaction("rw", [this.db.habits, this.db.habitScheduleRevisions, this.db.syncChanges], async () => {
       if (!(await this.db.habits.get(habit.id))) throw new Error("Cannot revise a habit that no longer exists.");
@@ -280,7 +281,8 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
   }
   async getHabitEntry(id: string): Promise<HabitEntry | undefined> { return this.db.habitEntries.get(id); }
   async saveHabitEntry(entry: HabitEntry): Promise<void> {
-    await this.db.transaction("rw", [this.db.habitEntries, this.db.habitTrackingRevisions, this.db.syncChanges], async () => {
+    await this.db.transaction("rw", [this.db.habits, this.db.habitEntries, this.db.habitTrackingRevisions, this.db.syncChanges], async () => {
+      if (!(await this.db.habits.get(entry.habitId))) throw new Error("Cannot record an entry for a habit that no longer exists.");
       const revisions = await this.db.habitTrackingRevisions.where("habitId").equals(entry.habitId).toArray();
       const tracking = validateHabitEntryAgainstTracking(entry, revisions);
       const existing = await this.db.habitEntries.get(entry.id);
@@ -305,7 +307,8 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
     return (await this.db.habitExceptions.where("habitId").equals(habitId).toArray()).sort((a,b) => a.startDate.localeCompare(b.startDate));
   }
   async saveHabitException(exception: HabitException): Promise<void> {
-    await this.db.transaction("rw", [this.db.habitExceptions, this.db.syncChanges], async () => {
+    await this.db.transaction("rw", [this.db.habits, this.db.habitExceptions, this.db.syncChanges], async () => {
+      if (!(await this.db.habits.get(exception.habitId))) throw new Error("Cannot add an exception for a habit that no longer exists.");
       const existing = await this.db.habitExceptions.get(exception.id);
       if (existing && existing.habitId !== exception.habitId) throw new Error("A habit exception cannot be moved between habits.");
       const rows = await this.db.habitExceptions.where("habitId").equals(exception.habitId).toArray();
