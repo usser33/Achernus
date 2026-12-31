@@ -8,6 +8,6 @@ export function resolveHabitTrackingRevision(
   localDate: string
 ): HabitTrackingRevision;
 export function validateHabitEntryAgainstTracking(
-  entry: HabitEntry,
+  entry: Pick<HabitEntry, "habitId" | "localDate" | "trackingRevisionId" | "recordedAt" | "value" | "source" | "sourceId">,
   revisions: HabitTrackingRevision[]
 ): HabitTrackingRevision;
