@@ -652,7 +652,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   };
 
   return browserMode ? (
-    <div ref={browserShellRef} className={sidebarCollapsed ? "tw-browser-shell is-sidebar-collapsed" : "tw-browser-shell"} data-browser-theme={browserTheme} data-tab-density={tabDensity} data-close-behavior={showTabCloseButtons ? "always" : "hover"}>
+    <div ref={browserShellRef} className={sidebarCollapsed ? "tw-browser-shell is-sidebar-collapsed" : "tw-browser-shell"} data-browser-theme={browserTheme} data-tab-density={tabDensity} data-close-behavior={showTabCloseButtons ? "always" : "hover"} data-page-active={pageActive ? "true" : "false"}>
       <header className="tw-browser-toolbar" aria-label="Browser navigation">
         <button type="button" className="tw-browser-sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>◧</button>
         <div className="tw-browser-navigation">
