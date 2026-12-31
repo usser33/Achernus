@@ -3627,6 +3627,9 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-habits-exception-actions button:hover, .tw-habits-exception-action:hover { color: var(--tw-text); border-color: rgba(var(--tw-accent-rgb), .42); }
 .tw-habits-exception-actions button:disabled, .tw-habits-exception-action:disabled { cursor: wait; opacity: .5; }
 
+.tw-habits-weekday-subheading { margin-top: 16px; padding-top: 12px; color: var(--tw-text-dim); border-top: 1px solid var(--tw-border); font-size: 7px; font-weight: 750; letter-spacing: .12em; }
+.tw-habits-weekday-row.is-activity .tw-habits-weekday-track i { background: linear-gradient(90deg, rgba(96,199,160,.55), #68c99f); }
+
 /* ===== src/styles/gantt.css ===== */
 /* ===== Gantt task planning ===== */
 .tw-gantt-page { min-width: 0; }
