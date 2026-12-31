@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ObjectGraphService } from "../domain/object-graph/ObjectGraphService";
 import type { VaultGraphService, VaultGraphProgress } from "../domain/object-graph/VaultGraphService";
 import { getObjectGraphTypeLabel, layoutGraphNodes } from "../domain/object-graph/object-graph.mjs";
-import type { ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
+import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
 
@@ -11,6 +11,7 @@ interface Props {
   vaultService: VaultGraphService;
   settings: ObjectGraphSettings;
   onChangeSettings: (settings: ObjectGraphSettings) => Promise<void>;
+  onOpenNode: (node: ObjectGraphNode) => void;
 }
 
 const GRAPH_FILTERS: Array<{ value: ObjectGraphNodeType | "all"; label: string }> = [
@@ -25,7 +26,7 @@ const GRAPH_FILTERS: Array<{ value: ObjectGraphNodeType | "all"; label: string }
 
 const EMPTY_PROGRESS: VaultGraphProgress = { scannedFiles: 0, totalFiles: 0, indexedNodes: 0 };
 
-export function ObjectGraphView({ service, vaultService, settings, onChangeSettings }: Props) {
+export function ObjectGraphView({ service, vaultService, settings, onChangeSettings, onOpenNode }: Props) {
   const [nativeSnapshot, setNativeSnapshot] = useState<ObjectGraphSnapshot | null>(null);
   const [vaultSnapshot, setVaultSnapshot] = useState<ObjectGraphSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
@@ -396,6 +397,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                 <div className="tw-object-graph-inspector-row"><span>STATUS</span><strong>{selectedNode.status || "—"}</strong></div>
                 <div className="tw-object-graph-inspector-row"><span>RECORD / PATH</span><code>{selectedNode.recordId}</code></div>
                 <div className="tw-object-graph-inspector-row"><span>NAMESPACE</span><code>{selectedNode.id.split(":").slice(0, 2).join(":")}</code></div>
+                <button type="button" className="tw-object-graph-secondary tw-object-graph-open-source" onClick={() => onOpenNode(selectedNode)}>Open source object <span aria-hidden="true">↗</span></button>
               </>
             ) : <div className="tw-object-graph-inspector-empty">Select a node to inspect its source object.</div>}
             <div className="tw-object-graph-legend">{GRAPH_FILTERS.filter((item) => item.value !== "all").map((item) => <div key={item.value}><i className={`is-${item.value}`} /><span>{item.label}</span></div>)}</div>
