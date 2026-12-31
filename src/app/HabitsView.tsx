@@ -33,6 +33,14 @@ type EditorState = {
   timeZone: string;
   weekStartsOn: HabitIsoWeekday;
 };
+type HabitWeekCellState = "complete" | "missed" | "today" | "upcoming" | "flexible" | "rest" | "excused" | "skipped" | "unscheduled";
+type HabitWeekCell = {
+  date: string;
+  label: string;
+  fullLabel: string;
+  state: HabitWeekCellState;
+  entryCount: number;
+};
 type HabitRow = {
   habit: Habit;
   tracking: HabitTrackingRevision;
@@ -45,6 +53,8 @@ type HabitRow = {
   weeklyTarget: { targetCount: number; periodStart: string; periodEnd: string } | null;
   weeklyCount: number;
   weekProgress: number;
+  weekSummary: string;
+  weekDays: HabitWeekCell[];
 };
 
 const WEEKDAYS = [
@@ -97,12 +107,16 @@ export function HabitsView({ service }: Props) {
           const weeklyCount = target
             ? entries.filter((entry) => entry.localDate >= target.periodStart && entry.localDate <= target.periodEnd).length
             : 0;
+          const weekActivity = buildWeekActivity(projection, entries, weekStart, today);
           return {
             habit,
             tracking,
             schedule: definition.schedule,
             projection,
             entries,
+            weekDays: weekActivity.days,
+            weekSummary: weekActivity.summary,
+            weekProgress: weekActivity.progress,
             scheduledToday: Boolean(occurrence && occurrence.eligible),
             doneToday,
             todayProgress: tracking.config.mode === "binary"
@@ -148,12 +162,16 @@ export function HabitsView({ service }: Props) {
             const doneToday = todayEntries.length > 0 && isTargetReached(todayValue, todayEntries.length, tracking.config);
             const target = projection.weeklyTargets.find((item) => item.periodStart === weekStart && item.state === "active") ?? null;
             const weeklyCount = target ? entries.filter((entry) => entry.localDate >= target.periodStart && entry.localDate <= target.periodEnd).length : 0;
+            const weekActivity = buildWeekActivity(projection, entries, weekStart, today);
             return {
               habit, tracking, schedule: definition.schedule, projection, entries,
               scheduledToday: Boolean(occurrence && occurrence.eligible), doneToday,
               todayProgress: tracking.config.mode === "binary" ? (doneToday ? "Completed today" : "Not logged yet") : (todayEntries.length ? formatMetric(todayValue, tracking.config.unit) : "No entries today"),
               weeklyTarget: target ? { targetCount: target.targetCount, periodStart: target.periodStart, periodEnd: target.periodEnd } : null,
-              weeklyCount, weekProgress: target ? Math.min(100, Math.round(weeklyCount / target.targetCount * 100)) : 0
+              weeklyCount,
+              weekDays: weekActivity.days,
+              weekSummary: weekActivity.summary,
+              weekProgress: weekActivity.progress
             } satisfies HabitRow;
           } catch (cause) {
             console.warn("Achernus: habit could not be loaded", habit.id, cause);
@@ -399,7 +417,25 @@ export function HabitsView({ service }: Props) {
               <span className="tw-habit-icon" style={{ "--habit-color": row.habit.color } as React.CSSProperties}>{row.habit.icon}</span>
               <strong>{row.habit.name}</strong>
               <small>{scheduleLabel(row.schedule.rule)}</small>
-              <span className={row.doneToday ? "is-complete" : "is-pending"}>{row.doneToday ? "Completed today" : row.scheduledToday ? "Scheduled today" : row.weeklyTarget ? "Weekly target" : "In rotation"}</span>
+              <span className={`tw-habits-mini-status ${row.doneToday ? "is-complete" : "is-pending"}`}>{row.doneToday ? "DONE TODAY" : row.scheduledToday ? "TODAY" : row.weeklyTarget ? "WEEKLY GOAL" : "ACTIVE"}</span>
+              <span className="tw-habits-mini-week">
+                <span className="tw-habits-mini-week-head">
+                  <span>WEEKLY ACTIVITY</span>
+                  <strong>{row.weekSummary}</strong>
+                </span>
+                <span className="tw-habits-mini-week-days">
+                  {row.weekDays.map((day) => <span className={`tw-habits-mini-week-day is-${day.state}`} key={day.date} title={`${day.fullLabel} · ${day.state === "complete" ? `Completed · ${day.entryCount} log(s)` : day.state === "missed" ? "Scheduled · not completed" : day.state === "today" ? "Scheduled for today" : day.state === "upcoming" ? "Upcoming scheduled day" : day.state === "flexible" ? "Flexible day · no daily requirement" : day.state === "rest" ? "Rest day" : day.state === "excused" ? "Excused day" : day.state === "skipped" ? "Skipped" : "Not scheduled"}`}>
+                    <span>{day.label}</span>
+                    <i />
+                    <small>{day.date.slice(-2)}</small>
+                  </span>)}
+                </span>
+              </span>
+              <span className="tw-habits-mini-footer">
+                <span>WEEKLY CONSISTENCY</span>
+                <strong>{row.weekProgress}%</strong>
+              </span>
+              <span className="tw-habits-mini-progress"><i style={{ width: `${row.weekProgress}%` }} /></span>
             </button>)}</div> : <HabitEmpty title="Your habit system starts here" detail="Create your first habit to begin building a consistent rhythm." onCreate={openCreate} />}
           </section>
         </>
@@ -741,6 +777,63 @@ function startOfWeek(dateKey: string, weekStartsOn: HabitIsoWeekday): string {
 function laterDate(...values: string[]): string {
   const ordered = values.sort();
   return ordered[ordered.length - 1] ?? dateInTimeZone("UTC");
+}
+
+function buildWeekActivity(
+  projection: HabitScheduleProjection,
+  entries: Array<{ id: string; localDate: string; recordedAt: number; value: number | null }>,
+  weekStart: string,
+  today: string
+): { days: HabitWeekCell[]; summary: string; progress: number } {
+  const weeklyTarget = projection.weeklyTargets.find((target) => target.periodStart === weekStart);
+  const entriesByDate = new Map<string, number>();
+  for (const entry of entries) entriesByDate.set(entry.localDate, (entriesByDate.get(entry.localDate) ?? 0) + 1);
+  const loggedDates = new Set(entriesByDate.keys());
+  const scheduledOccurrences = projection.dailyOccurrences.filter((occurrence) => occurrence.state === "scheduled");
+  const completedScheduledDays = scheduledOccurrences.filter((occurrence) => loggedDates.has(occurrence.localDate)).length;
+
+  const days = Array.from({ length: 7 }, (_, index): HabitWeekCell => {
+    const date = addDays(weekStart, index);
+    const weekday = WEEKDAYS.find((item) => item.value === isoWeekday(date));
+    const occurrence = projection.dailyOccurrences.find((item) => item.localDate === date);
+    const entryCount = entriesByDate.get(date) ?? 0;
+    let state: HabitWeekCellState;
+
+    if (entryCount > 0) state = "complete";
+    else if (occurrence?.state === "rest" || weeklyTarget?.state === "rest") state = "rest";
+    else if (occurrence?.state === "excused" || weeklyTarget?.state === "excused") state = "excused";
+    else if (occurrence?.state === "skipped" || weeklyTarget?.state === "skipped") state = "skipped";
+    else if (weeklyTarget?.state === "active") state = "flexible";
+    else if (occurrence?.state === "scheduled") state = date < today ? "missed" : date === today ? "today" : "upcoming";
+    else state = "unscheduled";
+
+    return {
+      date,
+      label: weekday?.label ?? "",
+      fullLabel: `${weekday?.full ?? "Day"} · ${date}`,
+      state,
+      entryCount
+    };
+  });
+
+  if (weeklyTarget?.state === "active") {
+    const targetEntries = entries.filter((entry) => entry.localDate >= weeklyTarget.periodStart && entry.localDate <= weeklyTarget.periodEnd).length;
+    return {
+      days,
+      summary: `${targetEntries} / ${weeklyTarget.targetCount} sessions`,
+      progress: Math.min(100, Math.round(targetEntries / weeklyTarget.targetCount * 100))
+    };
+  }
+
+  if (scheduledOccurrences.length) {
+    return {
+      days,
+      summary: `${completedScheduledDays} / ${scheduledOccurrences.length} days`,
+      progress: Math.round(completedScheduledDays / scheduledOccurrences.length * 100)
+    };
+  }
+
+  return { days, summary: entries.length ? `${entries.length} logs this week` : "No scheduled sessions", progress: 0 };
 }
 
 function formatLongDate(date: Date): string {
