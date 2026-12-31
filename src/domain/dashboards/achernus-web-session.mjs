@@ -24,8 +24,7 @@ function decodeHtmlEntities(value) {
 }
 
 function readAttribute(tag, attribute) {
-  const escaped = attribute.replace(/[.*+?^\u0024{}()|[\]\\]/g, "\\$&");
-  const match = tag.match(new RegExp(`(?:^|\\s)${escaped}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
+  const match = tag.match(new RegExp("(?:^|\\\\s)" + attribute + "\\\\s*=\\\\s*(?:\\"([^\\"]*)\\"|'([^']*)'|([^\\\\s>]+))", "i"));
   return match ? decodeHtmlEntities(match[1] ?? match[2] ?? match[3] ?? "") : "";
 }
 
@@ -46,7 +45,7 @@ function safeFaviconUrl(candidate, pageUrl) {
 export function getAchernusFallbackFaviconUrl(pageUrl) {
   try {
     const parsed = new URL(pageUrl);
-    return parsed.protocol === "https:" ? `${parsed.origin}/favicon.ico` : "";
+    return parsed.protocol === "https:" ? parsed.origin + "/favicon.ico" : "";
   } catch {
     return "";
   }
@@ -72,7 +71,7 @@ export function parseAchernusWebMetadata(html, pageUrl) {
   const linkTags = source.match(/<link\\b[^>]*>/gi) ?? [];
   const iconTag = linkTags.find((tag) => {
     const rel = readAttribute(tag, "rel").toLowerCase().split(/\\s+/);
-    return rel.includes("icon") || rel.includes("shortcut") || rel.includes("apple-touch-icon");
+    return rel.includes("icon") || (rel.includes("shortcut") && rel.includes("icon")) || rel.includes("apple-touch-icon");
   });
   const faviconUrl = iconTag
     ? safeFaviconUrl(readAttribute(iconTag, "href"), safeUrl.url)
@@ -116,7 +115,7 @@ export function restoreAchernusWebHistory(value) {
     const current = byUrl.get(normalized.url);
     if (!current || visitedAt > current.visitedAt) {
       byUrl.set(normalized.url, {
-        id: typeof entry.id === "string" ? entry.id.slice(0, 120) : `${normalized.url}|${visitedAt}`,
+        id: typeof entry.id === "string" ? entry.id.slice(0, 120) : normalized.url + "|" + visitedAt,
         url: normalized.url,
         title: cleanText(entry.title || normalized.host, 180) || normalized.host,
         faviconUrl: safeFaviconUrl(entry.faviconUrl || "", normalized.url) || getAchernusFallbackFaviconUrl(normalized.url),
@@ -134,7 +133,7 @@ export function addAchernusWebHistory(history, tab, visitedAt = Date.now()) {
   const normalized = normalizeAchernusWebUrl(tab.url);
   if (normalized.status !== "ok") return restoreAchernusWebHistory(history);
   const record = {
-    id: `${normalized.url}|${visitedAt}`,
+    id: normalized.url + "|" + visitedAt,
     url: normalized.url,
     title: cleanText(tab.title || normalized.host, 180) || normalized.host,
     faviconUrl: safeFaviconUrl(tab.faviconUrl || "", normalized.url) || getAchernusFallbackFaviconUrl(normalized.url),
