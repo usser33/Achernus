@@ -1,0 +1,390 @@
+/* ==========================================================================
+   ACHERNUS SKIN: WHITE AMOLED
+   Clean white canvas, soft porcelain surfaces and high-contrast graphite text.
+   This is a presentation layer only; workspace structure and data remain intact.
+   ========================================================================== */
+
+.tw-root[data-skin="white-amoled"] {
+  --tw-bg: #ffffff !important;
+  --tw-sidebar: #fafafa !important;
+  --tw-surface-deep: #ffffff !important;
+  --tw-surface: #f7f7f8 !important;
+  --tw-surface-raised: #f0f0f2 !important;
+  --tw-surface-hover: #e8e8eb !important;
+  --tw-border: rgba(24, 26, 31, .12) !important;
+  --tw-border-strong: rgba(24, 26, 31, .22) !important;
+  --tw-text: #17191e !important;
+  --tw-text-muted: #565b65 !important;
+  --tw-text-dim: #80858e !important;
+  --tw-accent: #292c32 !important;
+  --tw-accent-rgb: 41, 44, 50 !important;
+  --tw-accent-soft: rgba(41, 44, 50, .09) !important;
+  --tw-accent-light: #17191e !important;
+  --tw-accent-deep: #555a63 !important;
+  --tw-accent-contrast: #ffffff !important;
+  --tw-accent-border: rgba(41, 44, 50, .24) !important;
+  --tw-shadow: 0 12px 34px rgba(25, 28, 35, .075) !important;
+  color-scheme: light;
+  color: #17191e !important;
+  background: #ffffff !important;
+}
+
+/* The white identity is intentionally clean and does not layer dark artwork. */
+.tw-root[data-skin="white-amoled"] .tw-custom-background,
+.tw-root[data-skin="white-amoled"] .tw-skin-atmosphere {
+  display: none !important;
+}
+
+.tw-root[data-skin="white-amoled"] .tw-sidebar,
+.tw-root[data-skin="white-amoled"] .tw-main,
+.tw-root[data-skin="white-amoled"] .tw-canvas,
+.tw-root[data-skin="white-amoled"] .tw-topbar,
+.tw-root[data-skin="white-amoled"] .tw-inspector,
+.tw-root[data-skin="white-amoled"] .tw-brand,
+.tw-root[data-skin="white-amoled"] .tw-sidebar-footer {
+  color: var(--tw-text) !important;
+  background: #ffffff !important;
+  border-color: var(--tw-border) !important;
+  box-shadow: none;
+}
+
+/* Core cards and module surfaces. */
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-stat-card,
+  .tw-panel,
+  .tw-placeholder-card,
+  .tw-editor-section,
+  .tw-welcome-panel,
+  .tw-today-progress-card,
+  .tw-prime-stat-card,
+  .tw-prime-project-panel,
+  .tw-quick-actions-panel,
+  .tw-task-status-panel,
+  .tw-aura-card,
+  .tw-project-task-toolbar,
+  .tw-column-picker,
+  .tw-task-table-wrap,
+  .tw-task-data-card,
+  .tw-task-filter-panel,
+  .tw-task-savedviews-row,
+  .tw-save-view-inline,
+  .tw-gantt-panel,
+  .tw-calendar-panel,
+  .tw-telemetry-dock,
+  .tw-mission-gauge-panel,
+  .tw-day-inspector,
+  .tw-appearance-section,
+  .tw-appearance-skin-card,
+  .tw-appearance-preset,
+  .tw-appearance-color-control,
+  .tw-habit-panel,
+  .tw-habit-card,
+  .tw-habit-history-panel,
+  .tw-habit-analytics-card,
+  .tw-daily-timeline-panel,
+  .tw-daily-timeline-event,
+  .tw-browser-settings-card
+) {
+  color: var(--tw-text);
+  background-color: #ffffff !important;
+  background-image: none;
+  border-color: var(--tw-border) !important;
+  box-shadow: 0 4px 18px rgba(20, 23, 30, .035);
+}
+
+/* Secondary surfaces retain gentle separation without returning to dark panels. */
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-task-filter-panel,
+  .tw-column-picker,
+  .tw-task-savedviews-row,
+  .tw-calendar-grid,
+  .tw-calendar-day,
+  .tw-gantt-grid,
+  .tw-gantt-row,
+  .tw-telemetry-dock,
+  .tw-telemetry-stack,
+  .tw-mission-gauge-panel,
+  .tw-telemetry-day-inspector,
+  .tw-habit-history-panel,
+  .tw-daily-timeline-panel
+) {
+  background-color: #f7f7f8 !important;
+  border-color: var(--tw-border) !important;
+}
+
+/* Overview and welcome surfaces use bright neutral glass. */
+.tw-root[data-skin="white-amoled"] .tw-welcome-panel,
+.tw-root[data-skin="white-amoled"] .tw-prime-stat-card,
+.tw-root[data-skin="white-amoled"] .tw-prime-project-panel,
+.tw-root[data-skin="white-amoled"] .tw-quick-actions-panel,
+.tw-root[data-skin="white-amoled"] .tw-task-status-panel,
+.tw-root[data-skin="white-amoled"] .tw-aura-card {
+  color: #17191e !important;
+  background: #ffffff !important;
+  border-color: rgba(24, 26, 31, .12) !important;
+}
+.tw-root[data-skin="white-amoled"] .tw-welcome-panel::before,
+.tw-root[data-skin="white-amoled"] .tw-welcome-panel::after,
+.tw-root[data-skin="white-amoled"] .tw-prime-stat-card::before {
+  opacity: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Navigation and selected states. */
+.tw-root[data-skin="white-amoled"] .tw-nav-item {
+  color: #555b65;
+  background: transparent;
+  border-color: transparent;
+}
+.tw-root[data-skin="white-amoled"] .tw-nav-item:hover,
+.tw-root[data-skin="white-amoled"] .tw-nav-item.is-active {
+  color: #15171c;
+  background: #f0f0f2;
+  border-color: rgba(24, 26, 31, .12);
+  box-shadow: inset 2px 0 0 #25282e;
+}
+.tw-root[data-skin="white-amoled"] .tw-nav-glyph,
+.tw-root[data-skin="white-amoled"] .tw-sidebar-section-label {
+  color: #666c75;
+}
+.tw-root[data-skin="white-amoled"] .tw-sidebar-task-progress,
+.tw-root[data-skin="white-amoled"] .tw-topbar .tw-icon-button,
+.tw-root[data-skin="white-amoled"] .tw-secondary-button,
+.tw-root[data-skin="white-amoled"] .tw-appearance-skin-apply {
+  color: #25282e;
+  background: #f1f1f3;
+  border-color: rgba(24, 26, 31, .17);
+  box-shadow: none;
+}
+
+/* Inputs, search, quick note and editable fields. */
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-search,
+  .tw-topbar-search,
+  .tw-topbar-quick-note,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  textarea,
+  select
+) {
+  color: #202329;
+  background-color: #ffffff;
+  border-color: rgba(24, 26, 31, .17);
+}
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-search,
+  .tw-topbar-search,
+  .tw-topbar-quick-note,
+  input,
+  textarea,
+  select
+):focus,
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-search,
+  .tw-topbar-search,
+  .tw-topbar-quick-note
+):focus-within {
+  border-color: rgba(41, 44, 50, .55) !important;
+  box-shadow: 0 0 0 2px rgba(41, 44, 50, .075) !important;
+}
+.tw-root[data-skin="white-amoled"] input::placeholder,
+.tw-root[data-skin="white-amoled"] textarea::placeholder {
+  color: #92969d;
+}
+
+/* Buttons keep semantic green, amber and red states; neutral controls become graphite. */
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-icon-button,
+  .tw-secondary-button,
+  .tw-topbar-icon-button,
+  .tw-task-toolbar-button,
+  .tw-calendar-toolbar button,
+  .tw-gantt-toolbar button
+) {
+  color: #343840;
+  background: #f3f3f5;
+  border-color: rgba(24, 26, 31, .14);
+}
+.tw-root[data-skin="white-amoled"] :focus-visible {
+  outline-color: #41454d;
+}
+.tw-root[data-skin="white-amoled"] .tw-primary-button {
+  color: #ffffff;
+  background: #25282e;
+  border-color: #25282e;
+}
+.tw-root[data-skin="white-amoled"] .tw-primary-button:hover:not(:disabled) {
+  background: #3a3e46;
+  border-color: #3a3e46;
+}
+
+/* Tables, task rows, calendars and timelines. */
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-task-row,
+  .tw-task-data-table th,
+  .tw-task-group-row td,
+  .tw-task-table-toolbar,
+  .tw-project-task-toolbar,
+  .tw-column-picker,
+  .tw-task-filter-panel,
+  .tw-calendar-grid,
+  .tw-calendar-day,
+  .tw-gantt-grid,
+  .tw-gantt-row,
+  .tw-daily-timeline-grid,
+  .tw-daily-timeline-hour,
+  .tw-daily-timeline-day
+) {
+  color: #24272d;
+  background-color: #ffffff;
+  border-color: var(--tw-border);
+}
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-task-row:hover,
+  .tw-task-data-table tbody tr:not(.tw-task-group-row):hover td,
+  .tw-calendar-day:hover,
+  .tw-daily-timeline-event:hover
+) {
+  background-color: #f1f1f3;
+}
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-task-data-table th,
+  .tw-task-group-row td
+) {
+  color: #555b65;
+  background-color: #f5f5f6;
+}
+
+/* Typography that was intentionally hard-coded for dark surfaces. */
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-panel-heading h2,
+  .tw-panel-heading h3,
+  .tw-section-title,
+  .tw-widget-title,
+  .tw-document-heading h1,
+  .tw-page-heading h1,
+  .tw-task-title,
+  .tw-task-data-table td,
+  .tw-calendar-day-number,
+  .tw-gantt-row-label,
+  .tw-habit-title,
+  .tw-daily-timeline-title
+) {
+  color: #202329 !important;
+  text-shadow: none !important;
+}
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-panel-heading p,
+  .tw-section-description,
+  .tw-task-description,
+  .tw-calendar-muted,
+  .tw-gantt-muted,
+  .tw-habit-description,
+  .tw-daily-timeline-muted
+) {
+  color: #646a74 !important;
+}
+
+/* Floating modules, telemetry and modal surfaces. */
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-composer,
+  .tw-quick-launcher,
+  .tw-topbar-popover,
+  .tw-inline-tags-popover,
+  .tw-project-dialog,
+  .tw-general-note-dialog,
+  .tw-time-log-modal,
+  .tw-pomodoro-panel,
+  .tw-pomodoro-ring-inner,
+  .tw-telemetry-dock,
+  .tw-telemetry-stack,
+  .tw-mission-gauge-panel,
+  .tw-telemetry-day-inspector
+) {
+  color: #202329 !important;
+  background: #ffffff !important;
+  border-color: rgba(24, 26, 31, .14) !important;
+  box-shadow: 0 14px 36px rgba(20, 23, 30, .08) !important;
+}
+.tw-root[data-skin="white-amoled"] .tw-modal-backdrop,
+.tw-root[data-skin="white-amoled"] .tw-quick-launcher-backdrop {
+  background: rgba(27, 30, 36, .28);
+  backdrop-filter: blur(5px);
+}
+.tw-root[data-skin="white-amoled"] .tw-telemetry-dock {
+  --tw-telemetry-panel: #ffffff;
+  --tw-telemetry-panel-raised: #f3f3f5;
+  --tw-telemetry-line: rgba(24, 26, 31, .13);
+}
+
+/* Keep dashboards, Kanban and other modules from inheriting dark gradient cards. */
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-kanban-column,
+  .tw-kanban-card,
+  .tw-board-column-add,
+  .tw-project-card,
+  .tw-project-overview-card,
+  .tw-goal-card,
+  .tw-milestone-card,
+  .tw-crm-card,
+  .tw-note-card,
+  .tw-habit-card,
+  .tw-habit-row,
+  .tw-daily-timeline-event
+) {
+  color: #202329;
+  background: #ffffff !important;
+  background-image: none !important;
+  border-color: rgba(24, 26, 31, .13) !important;
+  box-shadow: 0 3px 14px rgba(20, 23, 30, .045);
+}
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-kanban-column-head,
+  .tw-kanban-column-body,
+  .tw-task-filter-panel,
+  .tw-browser-settings-card
+) {
+  border-color: rgba(24, 26, 31, .11);
+}
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-kanban-card > strong,
+  .tw-kanban-column-title strong,
+  .tw-project-task-row,
+  .tw-goal-card strong,
+  .tw-note-card strong
+) { color: #202329 !important; }
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-kanban-card > p,
+  .tw-kanban-empty,
+  .tw-board-column-add > p
+) { color: #646a74 !important; }
+
+/* Pomodoro in the normal Time Tracking view follows the same light palette. */
+.tw-root[data-skin="white-amoled"] .tw-pomodoro-console,
+.tw-root[data-skin="white-amoled"] .tw-pomodoro-forest,
+.tw-root[data-skin="white-amoled"] .tw-pomodoro-panel,
+.tw-root[data-skin="white-amoled"] .tw-pomodoro-setup,
+.tw-root[data-skin="white-amoled"] .tw-pomodoro-session-status {
+  color: #202329 !important;
+  background: #ffffff !important;
+  border-color: rgba(24, 26, 31, .13) !important;
+  box-shadow: none;
+}
+.tw-root[data-skin="white-amoled"] .tw-pomodoro-ring-inner {
+  color: #202329 !important;
+  background: #ffffff !important;
+}
+.tw-root[data-skin="white-amoled"] .tw-pomodoro-eyebrow,
+.tw-root[data-skin="white-amoled"] .tw-pomodoro-forest-heading,
+.tw-root[data-skin="white-amoled"] .tw-pomodoro-forest-stats {
+  color: #646a74 !important;
+}
+
+/* Preserve semantic colors in statuses, priorities and chart series. */
+.tw-root[data-skin="white-amoled"] .tw-appearance-skin-selected,
+.tw-root[data-skin="white-amoled"] .tw-panel-symbol,
+.tw-root[data-skin="white-amoled"] .tw-nav-item.is-active .tw-nav-glyph {
+  color: #25282e;
+}
+.tw-root[data-skin="white-amoled"] :is(.tw-status-badge,.tw-priority-dot,.tw-chart-series,.tw-progress-fill) {
+  /* Their inline semantic colors remain authoritative. */
+}
