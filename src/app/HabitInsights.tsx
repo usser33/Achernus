@@ -92,6 +92,8 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
     return makeDateRange(start, end);
   }, [period, customRange, customStart, mode]);
 
+  const metrics = useMemo(() => visibleRows.map((row) => ({ row, metrics: calculateMetrics(row, period, customRange ? customStart : undefined) })), [visibleRows, period, customRange, customStart]);
+
   if (mode === "history") {
     return <HistoryView
       rows={visibleRows}
@@ -265,17 +267,13 @@ function calculateMetrics(row: InsightRow, period: PeriodDays, customStart?: str
     if (done) weekday[index].completed += 1;
   });
   const completedPeriods = row.projection.weeklyTargets.filter((target) =>
-    target.state === "active" && target.periodEnd <= row.today && target.periodEnd >= startDate
+    target.state === "active" && target.periodEnd <= row.today && target.periodStart >= startDate
   );
   completedPeriods.forEach((target) => {
     expected += 1;
     const sessions = row.entries.filter((entry) => entry.localDate >= target.periodStart && entry.localDate <= target.periodEnd).length;
     const done = sessions >= target.targetCount;
     if (done) completed += 1;
-    const index = isoWeekday(target.periodEnd) - 1;
-    weekday[index].day = WEEKDAYS[index];
-    weekday[index].expected += 1;
-    if (done) weekday[index].completed += 1;
   });
   weekday.forEach((item) => { item.rate = item.expected ? Math.round(item.completed / item.expected * 100) : 0; });
   const current = row.projection.weeklyTargets.find((target) => target.state === "active" && target.periodStart <= row.today && target.periodEnd >= row.today);
