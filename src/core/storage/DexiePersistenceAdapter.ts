@@ -988,7 +988,8 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       this.db.activityLog, this.db.syncChanges, this.db.taskSequences, this.db.projectGoals, this.db.projectMilestones,
       this.db.projectCrmRecords, this.db.projectCrmActivities, this.db.projectFields, this.db.projectMetrics,
       this.db.projectTeamMembers, this.db.projectTaskTypes, this.db.projectNotes,
-      this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals
+      this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals,
+      this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.habitEntries, this.db.habitExceptions
     ], async () => {
       await Promise.all([
         this.db.tasks.clear(), this.db.projects.clear(), this.db.boards.clear(), this.db.tags.clear(), this.db.taskTags.clear(),
