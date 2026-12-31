@@ -24,6 +24,26 @@ import { getAchernusPageAddress, getAchernusPageSlug, resolveAchernusPageAddress
 
 type BrowserPanel = "settings" | "plugins" | "history" | "search" | null;
 
+type BrowserSettingsSection = "general" | "appearance" | "tabs";
+
+const BROWSER_SETTINGS_NAV = [
+  { id: "general", label: "General", glyph: "⚙", locked: false },
+  { id: "appearance", label: "Appearance", glyph: "◐", locked: false },
+  { id: "tabs", label: "Tabs", glyph: "▣", locked: false },
+  { id: "containers", label: "Containers", glyph: "▧", locked: true },
+  { id: "links", label: "Links", glyph: "↗", locked: true },
+  { id: "search", label: "Search", glyph: "⌕", locked: true },
+  { id: "language", label: "Language", glyph: "文", locked: true },
+  { id: "shortcuts", label: "Shortcuts", glyph: "⌘", locked: true },
+  { id: "integrations", label: "Integrations", glyph: "✧", locked: true },
+  { id: "advanced", label: "Advanced", glyph: "☷", locked: true },
+  { id: "privacy", label: "Privacy & Security", glyph: "♧", locked: true },
+  { id: "passwords", label: "Passwords & Autofill", glyph: "⚿", locked: true },
+  { id: "permissions", label: "Permissions", glyph: "◉", locked: true },
+  { id: "accessibility", label: "Accessibility", glyph: "◎", locked: true }
+] as const;
+
+
 interface BrowserSearchResult {
   kind: "task" | "page";
   id: string;
@@ -188,6 +208,8 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   });
   const [showSavedPages, setShowSavedPages] = useState(false);
   const [browserPanel, setBrowserPanel] = useState<BrowserPanel>(null);
+  const [browserSettingsSection, setBrowserSettingsSection] = useState<BrowserSettingsSection>("general");
+  const [browserSettingsFilter, setBrowserSettingsFilter] = useState("");
   const [browserTheme, setBrowserTheme] = useState<BrowserTheme>(() => {
     if (typeof window === "undefined") return "obsidian";
     try {
@@ -288,6 +310,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const pageActive = Boolean(selectedDashboard && !browserPanel);
   const browserSearchResults = useMemo(() => searchAchernusWorkspace(browserSearchQuery, tasks, dashboards), [browserSearchQuery, tasks, dashboards]);
   const showSearchSuggestion = Boolean(addressFocused && addressDraft.trim() && !/^achernus:\/\//i.test(addressDraft.trim()) && !isBrowserWebAddress(addressDraft));
+  const visibleBrowserSettings = useMemo(() => BROWSER_SETTINGS_NAV.filter((item) => !browserSettingsFilter.trim() || item.label.toLocaleLowerCase().includes(browserSettingsFilter.trim().toLocaleLowerCase())), [browserSettingsFilter]);
   const activeTasks = useMemo(() => tasks.filter((task) => task.archivedAt === null && !statuses.some((status) => status.id === task.status && status.isCompleted) && task.status !== "cancelled"), [tasks, statuses]);
 
   useEffect(() => { setAddressDraft(browserPanel || selectedId || selectedWebTabId ? selectedAddress : ""); }, [selectedAddress, selectedId, selectedWebTabId, browserPanel]);
@@ -587,6 +610,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   };
 
   const openBrowserPanel = (panel: Exclude<BrowserPanel, null>) => {
+    if (panel === "settings") { setBrowserSettingsSection("general"); setBrowserSettingsFilter(""); }
     setShowBrowserMenu(false);
     setSelectedWebTabId("");
     setBrowserPanel(panel);
@@ -597,6 +621,15 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setRenaming(false);
     setConfirmDelete(false);
     setError(null);
+  };
+
+  const selectBrowserTheme = (theme: BrowserTheme) => {
+    setBrowserTheme(theme);
+    try {
+      window.localStorage.setItem("achernus.browser.theme.v1", theme);
+    } catch {
+      // The selected theme still applies to this session when storage is unavailable.
+    }
   };
 
   const toggleBrowserPlugin = (id: string) => {
@@ -863,7 +896,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
       <main className="tw-browser-main">
 
-        <div className={selectedWebTab && !browserPanel ? "tw-browser-viewport is-web-view" : selectedDashboard || browserPanel ? "tw-browser-viewport" : "tw-browser-viewport is-empty"}>
+        <div className={browserPanel === "settings" ? "tw-browser-viewport is-settings-view" : selectedWebTab && !browserPanel ? "tw-browser-viewport is-web-view" : selectedDashboard || browserPanel ? "tw-browser-viewport" : "tw-browser-viewport is-empty"}>
           {error && <div className="tw-error" role="alert">{error}<button type="button" className="tw-error-dismiss" onClick={() => setError(null)}>Dismiss</button></div>}
           {selectedWebTab && !browserPanel && <section className="tw-browser-web-view" aria-label="External web page">
             <div className="tw-browser-web-meta">
@@ -959,25 +992,98 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             <p className="tw-browser-search-privacy">Achernus Search runs locally against your workspace data. It does not send this query to an external search provider.</p>
           </section>}
           {browserPanel === "settings" && <section className="tw-browser-utility-view tw-browser-settings-view">
-            <header className="tw-browser-utility-heading"><span className="tw-eyebrow">ACHERNUS BROWSER / PREFERENCES</span><h1>Settings</h1><p>Personalize the browser environment without changing Achernus or your Obsidian theme.</p></header>
-            <section className="tw-browser-settings-section">
-              <div className="tw-browser-settings-section-title"><div><h2>Appearance</h2><p>Choose a color atmosphere for the browser shell.</p></div><span>THEME</span></div>
-              <div className="tw-browser-theme-grid">
-                {BROWSER_THEMES.map((theme) => <button type="button" key={theme.id} className={browserTheme === theme.id ? "tw-browser-theme-option is-selected" : "tw-browser-theme-option"} data-theme-preview={theme.id} onClick={() => setBrowserTheme(theme.id)} aria-pressed={browserTheme === theme.id}>
-                  <span className="tw-browser-theme-preview"><i/><i/><i/></span><strong>{theme.name}</strong><small>{theme.description}</small>{browserTheme === theme.id && <em>✓ ACTIVE</em>}
-                </button>)}
+            <div className="tw-browser-settings-shell">
+              <aside className="tw-browser-settings-sidebar" aria-label="Browser settings navigation">
+                <div className="tw-browser-settings-brand">
+                  <span>ACHERNUS / BROWSER</span>
+                  <strong>Settings</strong>
+                </div>
+                <label className="tw-browser-settings-search">
+                  <span>⌕</span>
+                  <input value={browserSettingsFilter} onChange={(event) => setBrowserSettingsFilter(event.target.value)} placeholder="Search" aria-label="Search settings"/>
+                  {browserSettingsFilter && <button type="button" onClick={() => setBrowserSettingsFilter("")} aria-label="Clear settings search">×</button>}
+                </label>
+                <nav className="tw-browser-settings-nav" aria-label="Settings sections">
+                  {visibleBrowserSettings.map((item, index) => <React.Fragment key={item.id}>
+                    {item.id === "privacy" && <div className="tw-browser-settings-nav-divider"/>}
+                    <button type="button"
+                      className={!item.locked && browserSettingsSection === item.id ? "is-active" : item.locked ? "is-locked" : ""}
+                      onClick={() => { if (!item.locked) setBrowserSettingsSection(item.id); }}
+                      disabled={item.locked}
+                      aria-disabled={item.locked}
+                      aria-current={!item.locked && browserSettingsSection === item.id ? "page" : undefined}
+                      title={item.locked ? "Locked · planned for a future version" : item.label}>
+                      <span className="tw-browser-settings-nav-icon">{item.glyph}</span>
+                      <span className="tw-browser-settings-nav-label">{item.label}</span>
+                      {item.locked && <span className="tw-browser-settings-lock" aria-label="Locked">⌑</span>}
+                    </button>
+                  </React.Fragment>)}
+                  {!visibleBrowserSettings.length && <div className="tw-browser-settings-no-results">No settings found.</div>}
+                </nav>
+                <div className="tw-browser-settings-sidebar-footer"><span className="tw-browser-settings-status-dot"/> BROWSER CORE <small>LOCAL PROFILE</small></div>
+              </aside>
+
+              <div className="tw-browser-settings-content">
+                <header className="tw-browser-settings-page-header">
+                  <div>
+                    <span className="tw-eyebrow">ACHERNUS BROWSER / PREFERENCES</span>
+                    <h1>{browserSettingsSection === "general" ? "General" : browserSettingsSection === "appearance" ? "Appearance" : "Tabs"}</h1>
+                    <p>{browserSettingsSection === "general" ? "Your browser environment and local session." : browserSettingsSection === "appearance" ? "Make the browser shell feel like your own." : "Control how pages appear and behave in the sidebar."}</p>
+                  </div>
+                  <button type="button" className="tw-browser-settings-close" onClick={() => setBrowserPanel(null)} aria-label="Close settings" title="Close settings">×</button>
+                </header>
+
+                {browserSettingsSection === "general" && <div className="tw-browser-settings-page-body">
+                  <section className="tw-browser-settings-card">
+                    <div className="tw-browser-settings-card-heading"><span className="tw-browser-settings-card-icon">◐</span><div><strong>Browser appearance</strong><small>Current theme · {BROWSER_THEMES.find((theme) => theme.id === browserTheme)?.name ?? "Obsidian"}</small></div><button type="button" onClick={() => setBrowserSettingsSection("appearance")}>Customize</button></div>
+                    <p>Change the colors and atmosphere of Achernus Browser without changing your global Obsidian theme.</p>
+                  </section>
+                  <div className="tw-browser-settings-section-heading"><h2>Startup & session</h2><span>LOCAL SESSION</span></div>
+                  <section className="tw-browser-settings-card tw-browser-settings-info-card">
+                    <div><strong>Restore previous tabs</strong><small>Open web tabs are restored automatically when you return to Achernus Browser.</small></div>
+                    <span className="tw-browser-settings-state is-on">ON</span>
+                  </section>
+                  <section className="tw-browser-settings-card tw-browser-settings-info-card">
+                    <div><strong>Local workspace data</strong><small>Search history, pins and browser preferences stay in this device's local storage.</small></div>
+                    <span className="tw-browser-settings-state">LOCAL</span>
+                  </section>
+                  <div className="tw-browser-settings-footnote">Achernus Browser settings are independent from the global Achernus appearance settings.</div>
+                </div>}
+
+                {browserSettingsSection === "appearance" && <div className="tw-browser-settings-page-body">
+                  <div className="tw-browser-settings-section-heading"><h2>Browser theme</h2><span>4 PRESETS</span></div>
+                  <p className="tw-browser-settings-description">Choose a visual palette for the toolbar, sidebar, pins and browser surfaces.</p>
+                  <div className="tw-browser-theme-grid">
+                    {BROWSER_THEMES.map((theme) => <button type="button" key={theme.id}
+                      className={browserTheme === theme.id ? "tw-browser-theme-option is-selected" : "tw-browser-theme-option"}
+                      data-theme-preview={theme.id}
+                      onClick={() => selectBrowserTheme(theme.id)}
+                      aria-pressed={browserTheme === theme.id}>
+                      <span className="tw-browser-theme-preview"><i/><i/><i/></span>
+                      <span className="tw-browser-theme-choice-heading"><strong>{theme.name}</strong>{browserTheme === theme.id && <em>✓ ACTIVE</em>}</span>
+                      <small>{theme.description}</small>
+                    </button>)}
+                  </div>
+                  <div className="tw-browser-settings-footnote">Theme changes apply immediately and are saved on this device.</div>
+                </div>}
+
+                {browserSettingsSection === "tabs" && <div className="tw-browser-settings-page-body">
+                  <div className="tw-browser-settings-section-heading"><h2>Sidebar tabs</h2><span>{openTabs.length + webTabs.length} OPEN</span></div>
+                  <div className="tw-browser-settings-card tw-browser-settings-control-row">
+                    <div><strong>Tab density</strong><small>Choose how much vertical space each open tab uses.</small></div>
+                    <div className="tw-browser-choice-group">
+                      <button type="button" className={tabDensity === "compact" ? "is-selected" : ""} onClick={() => setTabDensity("compact")} aria-pressed={tabDensity === "compact"}>Compact</button>
+                      <button type="button" className={tabDensity === "comfortable" ? "is-selected" : ""} onClick={() => setTabDensity("comfortable")} aria-pressed={tabDensity === "comfortable"}>Comfortable</button>
+                    </div>
+                  </div>
+                  <div className="tw-browser-settings-card tw-browser-settings-control-row">
+                    <div><strong>Tab close controls</strong><small>Show the close button always, or only when hovering a tab.</small></div>
+                    <button type="button" className="tw-browser-setting-toggle" onClick={() => setShowTabCloseButtons((value) => !value)} aria-pressed={showTabCloseButtons}>{showTabCloseButtons ? "Always visible" : "On hover"}</button>
+                  </div>
+                  <div className="tw-browser-settings-footnote">Pinned pages are shortcuts. Open tabs remain separate and can be closed independently.</div>
+                </div>}
               </div>
-            </section>
-            <section className="tw-browser-settings-section">
-              <div className="tw-browser-settings-section-title"><div><h2>Tabs</h2><p>Adjust how open pages behave in the sidebar.</p></div><span>SIDEBAR</span></div>
-              <div className="tw-browser-setting-row"><div><strong>Tab density</strong><small>Control the vertical space used by each open tab.</small></div><div className="tw-browser-choice-group"><button type="button" className={tabDensity === "compact" ? "is-selected" : ""} onClick={() => setTabDensity("compact")} aria-pressed={tabDensity === "compact"}>Compact</button><button type="button" className={tabDensity === "comfortable" ? "is-selected" : ""} onClick={() => setTabDensity("comfortable")} aria-pressed={tabDensity === "comfortable"}>Comfortable</button></div></div>
-              <div className="tw-browser-setting-row"><div><strong>Tab close controls</strong><small>Keep the close button visible, or show it only when hovering a tab.</small></div><button type="button" className="tw-browser-setting-toggle" onClick={() => setShowTabCloseButtons((value) => !value)} aria-pressed={showTabCloseButtons}>{showTabCloseButtons ? "Always visible" : "On hover"}</button></div>
-            </section>
-            <section className="tw-browser-settings-section tw-browser-shortcuts">
-              <div className="tw-browser-settings-section-title"><div><h2>Keyboard shortcuts</h2><p>Browser navigation shortcuts.</p></div><span>INPUT</span></div>
-              <div><span>Focus address bar</span><kbd>Ctrl</kbd><kbd>L</kbd></div><div><span>Toggle fullscreen</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd></div>
-            </section>
-            <div className="tw-browser-settings-footnote">Settings are stored locally on this device. Browser themes affect only Achernus Browser.</div>
+            </div>
           </section>}
           {browserPanel === "history" && <section className="tw-browser-utility-view tw-browser-history-view">
             <header className="tw-browser-utility-heading"><span className="tw-eyebrow">ACHERNUS BROWSER / LOCAL HISTORY</span><h1>Browsing History</h1><p>Recently opened web addresses on this device.</p></header>
