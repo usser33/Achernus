@@ -2,7 +2,8 @@ import type { Habit, HabitEntry, HabitException, HabitScheduleRevision, HabitTra
 import { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
 import { ActivityHistoryService } from "../activity/ActivityHistoryService";
-import { normalizeHabitException, normalizeHabitExceptions, normalizeHabitScheduleRevision, normalizeHabitScheduleRevisions, projectHabitSchedule } from "./habit-scheduling.mjs";
+import { addHabitDateDays, getHabitWeekStart, isValidHabitDateKey, normalizeHabitException, normalizeHabitExceptions, normalizeHabitScheduleRevision, normalizeHabitScheduleRevisions, projectHabitSchedule } from "./habit-scheduling.mjs";
+import { normalizeHabitTrackingConfig, normalizeHabitTrackingRevisions, validateHabitEntryAgainstTracking } from "./habit-validation.mjs";
 
 export type CreateHabitInput = {
   name: string;
@@ -34,10 +35,12 @@ export class HabitService {
   }
   async get(id: string): Promise<Habit | undefined> { return this.persistence.getHabit(id); }
   async create(input: CreateHabitInput): Promise<Habit> {
+    if (!input || !input.schedule) throw new TypeError("A habit definition and schedule are required.");
     const now = Date.now();
     const habitId = createId();
-    const tracking: HabitTrackingRevision = { id: createId(), habitId, effectiveFrom: input.schedule.effectiveFrom, config: normalizeTrackingConfig(input.tracking), createdAt: now };
-    const schedule = normalizeHabitScheduleRevision({ ...input.schedule, id: input.schedule.id ?? createId(), habitId, createdAt: now });
+    const effectiveFrom = validDate(input.schedule.effectiveFrom);
+    const tracking: HabitTrackingRevision = { id: createId(), habitId, effectiveFrom, config: normalizeHabitTrackingConfig(input.tracking), createdAt: now };
+    const schedule = normalizeHabitScheduleRevision({ ...input.schedule, effectiveFrom, id: input.schedule.id ?? createId(), habitId, createdAt: now });
     if (tracking.effectiveFrom !== schedule.effectiveFrom) throw new Error("Tracking and schedule revisions must start on the same local date.");
     const habit: Habit = {
       id: habitId, name: requiredText(input.name, "Habit name", 120), description: text(input.description, 1000),
@@ -71,61 +74,97 @@ export class HabitService {
   }
   async setStatus(id: string, status: "active" | "paused" | "archived", effectiveFrom: string): Promise<Habit> {
     const habit = await this.requireHabit(id);
-    if (status === "archived") {
-      const next = { ...habit, status, archivedAt: Date.now(), updatedAt: Date.now() };
-      await this.persistence.saveHabit(next);
-      await this.activity.record("habit", id, "habit.archived", {});
-      this.events.emit({ type: "habits.changed", habitId: id });
-      return next;
-    }
-    const revisions = await this.persistence.listHabitScheduleRevisions(id);
+    const requestedDate = validDate(effectiveFrom);
+    if (habit.status === status) return habit;
+
+    const revisions = normalizeHabitScheduleRevisions(await this.persistence.listHabitScheduleRevisions(id));
     const current = revisions[revisions.length - 1];
-    if (!current) throw new Error("Habit schedule history is missing.");
-    const nextRevision = normalizeHabitScheduleRevision({ ...current, id: createId(), effectiveFrom, state: status, createdAt: Date.now() });
-    normalizeHabitScheduleRevisions([...revisions, nextRevision]);
-    await this.persistence.saveHabitScheduleRevision(nextRevision);
-    const next = { ...habit, status, archivedAt: null, currentScheduleRevisionId: nextRevision.id, updatedAt: Date.now() };
-    await this.persistence.saveHabit(next);
-    await this.activity.record("habit", id, status === "paused" ? "habit.paused" : "habit.resumed", { effectiveFrom });
+    if (!current || current.id !== habit.currentScheduleRevisionId) {
+      throw new Error("Habit schedule history is missing or its current revision pointer is out of date.");
+    }
+    const nextState = status === "active" ? "active" : "paused";
+    const timestamp = Date.now();
+    const next: Habit = {
+      ...habit,
+      status,
+      archivedAt: status === "archived" ? timestamp : null,
+      updatedAt: timestamp
+    };
+
+    // Archiving an already-paused habit does not need another schedule revision.
+    if (current.state === nextState) {
+      await this.persistence.saveHabit(next);
+    } else {
+      const appliedDate = resolveStatusEffectiveDate(requestedDate, current);
+      const nextRevision = normalizeHabitScheduleRevision({
+        ...current, id: createId(), effectiveFrom: appliedDate,
+        state: nextState, createdAt: timestamp
+      });
+      normalizeHabitScheduleRevisions([...revisions, nextRevision]);
+      next.currentScheduleRevisionId = nextRevision.id;
+      await this.persistence.saveHabitWithScheduleRevision(next, nextRevision);
+    }
+
+    const action = status === "archived" ? "habit.archived" : status === "paused" ? "habit.paused" : "habit.resumed";
+    await this.activity.record("habit", id, action, { effectiveFrom: requestedDate });
     this.events.emit({ type: "habits.changed", habitId: id });
     return next;
   }
   async changeTracking(id: string, config: HabitTrackingConfig, effectiveFrom: string): Promise<HabitTrackingRevision> {
     const habit = await this.requireHabit(id);
-    const rows = await this.persistence.listHabitTrackingRevisions(id);
-    if (rows.some((row) => row.effectiveFrom >= effectiveFrom)) throw new Error("Tracking changes must be added after the latest revision.");
-    const revision: HabitTrackingRevision = { id: createId(), habitId: id, effectiveFrom: validDate(effectiveFrom), config: normalizeTrackingConfig(config), createdAt: Date.now() };
-    await this.persistence.saveHabitTrackingRevision(revision);
-    await this.persistence.saveHabit({ ...habit, currentTrackingRevisionId: revision.id, updatedAt: Date.now() });
+    const date = validDate(effectiveFrom);
+    const rows = normalizeHabitTrackingRevisions(await this.persistence.listHabitTrackingRevisions(id), id);
+    if (rows[rows.length - 1].id !== habit.currentTrackingRevisionId) {
+      throw new Error("Habit tracking history is missing or its current revision pointer is out of date.");
+    }
+    if (rows.some((row) => row.effectiveFrom >= date)) throw new Error("Tracking changes must be added after the latest revision.");
+    const revision: HabitTrackingRevision = {
+      id: createId(), habitId: id, effectiveFrom: date,
+      config: normalizeHabitTrackingConfig(config), createdAt: Date.now()
+    };
+    normalizeHabitTrackingRevisions([...rows, revision], id);
+    const next = { ...habit, currentTrackingRevisionId: revision.id, updatedAt: Date.now() };
+    await this.persistence.saveHabitWithTrackingRevision(next, revision);
     this.events.emit({ type: "habits.changed", habitId: id });
     return revision;
   }
   async changeSchedule(id: string, schedule: Omit<HabitScheduleRevision, "id" | "habitId" | "createdAt">): Promise<HabitScheduleRevision> {
     const habit = await this.requireHabit(id);
-    const rows = await this.persistence.listHabitScheduleRevisions(id);
-    const revision = normalizeHabitScheduleRevision({ ...schedule, id: createId(), habitId: id, createdAt: Date.now() });
+    const rows = normalizeHabitScheduleRevisions(await this.persistence.listHabitScheduleRevisions(id));
+    if (rows[rows.length - 1].id !== habit.currentScheduleRevisionId) {
+      throw new Error("Habit schedule history is missing or its current revision pointer is out of date.");
+    }
+    const revision = normalizeHabitScheduleRevision({
+      ...schedule, effectiveFrom: validDate(schedule.effectiveFrom),
+      id: createId(), habitId: id, createdAt: Date.now()
+    });
     normalizeHabitScheduleRevisions([...rows, revision]);
-    await this.persistence.saveHabitScheduleRevision(revision);
-    await this.persistence.saveHabit({ ...habit, currentScheduleRevisionId: revision.id, updatedAt: Date.now() });
+    const next = { ...habit, currentScheduleRevisionId: revision.id, updatedAt: Date.now() };
+    await this.persistence.saveHabitWithScheduleRevision(next, revision);
     this.events.emit({ type: "habits.changed", habitId: id });
     return revision;
   }
   async log(input: HabitEntryInput): Promise<HabitEntry> {
+    if (!input) throw new TypeError("A habit entry is required.");
     const habit = await this.requireHabit(input.habitId);
     if (habit.status !== "active") throw new Error("Only active habits can receive new entries.");
     const date = validDate(input.localDate);
-    const tracking = (await this.persistence.listHabitTrackingRevisions(habit.id)).find((row) => row.id === input.trackingRevisionId);
-    if (!tracking) throw new Error("The selected tracking revision does not belong to this habit.");
-    const value = input.value;
-    if (tracking.config.mode === "binary" && value !== null) throw new Error("Binary habit entries cannot contain a numeric value.");
-    if (tracking.config.mode === "measurable" && (typeof value !== "number" || !Number.isFinite(value) || value < 0)) throw new Error("Measured entries require a finite non-negative value.");
+    const existing = input.id ? await this.persistence.getHabitEntry(input.id) : undefined;
+    if (existing && existing.habitId !== habit.id) throw new Error("A habit entry cannot be moved between habits.");
+    const revisions = normalizeHabitTrackingRevisions(await this.persistence.listHabitTrackingRevisions(habit.id), habit.id);
+    const candidate = {
+      habitId: habit.id, localDate: date, trackingRevisionId: input.trackingRevisionId,
+      recordedAt: input.recordedAt, value: input.value,
+      source: input.source ?? "manual", sourceId: input.sourceId ?? null
+    };
+    const tracking = validateHabitEntryAgainstTracking(candidate, revisions);
+    const timestamp = Date.now();
     const entry: HabitEntry = {
-      ...input, id: input.id ?? createId(), localDate: date,
-      value: value === null ? null : Number(value),
+      ...input, id: input.id ?? createId(), habitId: habit.id, localDate: date,
+      value: input.value,
       unitSnapshot: tracking.config.mode === "measurable" ? tracking.config.unit : null,
       note: text(input.note, 500), source: input.source ?? "manual", sourceId: input.sourceId ?? null,
-      createdAt: input.id ? (await this.persistence.getHabitEntry(input.id))?.createdAt ?? Date.now() : Date.now(),
-      updatedAt: Date.now()
+      createdAt: existing?.createdAt ?? timestamp, updatedAt: timestamp
     };
     await this.persistence.saveHabitEntry(entry);
     await this.activity.record("habit", habit.id, "habit.entry-recorded", { localDate: date, value: entry.value });
@@ -148,6 +187,9 @@ export class HabitService {
     return exception;
   }
   async removeException(id: string, habitId: string): Promise<void> {
+    await this.requireHabit(habitId);
+    const exception = (await this.persistence.listHabitExceptions(habitId)).find((row) => row.id === id);
+    if (!exception) return;
     await this.persistence.deleteHabitException(id);
     this.events.emit({ type: "habits.changed", habitId });
   }
@@ -176,16 +218,6 @@ export class HabitService {
     for (const id of habit.linkedProjectIds) if (!projects.has(id)) throw new Error("Linked project " + id + " no longer exists.");
   }
 }
-function normalizeTrackingConfig(config: HabitTrackingConfig): HabitTrackingConfig {
-  if (!config || config.mode === "binary") return { mode: "binary" };
-  if (config.mode !== "measurable") throw new TypeError("Unsupported habit tracking mode.");
-  if (!["duration", "quantity", "numeric"].includes(config.metric)) throw new TypeError("Unsupported measurable metric.");
-  if (!["sum", "latest", "max"].includes(config.aggregation)) throw new TypeError("Unsupported aggregation.");
-  if (!["at-least", "at-most", "exact"].includes(config.targetOperator)) throw new TypeError("Unsupported target operator.");
-  if (typeof config.unit !== "string" || !config.unit.trim() || config.unit.length > 24) throw new TypeError("A measurable habit requires a short unit.");
-  if (config.targetValue !== null && (!Number.isFinite(config.targetValue) || config.targetValue < 0)) throw new RangeError("Target must be a non-negative finite number.");
-  return { ...config, unit: config.unit.trim() };
-}
 function requiredText(value: string, label: string, max: number): string {
   const result = text(value, max);
   if (!result) throw new Error(label + " is required.");
@@ -195,10 +227,17 @@ function text(value: unknown, max: number): string { return typeof value === "st
 function normalizeColor(value?: string): string { return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : "#827aff"; }
 function uniqueIds(values?: string[]): string[] { return [...new Set((values ?? []).filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))]; }
 function validDate(value: string): string {
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) throw new RangeError("A valid YYYY-MM-DD date is required.");
+  if (!isValidHabitDateKey(value)) throw new RangeError("A valid YYYY-MM-DD date is required.");
   return value;
+}
+function resolveStatusEffectiveDate(requestedDate: string, current: HabitScheduleRevision): string {
+  let candidate = requestedDate > current.effectiveFrom ? requestedDate : addHabitDateDays(current.effectiveFrom, 1);
+  if (current.rule.kind === "weekly-target") {
+    const weekStart = getHabitWeekStart(candidate, current.weekStartsOn);
+    candidate = weekStart < candidate ? addHabitDateDays(weekStart, 7) : weekStart;
+    if (candidate <= current.effectiveFrom) candidate = addHabitDateDays(current.effectiveFrom, 7);
+  }
+  return candidate;
 }
 function localToday(): string {
   const date = new Date(); const pad = (n: number) => String(n).padStart(2, "0");
