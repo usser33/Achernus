@@ -91,7 +91,8 @@ test("Achernus Browser phase 3 shows loading feedback and a per-site compatibili
   const session = await read("../src/domain/dashboards/achernus-web-session.mjs");
   const css = await read("../src/styles/workspace-studio.css");
   assert.match(app, /diagnoseAchernusWebResponse\(response\.headers/);
-  assert.match(app, />Site info ⓘ<\/button>/);
+  assert.match(app, /title="Site information" aria-label="Site information">ⓘ<\/button>/);
+  assert.match(app, /selectedWebTab && !selectedWebEmbed/);
   assert.match(app, /aria-label="Site compatibility report"/);
   assert.match(app, /Loading page…/);
   assert.match(app, /onLoad=\{\(\) => setWebFrameLoading\(false\)\}/);
