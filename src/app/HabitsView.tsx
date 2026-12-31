@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Habit, HabitScheduleRevision, HabitTrackingConfig, HabitTrackingRevision } from "../core/models/entities";
-import type { HabitScheduleRule, HabitScheduleProjection } from "../domain/habits/habit-scheduling.mjs";
+import type { HabitIsoWeekday, HabitScheduleRule, HabitScheduleProjection } from "../domain/habits/habit-scheduling.mjs";
 import { HabitService } from "../domain/habits/HabitService";
 
 interface Props {
@@ -30,7 +30,7 @@ type EditorState = {
   missingDayPolicy: "skip" | "last-day";
   effectiveFrom: string;
   timeZone: string;
-  weekStartsOn: 1 | 7;
+  weekStartsOn: HabitIsoWeekday;
 };
 type HabitRow = {
   habit: Habit;
@@ -553,7 +553,7 @@ function HabitEditor({ value, editing, saving, onChange, onClose, onSubmit }: {
           <label className="tw-field-label">Timezone<select className="tw-field-input" value={value.timeZone} onChange={(event) => update("timeZone", event.target.value)}>
             <option value={value.timeZone}>{value.timeZone}</option><option value="UTC">UTC</option><option value="America/Argentina/Buenos_Aires">Buenos Aires</option><option value="America/Santiago">Santiago</option><option value="America/Mexico_City">Mexico City</option><option value="Europe/Madrid">Madrid</option><option value="Europe/London">London</option><option value="America/New_York">New York</option>
           </select></label>
-          <label className="tw-field-label">Week starts on<select className="tw-field-input" value={value.weekStartsOn} onChange={(event) => update("weekStartsOn", Number(event.target.value) as 1 | 7)}><option value={1}>Monday</option><option value={7}>Sunday</option></select></label>
+          <label className="tw-field-label">Week starts on<select className="tw-field-input" value={value.weekStartsOn} onChange={(event) => update("weekStartsOn", Number(event.target.value) as HabitIsoWeekday)}>{WEEKDAYS.map((day) => <option key={day.value} value={day.value}>{day.full}</option>)}</select></label>
           {value.scheduleKind === "weekly-days" && <div className="tw-field-label tw-habits-field-wide"><span>Repeat on</span><div className="tw-habits-weekday-picks">{WEEKDAYS.map((day) => <button type="button" key={day.value} className={value.weekdays.includes(day.value) ? "is-selected" : ""} onClick={() => toggleWeekday(day.value)} title={day.full}>{day.label}</button>)}</div></div>}
           {value.scheduleKind === "weekly-target" && <label className="tw-field-label">Times per week<input className="tw-field-input" type="number" min="1" max="7" step="1" value={value.timesPerWeek} onChange={(event) => update("timesPerWeek", event.target.value)} required /></label>}
           {value.scheduleKind === "interval" && <>
@@ -655,7 +655,7 @@ function aggregateEntries(entries: Array<{ recordedAt: number; value: number | n
   if (config.mode === "binary" || !entries.length) return entries.length ? 1 : 0;
   const values = entries.map((entry) => entry.value ?? 0);
   if (config.aggregation === "max") return Math.max(...values);
-  if (config.aggregation === "latest") return entries.slice().sort((a, b) => a.recordedAt - b.recordedAt).at(-1)?.value ?? 0;
+  if (config.aggregation === "latest") const ordered = entries.slice().sort((a, b) => a.recordedAt - b.recordedAt);\n  return ordered[ordered.length - 1]?.value ?? 0;
   return values.reduce((sum, value) => sum + value, 0);
 }
 
@@ -680,13 +680,13 @@ function scheduleLabel(rule: HabitScheduleRule): string {
   return `Monthly · day ${rule.daysOfMonth.join(", ")}`;
 }
 
-function nextEditableDate(trackingDate: string, scheduleDate: string, weekStartsOn: 1 | 7): string {
+function nextEditableDate(trackingDate: string, scheduleDate: string, weekStartsOn: HabitIsoWeekday): string {
   let candidate = laterDate(addDays(dateInTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"), 1), addDays(trackingDate, 1), addDays(scheduleDate, 1));
   candidate = alignToWeekStart(candidate, weekStartsOn);
   return candidate;
 }
 
-function alignToWeekStart(date: string, weekStartsOn: 1 | 7): string {
+function alignToWeekStart(date: string, weekStartsOn: HabitIsoWeekday): string {
   const weekday = isoWeekday(date);
   const delta = (weekday - weekStartsOn + 7) % 7;
   return delta === 0 ? date : addDays(date, 7 - delta);
@@ -719,12 +719,12 @@ function isoWeekday(dateKey: string): number {
   return weekday === 0 ? 7 : weekday;
 }
 
-function startOfWeek(dateKey: string, weekStartsOn: 1 | 7): string {
+function startOfWeek(dateKey: string, weekStartsOn: HabitIsoWeekday): string {
   return addDays(dateKey, -((isoWeekday(dateKey) - weekStartsOn + 7) % 7));
 }
 
 function laterDate(...values: string[]): string {
-  return values.sort().at(-1) ?? dateInTimeZone("UTC");
+  const ordered = values.sort();\n  return ordered[ordered.length - 1] ?? dateInTimeZone("UTC");
 }
 
 function formatLongDate(date: Date): string {
