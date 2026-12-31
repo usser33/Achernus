@@ -216,7 +216,8 @@ function HistoryView({ service, rows, loading, error, period, setPeriod, habitFi
       if (!weekly && !occurrence) throw new Error("There is no active scheduled occurrence to excuse on this date.");
       const exceptionStart = weekly ? weekly.periodStart : selectedDate;
       const exceptionEnd = weekly ? weekly.periodEnd : selectedDate;
-      if (row.entries.some((entry) => entry.localDate >= exceptionStart && entry.localDate <= exceptionEnd)) {
+      const periodEntries = await service.listEntries(row.habit.id, exceptionStart, exceptionEnd);
+      if (periodEntries.length) {
         throw new Error("This day or weekly period already contains a logged entry; it cannot also be marked as rest or excused.");
       }
       await service.addException({
