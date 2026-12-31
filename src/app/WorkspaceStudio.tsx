@@ -4,6 +4,24 @@ import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../d
 import { normalizeDashboardWidgetConfiguration } from "../domain/dashboards/dashboard-layout.mjs";
 import { getAchernusPageAddress, getAchernusPageSlug, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
 
+type BrowserPanel = "settings" | "plugins" | null;
+type BrowserTheme = "obsidian" | "amethyst" | "tidal" | "ember";
+type BrowserTabDensity = "compact" | "comfortable";
+
+const BROWSER_THEMES: Array<{ id: BrowserTheme; name: string; description: string }> = [
+  { id: "obsidian", name: "Obsidian", description: "Deep charcoal · Achernus native" },
+  { id: "amethyst", name: "Amethyst", description: "Violet glass · archive atmosphere" },
+  { id: "tidal", name: "Tidal", description: "Deep ocean · cool cyan accents" },
+  { id: "ember", name: "Ember", description: "Warm graphite · copper accents" }
+];
+
+const BROWSER_PLUGIN_CONCEPTS = [
+  { id: "tab-constellations", name: "Tab Constellations", category: "NAVIGATION", glyph: "✣", description: "A concept for grouping related custom pages into visual constellations." },
+  { id: "nebula-search", name: "Nebula Search", category: "DISCOVERY", glyph: "⌕", description: "A concept for a command-first search surface across pages, widgets and workspace objects." },
+  { id: "focus-veil", name: "Focus Veil", category: "FOCUS", glyph: "◌", description: "A concept for reducing browser chrome and keeping only the active page in view." },
+  { id: "page-snapshots", name: "Page Snapshots", category: "WORKSPACE", glyph: "▧", description: "A concept for named restore points of custom-page layouts and block arrangements." }
+] as const;
+
 interface Props {
   dashboardService: DashboardService;
   tasks: Task[];
@@ -43,9 +61,35 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     }
   });
   const [showSavedPages, setShowSavedPages] = useState(false);
+  const [browserPanel, setBrowserPanel] = useState<BrowserPanel>(null);
+  const [browserTheme, setBrowserTheme] = useState<BrowserTheme>(() => {
+    if (typeof window === "undefined") return "obsidian";
+    const stored = window.localStorage.getItem("achernus.browser.theme.v1");
+    return stored === "amethyst" || stored === "tidal" || stored === "ember" ? stored : "obsidian";
+  });
+  const [tabDensity, setTabDensity] = useState<BrowserTabDensity>(() => {
+    if (typeof window === "undefined") return "compact";
+    return window.localStorage.getItem("achernus.browser.tab-density.v1") === "comfortable" ? "comfortable" : "compact";
+  });
+  const [showTabCloseButtons, setShowTabCloseButtons] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("achernus.browser.tab-close.v1") === "always";
+  });
+  const [enabledBrowserPlugins, setEnabledBrowserPlugins] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const stored = window.localStorage.getItem("achernus.browser.plugin-concepts.v1");
+      const parsed: unknown = stored ? JSON.parse(stored) : [];
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [historyIds, setHistoryIds] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const addressInputRef = useRef<HTMLInputElement>(null);
+  const browserShellRef = useRef<HTMLDivElement>(null);
   const draggedWidgetId = useRef<string | null>(null);
 
   const loadDashboards = async (preferredId?: string) => {
@@ -96,10 +140,23 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
   const selectedDashboard = dashboards.find((item) => item.id === selectedId) ?? null;
   const openTabs = openTabIds.map((id) => dashboards.find((item) => item.id === id)).filter((item): item is Dashboard => Boolean(item));
-  const selectedAddress = selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
+  const selectedAddress = browserPanel ? `achernus://browser/${browserPanel}` : selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
+  const pageActive = Boolean(selectedDashboard && !browserPanel);
   const activeTasks = useMemo(() => tasks.filter((task) => task.archivedAt === null && !statuses.some((status) => status.id === task.status && status.isCompleted) && task.status !== "cancelled"), [tasks, statuses]);
 
-  useEffect(() => { setAddressDraft(selectedId ? selectedAddress : ""); }, [selectedAddress, selectedId]);
+  useEffect(() => { setAddressDraft(browserPanel ? selectedAddress : selectedId ? selectedAddress : ""); }, [selectedAddress, selectedId, browserPanel]);
+
+  useEffect(() => {
+    if (!browserMode || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem("achernus.browser.theme.v1", browserTheme);
+      window.localStorage.setItem("achernus.browser.tab-density.v1", tabDensity);
+      window.localStorage.setItem("achernus.browser.tab-close.v1", showTabCloseButtons ? "always" : "hover");
+      window.localStorage.setItem("achernus.browser.plugin-concepts.v1", JSON.stringify(enabledBrowserPlugins));
+    } catch {
+      // Browser preferences remain active for this session if storage is unavailable.
+    }
+  }, [browserMode, browserTheme, tabDensity, showTabCloseButtons, enabledBrowserPlugins]);
 
   useEffect(() => {
     if (!browserMode || typeof window === "undefined") return;
@@ -116,6 +173,25 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setHistoryIndex(0);
   }, [selectedId, historyIds.length]);
 
+  const toggleBrowserFullscreen = async () => {
+    const shell = browserShellRef.current;
+    if (!shell) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (shell.requestFullscreen) await shell.requestFullscreen();
+      else setError("Fullscreen mode is not available in this environment.");
+    } catch {
+      setError("Achernus Browser could not enter fullscreen mode.");
+    }
+  };
+
+  useEffect(() => {
+    if (!browserMode) return;
+    const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === browserShellRef.current);
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, [browserMode]);
+
   useEffect(() => {
     if (!browserMode) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -123,6 +199,9 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
         event.preventDefault();
         addressInputRef.current?.focus();
         addressInputRef.current?.select();
+      } else if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        void toggleBrowserFullscreen();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -133,6 +212,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     if (!id) return;
     if (browserMode) setOpenTabIds((current) => current.includes(id) ? current : [...current, id]);
     setSelectedId(id);
+    setBrowserPanel(null);
     setEditingLayout(false);
     setShowCatalog(false);
     setShowCreate(false);
@@ -187,8 +267,28 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setPinnedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   };
 
+  const openBrowserPanel = (panel: Exclude<BrowserPanel, null>) => {
+    setBrowserPanel(panel);
+    setShowSavedPages(false);
+    setShowCreate(false);
+    setShowCatalog(false);
+    setEditingLayout(false);
+    setRenaming(false);
+    setConfirmDelete(false);
+    setError(null);
+  };
+
+  const toggleBrowserPlugin = (id: string) => {
+    setEnabledBrowserPlugins((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  };
+
   const submitAddress = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const browserRoute = addressDraft.trim().toLowerCase().replace(/\/$/, "");
+    if (browserRoute === "achernus://browser/settings" || browserRoute === "achernus://browser/plugins") {
+      openBrowserPanel(browserRoute.endsWith("/settings") ? "settings" : "plugins");
+      return;
+    }
     const resolution = resolveAchernusPageAddress(addressDraft, dashboards);
     if (resolution.status === "found") {
       navigateToDashboard(resolution.pageId);
@@ -314,7 +414,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   };
 
   return browserMode ? (
-    <div className="tw-browser-shell">
+    <div ref={browserShellRef} className="tw-browser-shell" data-browser-theme={browserTheme} data-tab-density={tabDensity} data-close-behavior={showTabCloseButtons ? "always" : "hover"}>
       <aside className="tw-browser-rail">
         <div className="tw-browser-rail-brand">
           <span className="tw-browser-mark">A</span>
@@ -350,6 +450,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <textarea value={newDashboardDescription} onChange={(event) => setNewDashboardDescription(event.target.value)} placeholder="Page description (optional)..." rows={2} maxLength={240} aria-label="New page description"/>
           <div><button type="submit" disabled={!newDashboardName.trim()}>Create</button><button type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
         </form>}
+        <div className="tw-browser-utility-nav" aria-label="Browser tools">
+          <button type="button" className={browserPanel === "plugins" ? "is-active" : ""} onClick={() => openBrowserPanel("plugins")} aria-current={browserPanel === "plugins" ? "page" : undefined}><span>◇</span> Plugins <small>LAB</small></button>
+          <button type="button" className={browserPanel === "settings" ? "is-active" : ""} onClick={() => openBrowserPanel("settings")} aria-current={browserPanel === "settings" ? "page" : undefined}><span>⚙</span> Settings</button>
+        </div>
         <div className="tw-browser-rail-footer"><span><i/> LOCAL PAGE STORAGE</span><strong>{dashboards.length} SAVED</strong></div>
       </aside>
 
@@ -367,12 +471,13 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             <kbd>CTRL L</kbd>
           </form>
           <div className="tw-browser-toolbar-actions">
-            <button type="button" className={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "is-pinned" : ""} onClick={() => selectedDashboard && togglePin(selectedDashboard.id)} disabled={!selectedDashboard} title={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"} aria-label={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"}>{selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "★" : "☆"}</button>
-            <button type="button" onClick={() => void duplicateCurrent()} disabled={!selectedDashboard} title="Duplicate page" aria-label="Duplicate page">▣</button>
-            <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setDescriptionValue(selectedDashboard?.description ?? ""); setRenaming((value) => !value); }} disabled={!selectedDashboard} title="Page settings" aria-label="Page settings">Aa</button>
-            <button type="button" className="is-primary" onClick={() => { setShowCatalog((value) => !value); setEditingLayout(true); }} disabled={!selectedDashboard}>＋ Block</button>
-            <button type="button" className={editingLayout ? "is-active" : ""} onClick={() => { setEditingLayout((value) => !value); setShowCatalog(false); }} disabled={!selectedDashboard}>{editingLayout ? "✓ Done" : "Edit"}</button>
-            <button type="button" className="is-danger" onClick={() => setConfirmDelete((value) => !value)} disabled={!selectedDashboard || dashboards.length <= 1} title="Delete page" aria-label="Delete page">×</button>
+            <button type="button" className={pageActive && selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "is-pinned" : ""} onClick={() => selectedDashboard && togglePin(selectedDashboard.id)} disabled={!pageActive} title={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"} aria-label={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"}>{selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "★" : "☆"}</button>
+            <button type="button" onClick={() => void duplicateCurrent()} disabled={!pageActive} title="Duplicate page" aria-label="Duplicate page">▣</button>
+            <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setDescriptionValue(selectedDashboard?.description ?? ""); setRenaming((value) => !value); }} disabled={!pageActive} title="Page settings" aria-label="Page settings">Aa</button>
+            <button type="button" className="is-primary" onClick={() => { setShowCatalog((value) => !value); setEditingLayout(true); }} disabled={!pageActive}>＋ Block</button>
+            <button type="button" className={editingLayout ? "is-active" : ""} onClick={() => { setEditingLayout((value) => !value); setShowCatalog(false); }} disabled={!pageActive}>{editingLayout ? "✓ Done" : "Edit"}</button>
+            <button type="button" className="is-danger" onClick={() => setConfirmDelete((value) => !value)} disabled={!pageActive || dashboards.length <= 1} title="Delete page" aria-label="Delete page">×</button>
+            <button type="button" className={isFullscreen ? "is-active" : ""} onClick={() => void toggleBrowserFullscreen()} title={isFullscreen ? "Exit fullscreen (Ctrl+Shift+F)" : "Open fullscreen (Ctrl+Shift+F)"} aria-label={isFullscreen ? "Exit fullscreen" : "Open fullscreen"}>{isFullscreen ? "⤢" : "⛶"}</button>
           </div>
         </header>
         <div className={selectedDashboard ? "tw-browser-viewport" : "tw-browser-viewport is-empty"}>
@@ -389,6 +494,42 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           {showCatalog && selectedDashboard && <section className="tw-studio-catalog tw-panel tw-browser-catalog">
             <div className="tw-panel-heading"><div><h2>Page block library</h2><p>Combine native Achernus widgets with freeform content blocks.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close block library">×</button></div>
             <div className="tw-studio-catalog-grid">{WIDGET_CATALOG.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add block</em></button>)}</div>
+          </section>}
+          {browserPanel === "settings" && <section className="tw-browser-utility-view tw-browser-settings-view">
+            <header className="tw-browser-utility-heading"><span className="tw-eyebrow">ACHERNUS BROWSER / PREFERENCES</span><h1>Settings</h1><p>Personalize the browser environment without changing Achernus or your Obsidian theme.</p></header>
+            <section className="tw-browser-settings-section">
+              <div className="tw-browser-settings-section-title"><div><h2>Appearance</h2><p>Choose a color atmosphere for the browser shell.</p></div><span>THEME</span></div>
+              <div className="tw-browser-theme-grid">
+                {BROWSER_THEMES.map((theme) => <button type="button" key={theme.id} className={browserTheme === theme.id ? "tw-browser-theme-option is-selected" : "tw-browser-theme-option"} data-theme-preview={theme.id} onClick={() => setBrowserTheme(theme.id)} aria-pressed={browserTheme === theme.id}>
+                  <span className="tw-browser-theme-preview"><i/><i/><i/></span><strong>{theme.name}</strong><small>{theme.description}</small>{browserTheme === theme.id && <em>✓ ACTIVE</em>}
+                </button>)}
+              </div>
+            </section>
+            <section className="tw-browser-settings-section">
+              <div className="tw-browser-settings-section-title"><div><h2>Tabs</h2><p>Adjust how open pages behave in the sidebar.</p></div><span>SIDEBAR</span></div>
+              <div className="tw-browser-setting-row"><div><strong>Tab density</strong><small>Control the vertical space used by each open tab.</small></div><div className="tw-browser-choice-group"><button type="button" className={tabDensity === "compact" ? "is-selected" : ""} onClick={() => setTabDensity("compact")} aria-pressed={tabDensity === "compact"}>Compact</button><button type="button" className={tabDensity === "comfortable" ? "is-selected" : ""} onClick={() => setTabDensity("comfortable")} aria-pressed={tabDensity === "comfortable"}>Comfortable</button></div></div>
+              <div className="tw-browser-setting-row"><div><strong>Tab close controls</strong><small>Keep the close button visible, or show it only when hovering a tab.</small></div><button type="button" className="tw-browser-setting-toggle" onClick={() => setShowTabCloseButtons((value) => !value)} aria-pressed={showTabCloseButtons}>{showTabCloseButtons ? "Always visible" : "On hover"}</button></div>
+            </section>
+            <section className="tw-browser-settings-section tw-browser-shortcuts">
+              <div className="tw-browser-settings-section-title"><div><h2>Keyboard shortcuts</h2><p>Browser navigation shortcuts.</p></div><span>INPUT</span></div>
+              <div><span>Focus address bar</span><kbd>Ctrl</kbd><kbd>L</kbd></div><div><span>Toggle fullscreen</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd></div>
+            </section>
+            <div className="tw-browser-settings-footnote">Settings are stored locally on this device. Browser themes affect only Achernus Browser.</div>
+          </section>}
+          {browserPanel === "plugins" && <section className="tw-browser-utility-view tw-browser-plugins-view">
+            <header className="tw-browser-utility-heading"><span className="tw-eyebrow">ACHERNUS BROWSER / EXTENSION LAB</span><h1>Plugin Concepts</h1><p>Imaginary extensions exploring what a future Achernus Browser ecosystem could become.</p></header>
+            <div className="tw-browser-plugin-notice"><span>◇</span><p><strong>Concept showcase · Not executable plugins</strong> These are fictional extension concepts. Their switches save a local preview state only; they do not install code or modify Achernus modules.</p></div>
+            <div className="tw-browser-plugin-grid">
+              {BROWSER_PLUGIN_CONCEPTS.map((plugin) => {
+                const enabled = enabledBrowserPlugins.includes(plugin.id);
+                return <article className={enabled ? "tw-browser-plugin-card is-enabled" : "tw-browser-plugin-card"} key={plugin.id}>
+                  <div className="tw-browser-plugin-card-top"><span className="tw-browser-plugin-glyph">{plugin.glyph}</span><span className="tw-browser-plugin-concept">CONCEPT</span></div>
+                  <small>{plugin.category}</small><h2>{plugin.name}</h2><p>{plugin.description}</p>
+                  <button type="button" onClick={() => toggleBrowserPlugin(plugin.id)} aria-pressed={enabled}>{enabled ? "✓ Preview enabled" : "＋ Enable preview"}</button>
+                </article>;
+              })}
+            </div>
+            <div className="tw-browser-settings-footnote">The Extension Lab is a design sandbox for future ideas, not a plugin marketplace.</div>
           </section>}
           {!loading && selectedDashboard && <>
             <div className="tw-browser-document-heading">
