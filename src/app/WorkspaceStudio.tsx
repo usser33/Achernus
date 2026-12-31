@@ -479,7 +479,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <form className="tw-browser-address" onSubmit={submitAddress}>
             <span className="tw-browser-address-lock">◇</span>
             <span className="tw-browser-address-protocol">achernus://</span>
-            <input ref={addressInputRef} value={addressDraft.replace(/^achernus:\/\//i, "")} onChange={(event) => { const value = event.target.value; setAddressDraft(/^achernus:\/\//i.test(value) ? value : "achernus://workspace/" + value); }} onFocus={(event) => event.currentTarget.select()} spellCheck={false} placeholder="workspace/page or browser/settings" aria-label="Internal Achernus page address"/>
+            <input ref={addressInputRef} value={addressDraft.replace(/^achernus:\/\//i, "")} onChange={(event) => { const value = event.target.value.trim(); setAddressDraft(/^achernus:\/\//i.test(value) ? value : /^(workspace|browser)\//i.test(value) ? "achernus://" + value : "achernus://workspace/" + value); }} onFocus={(event) => event.currentTarget.select()} spellCheck={false} placeholder="workspace/page or browser/settings" aria-label="Internal Achernus page address"/>
             <kbd>CTRL L</kbd>
           </form>
           <div className="tw-browser-toolbar-actions">
