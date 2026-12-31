@@ -712,11 +712,34 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
               <span><i/> SECURE WEB VIEW</span>
               <span className="tw-browser-web-meta-favicon" data-favicon-failed="false">{selectedWebTab.faviconUrl && <img src={selectedWebTab.faviconUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
               <strong title={selectedWebTab.url}>{selectedWebTab.title}</strong>
+              <button type="button" className={showWebDiagnostics ? "is-active" : ""} onClick={() => setShowWebDiagnostics((value) => !value)} aria-expanded={showWebDiagnostics}>Site info ⓘ</button>
               <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open outside ↗</button>
             </div>
+            {showWebDiagnostics && <section className="tw-browser-site-diagnostics" aria-label="Site compatibility report">
+              <div className="tw-browser-site-diagnostics-main">
+                <span className={"tw-browser-site-diagnostics-indicator is-" + (selectedWebTab.diagnostics?.frameStatus ?? "checking")}/>
+                <div className="tw-browser-site-diagnostics-copy">
+                  <strong>{selectedWebTab.diagnostics?.frameStatus === "blocked" ? "Embedding blocked by site"
+                    : selectedWebTab.diagnostics?.frameStatus === "restricted" ? "Embedding has an origin restriction"
+                    : selectedWebTab.diagnostics?.frameStatus === "allowed" ? "No frame restriction declared"
+                    : selectedWebTab.diagnostics?.frameStatus === "http-error" ? "Website returned an HTTP error"
+                    : selectedWebTab.diagnostics?.frameStatus === "non-html" ? "The address did not return HTML"
+                    : "Embedding policy not confirmed"}</strong>
+                  <p>{selectedWebTab.diagnostics?.detail ?? "Checking the website response headers…"}</p>
+                </div>
+                <button type="button" onClick={() => recheckWebDiagnostics(selectedWebTab)} disabled={selectedWebTab.metadataStatus === "pending"}>Check again</button>
+              </div>
+              <div className="tw-browser-site-diagnostics-meta">
+                <span>HTTP <strong>{selectedWebTab.diagnostics?.statusCode || "—"}</strong></span>
+                <span>CONTENT <strong>{selectedWebTab.diagnostics?.contentType || "—"}</strong></span>
+                <span>CHECKED <strong>{selectedWebTab.diagnostics?.checkedAt ? formatBrowserVisit(selectedWebTab.diagnostics.checkedAt) : "Pending"}</strong></span>
+              </div>
+              <p className="tw-browser-site-diagnostics-note">This report reads response headers only. A site can still fail to load because of scripts, cookies, authentication, browser capabilities or runtime errors.</p>
+            </section>}
+            {webFrameLoading && <div className="tw-browser-web-loading" role="status"><span/> Loading page…</div>}
             {webFrameError
               ? <div className="tw-browser-web-error"><strong>This page could not be displayed here.</strong><span>The website may block embedded viewing or may be unavailable.</span><button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open outside Achernus ↗</button></div>
-              : <iframe key={`${selectedWebTab.id}:${webFrameKey}`} ref={webFrameRef} className="tw-browser-web-frame" src={selectedWebTab.url} title={`Web page: ${selectedWebTab.title}`} sandbox="allow-scripts" referrerPolicy="no-referrer" onError={() => setWebFrameError(true)} />}
+              : <iframe key={`${selectedWebTab.id}:${webFrameKey}`} ref={webFrameRef} className="tw-browser-web-frame" src={selectedWebTab.url} title={`Web page: ${selectedWebTab.title}`} sandbox="allow-scripts" referrerPolicy="no-referrer" onLoad={() => setWebFrameLoading(false)} onError={() => { setWebFrameLoading(false); setWebFrameError(true); }} />}
             <div className="tw-browser-web-footnote">Some websites prevent embedded viewing. External pages are isolated from Achernus workspace data.</div>
           </section>}
           {renaming && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveRename(event); }}>
