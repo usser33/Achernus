@@ -37,6 +37,8 @@ import { DEFAULT_PRIORITIES, DEFAULT_STATUSES } from "../models/entities";
 import type { PersistenceAdapter } from "./PersistenceAdapter";
 import { WorkspaceDatabase } from "./WorkspaceDatabase";
 import { normalizeTaskRecord } from "../../domain/tasks/task-record.mjs";
+import { normalizeHabitExceptions, normalizeHabitScheduleRevisions } from "../../domain/habits/habit-scheduling.mjs";
+import { normalizeHabitTrackingRevisions, validateHabitEntryAgainstTracking } from "../../domain/habits/habit-validation.mjs";
 import { formatTaskIssueKey, getNextTaskIssueNumber, normalizeTaskIssueKeys, parseTaskIssueNumber, selectStableTaskIssueKey, TASK_ISSUE_PREFIX, TASK_ISSUE_SEQUENCE_ID } from "../../domain/tasks/task-issue-keys.mjs";
 
 export class DexiePersistenceAdapter implements PersistenceAdapter {
@@ -190,6 +192,41 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       ]);
     });
   }
+  async saveHabitWithTrackingRevision(habit: Habit, revision: HabitTrackingRevision): Promise<void> {
+    if (revision.habitId !== habit.id || habit.currentTrackingRevisionId !== revision.id) {
+      throw new Error("The tracking revision and habit pointer must belong to the same habit.");
+    }
+    await this.db.transaction("rw", [this.db.habits, this.db.habitTrackingRevisions, this.db.syncChanges], async () => {
+      if (!(await this.db.habits.get(habit.id))) throw new Error("Cannot revise a habit that no longer exists.");
+      const rows = await this.db.habitTrackingRevisions.where("habitId").equals(habit.id).toArray();
+      normalizeHabitTrackingRevisions([...rows, revision], habit.id);
+      await this.db.habitTrackingRevisions.add(revision);
+      await this.db.habits.put(habit);
+      const timestamp = Date.now();
+      await this.db.syncChanges.bulkAdd([
+        { id: createId(), entityType: "habit-tracking-revision", entityId: revision.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: revision },
+        { id: createId(), entityType: "habit", entityId: habit.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: habit }
+      ]);
+    });
+  }
+
+  async saveHabitWithScheduleRevision(habit: Habit, revision: HabitScheduleRevision): Promise<void> {
+    if (revision.habitId !== habit.id || habit.currentScheduleRevisionId !== revision.id) {
+      throw new Error("The schedule revision and habit pointer must belong to the same habit.");
+    }
+    await this.db.transaction("rw", [this.db.habits, this.db.habitScheduleRevisions, this.db.syncChanges], async () => {
+      if (!(await this.db.habits.get(habit.id))) throw new Error("Cannot revise a habit that no longer exists.");
+      const rows = await this.db.habitScheduleRevisions.where("habitId").equals(habit.id).toArray();
+      normalizeHabitScheduleRevisions([...rows, revision]);
+      await this.db.habitScheduleRevisions.add(revision);
+      await this.db.habits.put(habit);
+      const timestamp = Date.now();
+      await this.db.syncChanges.bulkAdd([
+        { id: createId(), entityType: "habit-schedule-revision", entityId: revision.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: revision },
+        { id: createId(), entityType: "habit", entityId: habit.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: habit }
+      ]);
+    });
+  }
   async deleteHabit(id: string): Promise<void> {
     await this.db.transaction("rw", [this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.habitEntries, this.db.habitExceptions, this.db.syncChanges], async () => {
       await this.db.habits.delete(id);
@@ -244,8 +281,11 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
   async getHabitEntry(id: string): Promise<HabitEntry | undefined> { return this.db.habitEntries.get(id); }
   async saveHabitEntry(entry: HabitEntry): Promise<void> {
     await this.db.transaction("rw", [this.db.habitEntries, this.db.habitTrackingRevisions, this.db.syncChanges], async () => {
-      const revision = await this.db.habitTrackingRevisions.get(entry.trackingRevisionId);
-      if (revision?.config.mode === "binary") {
+      const revisions = await this.db.habitTrackingRevisions.where("habitId").equals(entry.habitId).toArray();
+      const tracking = validateHabitEntryAgainstTracking(entry, revisions);
+      const existing = await this.db.habitEntries.get(entry.id);
+      if (existing && existing.habitId !== entry.habitId) throw new Error("A habit entry cannot be moved between habits.");
+      if (tracking.config.mode === "binary") {
         const sameDay = await this.db.habitEntries.where("[habitId+localDate]").equals([entry.habitId, entry.localDate]).toArray();
         if (sameDay.some((row) => row.id !== entry.id)) {
           throw new Error("This binary habit is already completed for the selected date.");
@@ -266,8 +306,10 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
   }
   async saveHabitException(exception: HabitException): Promise<void> {
     await this.db.transaction("rw", [this.db.habitExceptions, this.db.syncChanges], async () => {
+      const existing = await this.db.habitExceptions.get(exception.id);
+      if (existing && existing.habitId !== exception.habitId) throw new Error("A habit exception cannot be moved between habits.");
       const rows = await this.db.habitExceptions.where("habitId").equals(exception.habitId).toArray();
-      if (rows.some((row) => row.id !== exception.id && exception.startDate <= row.endDate && exception.endDate >= row.startDate)) throw new Error("Habit exceptions cannot overlap.");
+      normalizeHabitExceptions([...rows.filter((row) => row.id !== exception.id), exception], exception.habitId);
       await this.db.habitExceptions.put(exception);
       await this.db.syncChanges.add({ id: createId(), entityType: "habit-exception", entityId: exception.id, operation: "upsert", localUpdatedAt: Date.now(), syncStatus: "pending", payload: exception });
     });
