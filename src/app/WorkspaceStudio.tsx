@@ -24,7 +24,7 @@ type BrowserWebTab = AchernusWebTabRecord;
 type BrowserHistoryEntry = AchernusWebHistoryRecord;
 type BrowserTheme = "obsidian" | "amethyst" | "tidal" | "ember";
 type BrowserTabDensity = "compact" | "comfortable";
-interface BrowserWebTab { id: string; url: string; title: string; }
+
 
 const BROWSER_THEMES: Array<{ id: BrowserTheme; name: string; description: string }> = [
   { id: "obsidian", name: "Obsidian", description: "Deep charcoal · Achernus native" },
