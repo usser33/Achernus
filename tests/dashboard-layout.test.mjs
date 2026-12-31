@@ -19,6 +19,22 @@ test('widget configuration rejects empty or excessively long titles', () => {
   assert.equal(long.title.length, 80);
 });
 
+test('custom page blocks receive content defaults and preserve edited text safely', () => {
+  const heading = normalizeDashboardWidgetConfiguration('heading-block', {});
+  const text = normalizeDashboardWidgetConfiguration('text-block', { body: 'A workspace introduction' });
+  const callout = normalizeDashboardWidgetConfiguration('callout-block', {});
+  const divider = normalizeDashboardWidgetConfiguration('divider-block', {});
+  const longText = normalizeDashboardWidgetConfiguration('text-block', { body: 'x'.repeat(13000) });
+
+  assert.equal(heading.body, 'Add a short introduction for this section.');
+  assert.equal(text.body, 'A workspace introduction');
+  assert.equal(callout.body, 'Add an important note, reminder or idea.');
+  assert.equal(Object.hasOwn(divider, 'body'), false);
+  assert.equal(longText.body.length, 12000);
+  assert.equal(heading.span, 12);
+  assert.equal(divider.span, 12);
+});
+
 test('widget reordering applies requested order and preserves unspecified widgets', () => {
   const rows = [{ id: 'a', order: 0 }, { id: 'b', order: 1 }, { id: 'c', order: 2 }];
   assert.deepEqual(reorderDashboardWidgetRows(rows, ['c', 'a']), [
