@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, type FormEvent } from "react";
+import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Habit, HabitScheduleRevision, HabitTrackingConfig, HabitTrackingRevision } from "../core/models/entities";
 import type { HabitIsoWeekday, HabitScheduleRule, HabitScheduleProjection } from "../domain/habits/habit-scheduling.mjs";
 import { HabitService } from "../domain/habits/HabitService";
@@ -6,6 +6,8 @@ import { HabitInsights } from "./HabitInsights";
 
 interface Props {
   service: HabitService;
+  initialHabitId?: string | null;
+  onInitialHabitHandled?: () => void;
 }
 
 type HabitTab = "overview" | "library" | "history" | "analytics";
@@ -245,7 +247,7 @@ function buildOverviewStats(rows: HabitRow[]): OverviewStats {
   };
 }
 
-export function HabitsView({ service }: Props) {
+export function HabitsView({ service, initialHabitId, onInitialHabitHandled }: Props) {
   const [tab, setTab] = useState<HabitTab>("overview");
   const [rows, setRows] = useState<HabitRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -261,6 +263,7 @@ export function HabitsView({ service }: Props) {
   const [editor, setEditor] = useState<EditorState>(() => createEmptyEditor());
   const [quickValues, setQuickValues] = useState<Record<string, string>>({});
   const [logging, setLogging] = useState<string | null>(null);
+  const handledInitialHabitId = useRef<string | null>(null);
 
   const refresh = async () => {
     setLoading(true);
@@ -414,6 +417,20 @@ export function HabitsView({ service }: Props) {
       setError(cause instanceof Error ? cause.message : "Could not load this habit.");
     }
   };
+
+  useEffect(() => {
+    if (!initialHabitId || loading || handledInitialHabitId.current === initialHabitId) return;
+    const target = rows.find((row) => row.habit.id === initialHabitId);
+    handledInitialHabitId.current = initialHabitId;
+    if (target) {
+      setTab("library");
+      setStatusFilter("all");
+      setCategoryFilter("all");
+      setQuery(target.habit.name);
+      void openEdit(target);
+    }
+    onInitialHabitHandled?.();
+  }, [initialHabitId, loading, onInitialHabitHandled, rows]);
 
   const saveHabit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
