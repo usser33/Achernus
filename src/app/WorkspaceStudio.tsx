@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Dashboard, DashboardWidget, PriorityDefinition, Project, Task, TaskStatusDefinition, TimeEntry } from "../core/models/entities";
 import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../domain/dashboards/DashboardService";
 import { normalizeDashboardWidgetConfiguration } from "../domain/dashboards/dashboard-layout.mjs";
+import { getAchernusPageAddress, getAchernusPageSlug, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
 
 interface Props {
   dashboardService: DashboardService;
@@ -78,7 +79,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   }, [dashboardService, selectedId]);
 
   const selectedDashboard = dashboards.find((item) => item.id === selectedId) ?? null;
-  const selectedAddress = selectedDashboard ? pageAddress(selectedDashboard.name) : "achernus://workspace/";
+  const selectedAddress = selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
   const activeTasks = useMemo(() => tasks.filter((task) => task.archivedAt === null && !statuses.some((status) => status.id === task.status && status.isCompleted) && task.status !== "cancelled"), [tasks, statuses]);
 
   useEffect(() => { setAddressDraft(selectedAddress); }, [selectedAddress]);
@@ -137,37 +138,21 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
   const submitAddress = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const raw = addressDraft.trim();
-    if (!raw) { setAddressDraft(selectedAddress); return; }
-    if (/^https?:\/\//i.test(raw)) {
-      setError("Achernus Browser only opens internal workspace pages. External web addresses are not supported.");
-      setAddressDraft(selectedAddress);
+    const resolution = resolveAchernusPageAddress(addressDraft, dashboards);
+    if (resolution.status === "found") {
+      navigateToDashboard(resolution.pageId);
       return;
     }
-    let token = raw;
-    if (/^achernus:\/\//i.test(token)) {
-      token = token.replace(/^achernus:\/\/workspace\/?/i, "");
-      if (token.includes("://")) {
-        setError("Unknown internal Achernus address.");
-        setAddressDraft(selectedAddress);
-        return;
-      }
-    }
-    try { token = decodeURIComponent(token.split(/[?#]/, 1)[0]).replace(/^\/+|\/+$/g, ""); }
-    catch { setError("That page address is not valid."); setAddressDraft(selectedAddress); return; }
-    const normalized = token.toLowerCase();
-    const destination = dashboards.find((dashboard) =>
-      dashboard.id.toLowerCase() === normalized ||
-      pageSlug(dashboard.name) === pageSlug(token) ||
-      dashboard.name.toLowerCase() === normalized
-    );
-    if (!destination) {
-      setError("No Achernus page matches that internal address.");
-      setAddressDraft(selectedAddress);
-      return;
-    }
-    navigateToDashboard(destination.id);
-  };
+    const messages = {
+      empty: "Enter an internal page address.",
+      external: "Achernus Browser only opens internal workspace pages. External web addresses are not supported.",
+      invalid: "That is not a valid Achernus internal address.",
+      "not-found": "No internal page matches that address.",
+      ambiguous: "More than one page uses that route. Rename one of the pages to make its address unique."
+    } as const;
+    setError(messages[resolution.status]);
+    setAddressDraft(selectedAddress);
+  };;
 
   const run = async (operation: () => Promise<unknown>, preferredId?: string) => {
     try {
@@ -280,9 +265,9 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <div><button type="submit" disabled={!newDashboardName.trim()}>Create</button><button type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
         </form>}
         <nav className="tw-browser-tabs" aria-label="Achernus pages">
-          {dashboards.map((dashboard, index) => <button type="button" key={dashboard.id} className={selectedId === dashboard.id ? "is-active" : ""} onClick={() => navigateToDashboard(dashboard.id)} title={pageAddress(dashboard.name)}>
+          {dashboards.map((dashboard, index) => <button type="button" key={dashboard.id} className={selectedId === dashboard.id ? "is-active" : ""} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
             <span className="tw-browser-tab-icon">▤</span>
-            <span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong><small>{pageSlug(dashboard.name)}</small></span>
+            <span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong><small>{getAchernusPageSlug(dashboard.name)}</small></span>
             <span className="tw-browser-tab-index">{String(index + 1).padStart(2, "0")}</span>
           </button>)}
           {!loading && dashboards.length === 0 && <div className="tw-browser-rail-empty">Your internal pages will appear here.</div>}
@@ -334,7 +319,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           </div> : <>
             <div className="tw-browser-document-heading">
               <div><span className="tw-eyebrow">ACHERNUS WORKSPACE / CUSTOM PAGE</span><h1>{selectedDashboard.name}</h1><p>{selectedDashboard.description || "A personal environment assembled from native tools and flexible content blocks."}</p></div>
-              <span className="tw-browser-page-origin">LOCAL / {pageSlug(selectedDashboard.name)}</span>
+              <span className="tw-browser-page-origin">LOCAL / {getAchernusPageSlug(selectedDashboard.name)}</span>
             </div>
             {widgets.length === 0 ? <div className="tw-studio-empty tw-browser-empty">
               <div className="tw-studio-empty-mark">▦</div><h2>This page is empty</h2><p>Add native widgets, text blocks and callouts to shape this space around your workflow.</p>
@@ -524,10 +509,6 @@ function widgetGlyph(type: DashboardWidgetType): string {
     "heading-block": "T", "text-block": "¶", "callout-block": "✧", "divider-block": "—"
   } as Record<DashboardWidgetType, string>)[type];
 }
-function pageSlug(value: string): string {
-  return value.trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "page";
-}
-function pageAddress(name: string): string { return `achernus://workspace/${pageSlug(name)}`; }
 function formatShortDate(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(timestamp)); }
 function formatDay(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { day: "2-digit" }).format(new Date(timestamp)); }
 function formatDuration(minutes: number): string { const rounded = Math.round(minutes); const hours = Math.floor(rounded / 60); const mins = rounded % 60; return hours ? `${hours}h ${mins}m` : `${mins}m`; }
