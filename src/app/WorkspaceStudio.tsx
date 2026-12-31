@@ -592,7 +592,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setSelectedWebTabId("");
     setSelectedId("");
     setWidgets([]);
-    setAddressDraft(\`achernus://browser/search?q=\${encodeURIComponent(normalizedQuery)}\`);
+    setAddressDraft(`achernus://browser/search?q=${encodeURIComponent(normalizedQuery)}`);
     setAddressFocused(false);
     setShowBrowserMenu(false);
     setShowSavedPages(false);
@@ -665,7 +665,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       return;
     }
 
-    const internalAddress = isInternalRoute ? rawAddress : \`achernus://workspace/\${rawAddress}\`;
+    const internalAddress = isInternalRoute ? rawAddress : `achernus://workspace/${rawAddress}`;
     const resolution = resolveAchernusPageAddress(internalAddress, dashboards);
     if (resolution.status === "found") {
       navigateToDashboard(resolution.pageId);
