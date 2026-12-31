@@ -64,16 +64,28 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const [browserPanel, setBrowserPanel] = useState<BrowserPanel>(null);
   const [browserTheme, setBrowserTheme] = useState<BrowserTheme>(() => {
     if (typeof window === "undefined") return "obsidian";
-    const stored = window.localStorage.getItem("achernus.browser.theme.v1");
-    return stored === "amethyst" || stored === "tidal" || stored === "ember" ? stored : "obsidian";
+    try {
+      const stored = window.localStorage.getItem("achernus.browser.theme.v1");
+      return stored === "amethyst" || stored === "tidal" || stored === "ember" ? stored : "obsidian";
+    } catch {
+      return "obsidian";
+    }
   });
   const [tabDensity, setTabDensity] = useState<BrowserTabDensity>(() => {
     if (typeof window === "undefined") return "compact";
-    return window.localStorage.getItem("achernus.browser.tab-density.v1") === "comfortable" ? "comfortable" : "compact";
+    try {
+      return window.localStorage.getItem("achernus.browser.tab-density.v1") === "comfortable" ? "comfortable" : "compact";
+    } catch {
+      return "compact";
+    }
   });
   const [showTabCloseButtons, setShowTabCloseButtons] = useState(() => {
     if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("achernus.browser.tab-close.v1") === "always";
+    try {
+      return window.localStorage.getItem("achernus.browser.tab-close.v1") === "always";
+    } catch {
+      return false;
+    }
   });
   const [enabledBrowserPlugins, setEnabledBrowserPlugins] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
@@ -423,13 +435,13 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
         <section className="tw-browser-pin-area" aria-label="Pinned pages">
           <div className="tw-browser-rail-heading"><span>PINS</span></div>
           <div className="tw-browser-pins">
-            {dashboards.filter((dashboard) => pinnedIds.includes(dashboard.id)).map((dashboard) => <button type="button" key={dashboard.id} className={selectedId === dashboard.id ? "is-active" : ""} onClick={() => navigateToDashboard(dashboard.id)} title={dashboard.name} aria-label={"Open pinned page " + dashboard.name}><span>{dashboard.name.trim().slice(0, 1).toUpperCase()}</span></button>)}
+            {dashboards.filter((dashboard) => pinnedIds.includes(dashboard.id)).map((dashboard) => <button type="button" key={dashboard.id} className={!browserPanel && selectedId === dashboard.id ? "is-active" : ""} onClick={() => navigateToDashboard(dashboard.id)} title={dashboard.name} aria-label={"Open pinned page " + dashboard.name}><span>{dashboard.name.trim().slice(0, 1).toUpperCase()}</span></button>)}
           </div>
         </section>
         <div className="tw-browser-tabs-heading"><span>TABS</span><small>{openTabs.length || ""}</small></div>
         <nav className="tw-browser-tabs" aria-label="Open tabs">
-          {openTabs.map((dashboard) => <div key={dashboard.id} className={selectedId === dashboard.id ? "tw-browser-tab is-active" : "tw-browser-tab"}>
-            <button type="button" className="tw-browser-tab-open" aria-current={selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
+          {openTabs.map((dashboard) => <div key={dashboard.id} className={!browserPanel && selectedId === dashboard.id ? "tw-browser-tab is-active" : "tw-browser-tab"}>
+            <button type="button" className="tw-browser-tab-open" aria-current={!browserPanel && selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
               <span className="tw-browser-tab-icon">◇</span><span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong></span>
             </button>
             <button type="button" className="tw-browser-tab-close" onClick={() => closeTab(dashboard.id)} title={"Close " + dashboard.name} aria-label={"Close tab " + dashboard.name}>×</button>
