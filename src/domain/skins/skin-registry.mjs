@@ -25,6 +25,14 @@ export const WORKSPACE_SKINS = Object.freeze([
     description: "True-black surfaces with crisp silver contrast, optimized for AMOLED displays.",
     preview: Object.freeze(["#000000", "#050505", "#aeb4bd", "#f4f4f5"]),
     experimental: false
+  }),
+  Object.freeze({
+    id: "white-amoled",
+    name: "White AMOLED",
+    edition: "STANDARD",
+    description: "Bright white surfaces, porcelain layers and crisp graphite contrast.",
+    preview: Object.freeze(["#ffffff", "#f5f5f6", "#62666e", "#17191e"]),
+    experimental: false
   })
 ]);
 
