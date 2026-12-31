@@ -512,8 +512,12 @@ function HabitEditor({ value, editing, saving, onChange, onClose, onSubmit }: {
   const updateScheduleKind = (kind: ScheduleKind) => {
     let effectiveFrom = value.effectiveFrom;
     if (kind === "weekly-target") effectiveFrom = alignToWeekStart(effectiveFrom, value.weekStartsOn);
-    update("effectiveFrom", effectiveFrom);
-    update("scheduleKind", kind);
+    const weekdays = kind === "weekly-target"
+      ? [1, 2, 3, 4, 5, 6, 7]
+      : kind === "weekly-days" && value.scheduleKind !== "weekly-days"
+        ? [1, 2, 3, 4, 5]
+        : value.weekdays;
+    onChange({ ...value, scheduleKind: kind, effectiveFrom, weekdays });
   };
 
   return <div className="tw-modal-backdrop tw-habits-modal" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}>
@@ -553,8 +557,11 @@ function HabitEditor({ value, editing, saving, onChange, onClose, onSubmit }: {
           <label className="tw-field-label">Timezone<select className="tw-field-input" value={value.timeZone} onChange={(event) => update("timeZone", event.target.value)}>
             <option value={value.timeZone}>{value.timeZone}</option><option value="UTC">UTC</option><option value="America/Argentina/Buenos_Aires">Buenos Aires</option><option value="America/Santiago">Santiago</option><option value="America/Mexico_City">Mexico City</option><option value="Europe/Madrid">Madrid</option><option value="Europe/London">London</option><option value="America/New_York">New York</option>
           </select></label>
-          <label className="tw-field-label">Week starts on<select className="tw-field-input" value={value.weekStartsOn} onChange={(event) => update("weekStartsOn", Number(event.target.value) as HabitIsoWeekday)}>{WEEKDAYS.map((day) => <option key={day.value} value={day.value}>{day.full}</option>)}</select></label>
-          {value.scheduleKind === "weekly-days" && <div className="tw-field-label tw-habits-field-wide"><span>Repeat on</span><div className="tw-habits-weekday-picks">{WEEKDAYS.map((day) => <button type="button" key={day.value} className={value.weekdays.includes(day.value) ? "is-selected" : ""} onClick={() => toggleWeekday(day.value)} title={day.full}>{day.label}</button>)}</div></div>}
+          <label className="tw-field-label">Week starts on<select className="tw-field-input" value={value.weekStartsOn} onChange={(event) => {
+            const weekStartsOn = Number(event.target.value) as HabitIsoWeekday;
+            onChange({ ...value, weekStartsOn, effectiveFrom: value.scheduleKind === "weekly-target" ? alignToWeekStart(value.effectiveFrom, weekStartsOn) : value.effectiveFrom });
+          }}>{WEEKDAYS.map((day) => <option key={day.value} value={day.value}>{day.full}</option>)}</select></label>
+          {(value.scheduleKind === "weekly-days" || value.scheduleKind === "weekly-target") && <div className="tw-field-label tw-habits-field-wide"><span>{value.scheduleKind === "weekly-target" ? "Eligible days (optional restriction)" : "Repeat on"}</span><div className="tw-habits-weekday-picks">{WEEKDAYS.map((day) => <button type="button" key={day.value} className={value.weekdays.includes(day.value) ? "is-selected" : ""} onClick={() => toggleWeekday(day.value)} title={day.full}>{day.label}</button>)}</div></div>}
           {value.scheduleKind === "weekly-target" && <label className="tw-field-label">Times per week<input className="tw-field-input" type="number" min="1" max="7" step="1" value={value.timesPerWeek} onChange={(event) => update("timesPerWeek", event.target.value)} required /></label>}
           {value.scheduleKind === "interval" && <>
             <label className="tw-field-label">Every<input className="tw-field-input" type="number" min="1" max="365" value={value.intervalEvery} onChange={(event) => update("intervalEvery", event.target.value)} required /></label>
