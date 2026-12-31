@@ -76,7 +76,7 @@ test("Achernus Browser utility panels remain usable with no page tab open and ha
   assert.ok(app.includes("setAddressDraft(event.target.value); setError(null);"));
   assert.ok(app.includes('placeholder="Search or enter a web address"'));
   assert.match(app, /const isInternalRoute = \/\^achernus:|const isInternalRoute/);
-  assert.match(app, /const looksLikeWebAddress = !isInternalRoute/);
+  assert.match(app, /if \(isBrowserWebAddress\(rawAddress\)\)/);
   assert.match(app, /const internalAddress = isInternalRoute \? rawAddress/);
 });
 
