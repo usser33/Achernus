@@ -100,3 +100,22 @@ test("Achernus Browser keeps New Tab above the open tab list", async () => {
   assert.ok(app.indexOf('className="tw-browser-new-tab"') < app.indexOf('aria-label="Open tabs"'));
   assert.match(app, /setSidebarCollapsed\(\(value\) => !value\)/);
 });
+
+
+test("Achernus Browser uses a full-width 38px toolbar row above the sidebar and web viewport", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const css = await read("../src/styles/workspace-studio.css");
+  const shell = app.indexOf('className={sidebarCollapsed ? "tw-browser-shell');
+  const toolbar = app.indexOf('className="tw-browser-toolbar"');
+  const rail = app.indexOf('<aside className="tw-browser-rail">');
+  const main = app.indexOf('<main className="tw-browser-main">');
+  assert.ok(shell < toolbar && toolbar < rail && rail < main);
+  assert.match(app, /className="tw-browser-toolbar-tools"/);
+  assert.match(app, /aria-label="Browser menu"/);
+  assert.match(app, /value={getBrowserAddressDisplay\\(addressDraft\\)}/);
+  assert.match(css, /grid-template-rows: 38px minmax\\(0, 1fr\\)/);
+  assert.match(css, /\\.tw-browser-toolbar \\{[\\s\\S]*grid-column: 1 \\/ -1/);
+  assert.match(css, /grid-template-columns: 200px 80px 54px minmax\\(0, 1fr\\) 132px/);
+  assert.match(css, /\\.tw-browser-toolbar-tools/);
+  assert.match(css, /\\.tw-browser-menu-panel/);
+});
