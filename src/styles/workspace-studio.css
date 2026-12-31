@@ -956,3 +956,15 @@
   .tw-browser-toolbar-actions { padding-right:4px; }
   .tw-browser-toolbar-actions > button,.tw-browser-toolbar-menu > button { width:23px; min-width:23px; }
 }
+
+
+.tw-browser-shell[data-page-active="true"] .tw-browser-toolbar {
+  grid-template-columns:200px 80px 54px minmax(0,1fr) 230px;
+}
+.tw-browser-shell.is-sidebar-collapsed[data-page-active="true"] .tw-browser-toolbar {
+  grid-template-columns:54px 80px 54px minmax(0,1fr) 230px;
+}
+@media (max-width:1000px) {
+  .tw-browser-shell[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:200px 78px 50px minmax(0,1fr) 210px; }
+  .tw-browser-shell.is-sidebar-collapsed[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:54px 78px 50px minmax(0,1fr) 210px; }
+}
