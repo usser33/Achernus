@@ -12,7 +12,11 @@ export type DashboardWidgetType =
   | "time-summary"
   | "recent-updates"
   | "priority-breakdown"
-  | "completion-trend";
+  | "completion-trend"
+  | "heading-block"
+  | "text-block"
+  | "callout-block"
+  | "divider-block";
 
 export interface WidgetDefinition {
   type: DashboardWidgetType;
@@ -31,7 +35,11 @@ export const WIDGET_CATALOG: WidgetDefinition[] = [
   { type: "time-summary", name: "Time summary", description: "Time tracked today and this week.", defaultTitle: "Time summary", defaultSpan: 4, defaultHeight: "compact" },
   { type: "recent-updates", name: "Recently updated", description: "Tasks modified most recently.", defaultTitle: "Recently updated", defaultSpan: 8, defaultHeight: "regular" },
   { type: "priority-breakdown", name: "Priority breakdown", description: "Current tasks grouped by priority.", defaultTitle: "Priority breakdown", defaultSpan: 6, defaultHeight: "regular" },
-  { type: "completion-trend", name: "Completion trend", description: "Tasks completed over the last seven days.", defaultTitle: "Completion trend", defaultSpan: 6, defaultHeight: "regular" }
+  { type: "completion-trend", name: "Completion trend", description: "Tasks completed over the last seven days.", defaultTitle: "Completion trend", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "heading-block", name: "Section heading", description: "Create a visual section heading with supporting text.", defaultTitle: "New section", defaultSpan: 12, defaultHeight: "compact" },
+  { type: "text-block", name: "Text block", description: "Write notes, instructions or context directly on your page.", defaultTitle: "Text block", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "callout-block", name: "Callout", description: "Highlight an important note or principle.", defaultTitle: "Key information", defaultSpan: 6, defaultHeight: "compact" },
+  { type: "divider-block", name: "Divider", description: "Separate sections and organize page rhythm.", defaultTitle: "Divider", defaultSpan: 12, defaultHeight: "compact" }
 ];
 
 export type WidgetSpan = 4 | 6 | 8 | 12;
@@ -195,7 +203,16 @@ export class DashboardService {
 }
 
 export function defaultWidgetConfiguration(definition: WidgetDefinition): WidgetConfiguration {
-  return { title: definition.defaultTitle, span: definition.defaultSpan, height: definition.defaultHeight, limit: 6 };
+  const configuration: WidgetConfiguration = {
+    title: definition.defaultTitle,
+    span: definition.defaultSpan,
+    height: definition.defaultHeight,
+    limit: 6
+  };
+  if (definition.type === "heading-block") return { ...configuration, body: "Add a short introduction for this section." };
+  if (definition.type === "text-block") return { ...configuration, body: "Start writing here..." };
+  if (definition.type === "callout-block") return { ...configuration, body: "Add an important note, reminder or idea." };
+  return configuration;
 }
 
 function structuredCloneSafe<T>(value: T): T {
