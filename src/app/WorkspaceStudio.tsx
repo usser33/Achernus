@@ -246,7 +246,92 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setConfirmDelete(false);
   };
 
-  return (
+  return browserMode ? (
+    <div className="tw-browser-shell">
+      <aside className="tw-browser-rail">
+        <div className="tw-browser-rail-brand">
+          <span className="tw-browser-mark">A</span>
+          <div><strong>ACHERNUS</strong><small>INTERNAL PAGE SPACE</small></div>
+        </div>
+        <div className="tw-browser-rail-heading">
+          <span>YOUR PAGES</span>
+          <button type="button" onClick={() => { setShowCreate((value) => !value); setNewDashboardName(""); setError(null); }} title="Create page" aria-label="Create page">＋</button>
+        </div>
+        {showCreate && <form className="tw-browser-create-form" onSubmit={(event) => { void createDashboard(event); }}>
+          <input value={newDashboardName} onChange={(event) => setNewDashboardName(event.target.value)} placeholder="Page name..." maxLength={80} autoFocus aria-label="New page name"/>
+          <div><button type="submit" disabled={!newDashboardName.trim()}>Create</button><button type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
+        </form>}
+        <nav className="tw-browser-tabs" aria-label="Achernus pages">
+          {dashboards.map((dashboard, index) => <button type="button" key={dashboard.id} className={selectedId === dashboard.id ? "is-active" : ""} onClick={() => navigateToDashboard(dashboard.id)} title={pageAddress(dashboard.name)}>
+            <span className="tw-browser-tab-icon">▤</span>
+            <span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong><small>{pageSlug(dashboard.name)}</small></span>
+            <span className="tw-browser-tab-index">{String(index + 1).padStart(2, "0")}</span>
+          </button>)}
+          {!loading && dashboards.length === 0 && <div className="tw-browser-rail-empty">Your internal pages will appear here.</div>}
+        </nav>
+        <div className="tw-browser-rail-footer"><span><i/> LOCAL PAGE STORAGE</span><strong>{dashboards.length} PAGES</strong></div>
+      </aside>
+
+      <main className="tw-browser-main">
+        <header className="tw-browser-toolbar">
+          <div className="tw-browser-navigation">
+            <button type="button" onClick={goBack} disabled={historyIndex <= 0} title="Back" aria-label="Back">‹</button>
+            <button type="button" onClick={goForward} disabled={historyIndex < 0 || historyIndex >= historyIds.length - 1} title="Forward" aria-label="Forward">›</button>
+            <button type="button" onClick={() => { setAddressDraft(selectedAddress); setError(null); if (selectedId) void loadDashboards(selectedId); }} title="Refresh page" aria-label="Refresh page">↻</button>
+          </div>
+          <form className="tw-browser-address" onSubmit={submitAddress}>
+            <span className="tw-browser-address-lock">◇</span>
+            <span className="tw-browser-address-protocol">achernus://</span>
+            <input ref={addressInputRef} value={addressDraft.replace(/^achernus:\/\//i, "")} onChange={(event) => setAddressDraft(`achernus://${event.target.value}`)} onFocus={(event) => event.currentTarget.select()} spellCheck={false} aria-label="Internal Achernus address" />
+            <kbd>CTRL L</kbd>
+          </form>
+          <div className="tw-browser-toolbar-actions">
+            <button type="button" onClick={() => void duplicateCurrent()} disabled={!selectedDashboard} title="Duplicate page" aria-label="Duplicate page">▣</button>
+            <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setRenaming((value) => !value); }} disabled={!selectedDashboard} title="Rename page" aria-label="Rename page">Aa</button>
+            <button type="button" className="is-primary" onClick={() => { setShowCatalog((value) => !value); setEditingLayout(true); }} disabled={!selectedDashboard}>＋ Block</button>
+            <button type="button" className={editingLayout ? "is-active" : ""} onClick={() => { setEditingLayout((value) => !value); setShowCatalog(false); }} disabled={!selectedDashboard}>{editingLayout ? "✓ Done" : "Edit"}</button>
+            <button type="button" className="is-danger" onClick={() => setConfirmDelete((value) => !value)} disabled={!selectedDashboard || dashboards.length <= 1} title="Delete page" aria-label="Delete page">×</button>
+          </div>
+        </header>
+
+        <div className="tw-browser-viewport">
+          {error && <div className="tw-error" role="alert">{error}<button type="button" className="tw-error-dismiss" onClick={() => setError(null)}>Dismiss</button></div>}
+          {renaming && selectedDashboard && <form className="tw-browser-inline-form" onSubmit={(event) => { void saveRename(event); }}>
+            <label>PAGE NAME<input value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label>
+            <button type="submit" disabled={!renameValue.trim()}>Save page</button>
+            <button type="button" onClick={() => setRenaming(false)}>Cancel</button>
+          </form>}
+          {confirmDelete && selectedDashboard && <div className="tw-browser-confirm">
+            <span>Delete <strong>{selectedDashboard.name}</strong> and its page blocks? Tasks and projects will not be affected.</span>
+            <button type="button" onClick={() => void deleteCurrent()}>Confirm delete</button>
+            <button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
+          </div>}
+          {showCatalog && <section className="tw-studio-catalog tw-panel tw-browser-catalog">
+            <div className="tw-panel-heading"><div><h2>Page block library</h2><p>Combine native Achernus widgets with freeform content blocks.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close block library">×</button></div>
+            <div className="tw-studio-catalog-grid">{WIDGET_CATALOG.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add block</em></button>)}</div>
+          </section>}
+          {loading ? <div className="tw-empty-inline">Opening internal pages…</div> : !selectedDashboard ? <div className="tw-studio-empty tw-browser-empty">
+            <div className="tw-studio-empty-mark">▤</div><h2>No internal page selected</h2><p>Create a page to start building your Achernus workspace environment.</p>
+            <button className="tw-primary-button" onClick={() => setShowCreate(true)}>＋ Create first page</button>
+          </div> : <>
+            <div className="tw-browser-document-heading">
+              <div><span className="tw-eyebrow">ACHERNUS WORKSPACE / CUSTOM PAGE</span><h1>{selectedDashboard.name}</h1><p>{selectedDashboard.description || "A personal environment assembled from native tools and flexible content blocks."}</p></div>
+              <span className="tw-browser-page-origin">LOCAL / {pageSlug(selectedDashboard.name)}</span>
+            </div>
+            {widgets.length === 0 ? <div className="tw-studio-empty tw-browser-empty">
+              <div className="tw-studio-empty-mark">▦</div><h2>This page is empty</h2><p>Add native widgets, text blocks and callouts to shape this space around your workflow.</p>
+              <button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse page blocks</button>
+            </div> : <div className={`tw-studio-grid tw-browser-block-grid ${editingLayout ? "is-editing" : ""}`}>
+              {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <StudioWidgetCard key={widget.id} widget={widget} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
+                <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
+              </StudioWidgetCard>)}
+            </div>}
+          </>}
+          <div className="tw-browser-document-footer"><span><i/> INTERNAL PAGE ENVIRONMENT</span><span>Pages and blocks are stored in your local Achernus workspace.</span></div>
+        </div>
+      </main>
+    </div>
+  ) : (
     <div className="tw-page tw-studio-page">
       <div className="tw-page-heading tw-studio-heading">
         <div><div className="tw-eyebrow">SYSTEM / WORKSPACE STUDIO</div><h1>Workspace Studio</h1><p>Build dashboards around the way you work.</p></div>
@@ -260,7 +345,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
       <section className="tw-studio-toolbar tw-panel">
         <div className="tw-studio-dashboard-select">
-          <label className="tw-field-label">DASHBOARD<select className="tw-field-input" value={selectedId} onChange={(event) => { setSelectedId(event.target.value); setEditingLayout(false); setShowCatalog(false); }} disabled={!dashboards.length}>
+          <label className="tw-field-label">DASHBOARD<select className="tw-field-input" value={selectedId} onChange={(event) => { navigateToDashboard(event.target.value); }} disabled={!dashboards.length}>
             {dashboards.map((dashboard) => <option key={dashboard.id} value={dashboard.id}>{dashboard.name}</option>)}
           </select></label>
           <div className="tw-studio-dashboard-meta">{widgets.length} widgets · Changes save automatically</div>
@@ -281,13 +366,12 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
       {loading ? <div className="tw-empty-inline">Loading dashboards…</div> : !selectedDashboard ? <div className="tw-studio-empty"><h2>No dashboard available</h2><p>Create a dashboard to start building your workspace.</p><button className="tw-primary-button" onClick={() => setShowCreate(true)}>Create dashboard</button></div> : widgets.length === 0 ? <div className="tw-studio-empty"><div className="tw-studio-empty-mark">▦</div><h2>Your dashboard is empty</h2><p>Add widgets to turn this space into your personal operations center.</p><button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse widgets</button></div> : <div className={`tw-studio-grid ${editingLayout ? "is-editing" : ""}`}>
         {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <StudioWidgetCard key={widget.id} widget={widget} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
-          <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={onSelectTask}/>
+          <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
         </StudioWidgetCard>)}
       </div>}
       <div className="tw-studio-footer"><span><i className="tw-live-dot"/> LOCAL DASHBOARD STORAGE</span><span>Layouts and widget settings are saved automatically.</span></div>
     </div>
   );
-}
 
 interface CardProps {
   widget: DashboardWidget; editing: boolean; children: React.ReactNode;
