@@ -8,6 +8,7 @@ const main = await readFile(new URL("../src/main.ts", import.meta.url), "utf8");
 const host = await readFile(new URL("../src/platform/obsidian/TaskWorkspaceView.tsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../src/styles/skins/emerald-citadel.css", import.meta.url), "utf8");
 const blackAmoledCss = await readFile(new URL("../src/styles/skins/black-amoled.css", import.meta.url), "utf8");
+const whiteAmoledCss = await readFile(new URL("../src/styles/skins/white-amoled.css", import.meta.url), "utf8");
 const selectorCss = await readFile(new URL("../src/styles/skin-selector.css", import.meta.url), "utf8");
 const build = await readFile(new URL("../scripts/build-css.mjs", import.meta.url), "utf8");
 
@@ -77,11 +78,21 @@ test("skin apply actions have visible keyboard focus and disabled states", () =>
 });
 
 
-test("Black AMOLED is a selectable third skin with a scoped true-black palette", () => {
+test("Black AMOLED remains selectable with a scoped true-black palette", () => {
   assert.match(view, /SKIN_SELECTOR_ENTRIES\.map/);
   assert.match(blackAmoledCss, /--tw-bg:\s*#000000 !important/);
   assert.match(blackAmoledCss, /--tw-surface:\s*#050505 !important/);
   assert.match(blackAmoledCss, /\.tw-root\[data-skin="black-amoled"\]/);
   assert.match(selectorCss, /data-skin-preview="black-amoled"/);
   assert.match(build, /src\/styles\/skins\/black-amoled\.css/);
+});
+
+
+test("White AMOLED is a selectable skin with an independent white root palette", () => {
+  assert.match(view, /SKIN_SELECTOR_ENTRIES\.map/);
+  assert.match(whiteAmoledCss, /--tw-bg:\s*#ffffff !important/);
+  assert.match(whiteAmoledCss, /--tw-sidebar:\s*#fafafa !important/);
+  assert.match(whiteAmoledCss, /--tw-text:\s*#17191e !important/);
+  assert.match(selectorCss, /data-skin-preview="white-amoled"/);
+  assert.match(build, /src\/styles\/skins\/white-amoled\.css/);
 });
