@@ -151,7 +151,8 @@ test("Achernus Browser tab rows stay transparent and pinned pages use large squa
   const finalPins = css.slice(css.lastIndexOf("Pinned pages use the same large square visual weight"));
   assert.match(finalTabs, /\.tw-browser-shell \.tw-browser-tabs \.tw-browser-tab\.is-active[\s\S]*?background: transparent !important/);
   assert.match(finalTabs, /\.tw-browser-tab\.is-active::before \{ opacity: 1; \}/);
-  assert.match(finalTabs, /\.tw-browser-tab\.open/);
+  assert.ok(finalTabs.includes(".tw-browser-tab-open"));
+  assert.ok(finalTabs.includes("background: transparent !important"));
   assert.match(finalPins, /grid-template-columns: repeat\(3, 48px\)/);
   assert.match(finalPins, /width: 48px;[\s\S]*height: 48px/);
   assert.match(app, /className="tw-browser-pins"/);
