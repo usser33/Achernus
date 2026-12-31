@@ -126,9 +126,9 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
   const completed = metrics.reduce((sum, item) => sum + item.metrics.completed, 0);
   const entryCount = metrics.reduce((sum, item) => sum + item.metrics.entries, 0);
   const overallRate = expected ? Math.round(completed / expected * 100) : 0;
-  const analyticsDays = customRange
-    ? Math.max(1, Math.round((Date.parse(customEnd + "T00:00:00Z") - Date.parse(customStart + "T00:00:00Z")) / 86400000) + 1)
-    : period;
+  const averageHabitFrequency = metrics.length
+    ? metrics.reduce((sum, item) => sum + item.metrics.frequency, 0) / metrics.length
+    : 0;
   const weekdayTotals = WEEKDAYS.map((day, index) => {
     const expectedCount = metrics.reduce((sum, item) => sum + item.metrics.weekday[index].expected, 0);
     const completedCount = metrics.reduce((sum, item) => sum + item.metrics.weekday[index].completed, 0);
@@ -162,7 +162,7 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
         <InsightKpi label="SCHEDULE ADHERENCE" value={expected ? overallRate + "%" : "—"} detail={completed + " of " + expected + " completed"} tone="violet" />
         <InsightKpi label="EXPECTED SESSIONS" value={expected} detail="Past scheduled opportunities" tone="blue" />
         <InsightKpi label="RECORDED ENTRIES" value={entryCount} detail="Entries within this period" tone="green" />
-        <InsightKpi label="AVERAGE FREQUENCY" value={(entryCount / Math.max(1, analyticsDays / 7)).toFixed(1)} detail="Entries per week" tone="amber" />
+        <InsightKpi label="AVERAGE FREQUENCY" value={averageHabitFrequency.toFixed(1)} detail="Entries per habit / week" tone="amber" />
       </div>
       <div className="tw-habits-insights-grid">
         <section className="tw-panel tw-habits-insights-panel">
