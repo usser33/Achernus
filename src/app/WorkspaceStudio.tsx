@@ -4,6 +4,7 @@ import type { Dashboard, DashboardWidget, PriorityDefinition, Project, Task, Tas
 import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../domain/dashboards/DashboardService";
 import { normalizeDashboardWidgetConfiguration } from "../domain/dashboards/dashboard-layout.mjs";
 import { normalizeAchernusWebUrl } from "../domain/dashboards/achernus-web-url.mjs";
+import { resolveAchernusBrowserEmbed } from "../domain/dashboards/achernus-web-embeds.mjs";
 import {
   ACHERNUS_WEB_HISTORY_STORAGE_KEY,
   ACHERNUS_WEB_MAX_TABS,
@@ -194,6 +195,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const selectedDashboard = dashboards.find((item) => item.id === selectedId) ?? null;
   const openTabs = openTabIds.map((id) => dashboards.find((item) => item.id === id)).filter((item): item is Dashboard => Boolean(item));
   const selectedWebTab = webTabs.find((tab) => tab.id === selectedWebTabId) ?? null;
+  const selectedWebEmbed = selectedWebTab ? resolveAchernusBrowserEmbed(selectedWebTab.url) : null;
   const selectedAddress = browserPanel ? `achernus://browser/${browserPanel}` : selectedWebTab ? selectedWebTab.url : selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
   const pageActive = Boolean(selectedDashboard && !browserPanel);
   const activeTasks = useMemo(() => tasks.filter((task) => task.archivedAt === null && !statuses.some((status) => status.id === task.status && status.isCompleted) && task.status !== "cancelled"), [tasks, statuses]);
@@ -709,13 +711,13 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           {error && <div className="tw-error" role="alert">{error}<button type="button" className="tw-error-dismiss" onClick={() => setError(null)}>Dismiss</button></div>}
           {selectedWebTab && !browserPanel && <section className="tw-browser-web-view" aria-label="External web page">
             <div className="tw-browser-web-meta">
-              <span><i/> SECURE WEB VIEW</span>
+              <span><i/> {selectedWebEmbed?.provider === "youtube" ? "YOUTUBE PLAYER" : selectedWebEmbed?.provider === "x" ? "X EMBED" : "SECURE WEB VIEW"}</span>
               <span className="tw-browser-web-meta-favicon" data-favicon-failed="false">{selectedWebTab.faviconUrl && <img src={selectedWebTab.faviconUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
               <strong title={selectedWebTab.url}>{selectedWebTab.title}</strong>
-              <button type="button" className={showWebDiagnostics ? "is-active" : ""} onClick={() => setShowWebDiagnostics((value) => !value)} aria-expanded={showWebDiagnostics}>Site info ⓘ</button>
+              {!selectedWebEmbed && <button type="button" className={showWebDiagnostics ? "is-active" : ""} onClick={() => setShowWebDiagnostics((value) => !value)} aria-expanded={showWebDiagnostics}>Site info ⓘ</button>}
               <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open outside ↗</button>
             </div>
-            {showWebDiagnostics && <section className="tw-browser-site-diagnostics" aria-label="Site compatibility report">
+            {!selectedWebEmbed && showWebDiagnostics && <section className="tw-browser-site-diagnostics" aria-label="Site compatibility report">
               <div className="tw-browser-site-diagnostics-main">
                 <span className={"tw-browser-site-diagnostics-indicator is-" + (selectedWebTab.diagnostics?.frameStatus ?? "checking")}/>
                 <div className="tw-browser-site-diagnostics-copy">
@@ -739,8 +741,16 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             {webFrameLoading && <div className="tw-browser-web-loading" role="status"><span/> Loading page…</div>}
             {webFrameError
               ? <div className="tw-browser-web-error"><strong>This page could not be displayed here.</strong><span>The website may block embedded viewing or may be unavailable.</span><button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open outside Achernus ↗</button></div>
-              : <iframe key={`${selectedWebTab.id}:${webFrameKey}`} ref={webFrameRef} className="tw-browser-web-frame" src={selectedWebTab.url} title={`Web page: ${selectedWebTab.title}`} sandbox="allow-scripts" referrerPolicy="no-referrer" onLoad={() => setWebFrameLoading(false)} onError={() => { setWebFrameLoading(false); setWebFrameError(true); }} />}
-            <div className="tw-browser-web-footnote">Some websites prevent embedded viewing. External pages are isolated from Achernus workspace data.</div>
+              : selectedWebEmbed?.provider === "youtube"
+                ? <div className="tw-browser-embed-stage is-youtube"><iframe key={selectedWebTab.id + ":" + webFrameKey} ref={webFrameRef} className="tw-browser-embed-frame" src={selectedWebEmbed.src} title={selectedWebEmbed.title} sandbox="allow-scripts allow-same-origin" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen onLoad={() => setWebFrameLoading(false)} onError={() => { setWebFrameLoading(false); setWebFrameError(true); }} /></div>
+                : selectedWebEmbed?.provider === "x"
+                  ? <iframe key={selectedWebTab.id + ":" + webFrameKey} ref={webFrameRef} className="tw-browser-web-frame tw-browser-x-embed-frame" srcDoc={selectedWebEmbed.srcDoc} title={selectedWebEmbed.title} sandbox="allow-scripts" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setWebFrameLoading(false)} onError={() => { setWebFrameLoading(false); setWebFrameError(true); }} />
+                  : <iframe key={selectedWebTab.id + ":" + webFrameKey} ref={webFrameRef} className="tw-browser-web-frame" src={selectedWebTab.url} title={"Web page: " + selectedWebTab.title} sandbox="allow-scripts" referrerPolicy="no-referrer" onLoad={() => setWebFrameLoading(false)} onError={() => { setWebFrameLoading(false); setWebFrameError(true); }} />}
+            <div className="tw-browser-web-footnote">{selectedWebEmbed?.provider === "youtube"
+              ? "Official YouTube embedded player. Some videos may disable embedding or require playback in YouTube."
+              : selectedWebEmbed?.provider === "x"
+                ? "Official X embed. Only public posts and public profiles are supported; protected accounts cannot be embedded."
+                : "Some websites prevent embedded viewing. External pages are isolated from Achernus workspace data."}</div>
           </section>}
           {renaming && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveRename(event); }}>
             <label>PAGE NAME<input value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label>
