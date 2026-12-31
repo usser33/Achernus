@@ -69,6 +69,7 @@
 .tw-object-graph-inspector-row span { color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 8px; font-weight: 800; letter-spacing: .1em; }
 .tw-object-graph-inspector-row strong,.tw-object-graph-inspector-row code { font-size: 10px; overflow-wrap: anywhere; }
 .tw-object-graph-inspector-empty { color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 10px; line-height: 1.6; }
+.tw-object-graph-open-source { width: 100%; margin-top: 2px; justify-content: space-between; }
 .tw-object-graph-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
 .tw-object-graph-legend > div { display: flex; align-items: center; gap: 6px; color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 9px; }
 .tw-object-graph-legend i { width: 7px; height: 7px; border-radius: 50%; background: #8b78e3; }
