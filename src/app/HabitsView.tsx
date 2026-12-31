@@ -40,6 +40,7 @@ type HabitWeekCell = {
   fullLabel: string;
   state: HabitWeekCellState;
   entryCount: number;
+  isCurrent: boolean;
 };
 type HabitRow = {
   habit: Habit;
@@ -424,7 +425,7 @@ export function HabitsView({ service }: Props) {
                   <strong>{row.weekSummary}</strong>
                 </span>
                 <span className="tw-habits-mini-week-days">
-                  {row.weekDays.map((day) => <span className={`tw-habits-mini-week-day is-${day.state}`} key={day.date} title={`${day.fullLabel} · ${day.state === "complete" ? `Completed · ${day.entryCount} log(s)` : day.state === "missed" ? "Scheduled · not completed" : day.state === "today" ? "Scheduled for today" : day.state === "upcoming" ? "Upcoming scheduled day" : day.state === "flexible" ? "Flexible day · no daily requirement" : day.state === "rest" ? "Rest day" : day.state === "excused" ? "Excused day" : day.state === "skipped" ? "Skipped" : "Not scheduled"}`}>
+                  {row.weekDays.map((day) => <span className={`tw-habits-mini-week-day is-${day.state}${day.isCurrent ? " is-current" : ""}`} key={day.date} title={`${day.fullLabel} · ${day.state === "complete" ? `Completed · ${day.entryCount} log(s)` : day.state === "missed" ? "Scheduled · not completed" : day.state === "today" ? "Scheduled for today" : day.state === "upcoming" ? "Upcoming scheduled day" : day.state === "flexible" ? "Flexible day · no daily requirement" : day.state === "rest" ? "Rest day" : day.state === "excused" ? "Excused day" : day.state === "skipped" ? "Skipped" : "Not scheduled"}`}>
                     <span>{day.label}</span>
                     <i />
                     <small>{day.date.slice(-2)}</small>
@@ -812,7 +813,8 @@ function buildWeekActivity(
       label: weekday?.label ?? "",
       fullLabel: `${weekday?.full ?? "Day"} · ${date}`,
       state,
-      entryCount
+      entryCount,
+      isCurrent: date === today
     };
   });
 
