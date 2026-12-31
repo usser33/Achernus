@@ -574,7 +574,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             <kbd>CTRL L</kbd>
           </form>
           <div className="tw-browser-toolbar-actions">
-            {selectedWebTab && <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")} title="Open in system browser" aria-label="Open in system browser">↗</button>}
+            {selectedWebTab && <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")} title="Open outside Achernus" aria-label="Open outside Achernus">↗</button>}
             <button type="button" className={pageActive && selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "is-pinned" : ""} onClick={() => selectedDashboard && togglePin(selectedDashboard.id)} disabled={!pageActive} title={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"} aria-label={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"}>{selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "★" : "☆"}</button>
             <button type="button" onClick={() => void duplicateCurrent()} disabled={!pageActive} title="Duplicate page" aria-label="Duplicate page">▣</button>
             <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setDescriptionValue(selectedDashboard?.description ?? ""); setRenaming((value) => !value); }} disabled={!pageActive} title="Page settings" aria-label="Page settings">Aa</button>
@@ -590,10 +590,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             <div className="tw-browser-web-meta">
               <span><i/> SECURE WEB VIEW</span>
               <strong title={selectedWebTab.url}>{selectedWebTab.title}</strong>
-              <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open externally ↗</button>
+              <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open outside ↗</button>
             </div>
             {webFrameError
-              ? <div className="tw-browser-web-error"><strong>This page could not be displayed here.</strong><span>The website may block embedded viewing or may be unavailable.</span><button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open in system browser ↗</button></div>
+              ? <div className="tw-browser-web-error"><strong>This page could not be displayed here.</strong><span>The website may block embedded viewing or may be unavailable.</span><button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open outside Achernus ↗</button></div>
               : <iframe key={`${selectedWebTab.id}:${webFrameKey}`} ref={webFrameRef} className="tw-browser-web-frame" src={selectedWebTab.url} title={`Web page: ${selectedWebTab.title}`} sandbox="allow-scripts" referrerPolicy="no-referrer" onError={() => setWebFrameError(true)} />}
             <div className="tw-browser-web-footnote">Some websites prevent embedded viewing. External pages are isolated from Achernus workspace data.</div>
           </section>}
