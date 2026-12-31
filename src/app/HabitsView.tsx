@@ -105,6 +105,7 @@ function trackingRevisionForDate(revisions: HabitTrackingRevision[], date: strin
 
 function buildOverviewStats(rows: HabitRow[]): OverviewStats {
   const dashboardToday = dateInTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  const heatmapStart = addDays(startOfWeek(dashboardToday, 1), -77);
   const periodStartByRow = (row: HabitRow) => addDays(row.todayDate, -29);
   let consistencyExpected = 0;
   let consistencyDone = 0;
@@ -113,6 +114,7 @@ function buildOverviewStats(rows: HabitRow[]): OverviewStats {
   const perfectDays = new Map<string, { expected: number; completed: number }>();
   const weekdayTotals = WEEKDAYS.map((day) => ({ label: day.label, completed: 0, expected: 0, rate: 0, activity: 0 }));
   const logCounts = new Map<string, number>();
+  const activityCounts = new Map<string, number>();
   const categoryCounts = new Map<string, number>();
   const habitScores: Array<{ name: string; rate: number; completed: number; expected: number }> = [];
   let todayDone = 0;
@@ -128,6 +130,9 @@ function buildOverviewStats(rows: HabitRow[]): OverviewStats {
       const current = entryDates.get(entry.localDate) ?? [];
       current.push(entry);
       entryDates.set(entry.localDate, current);
+      if (entry.localDate >= heatmapStart && entry.localDate <= row.todayDate) {
+        activityCounts.set(entry.localDate, (activityCounts.get(entry.localDate) ?? 0) + 1);
+      }
       if (entry.localDate >= periodStart && entry.localDate <= row.todayDate) {
         logs30 += 1;
         activeDates.add(entry.localDate);
@@ -189,10 +194,9 @@ function buildOverviewStats(rows: HabitRow[]): OverviewStats {
 
   weekdayTotals.forEach((day) => { day.rate = day.expected ? Math.round(day.completed / day.expected * 100) : 0; });
 
-  const heatmapStart = addDays(startOfWeek(dashboardToday, 1), -77);
   const heatmap = Array.from({ length: 84 }, (_, index) => {
     const date = addDays(heatmapStart, index);
-    const count = logCounts.get(date) ?? 0;
+    const count = activityCounts.get(date) ?? 0;
     return { date, count, level: 0 };
   });
   const maxDailyLogs = Math.max(1, ...heatmap.map((day) => day.count));
@@ -202,7 +206,7 @@ function buildOverviewStats(rows: HabitRow[]): OverviewStats {
   const weeklyTrend = Array.from({ length: 8 }, (_, index) => {
     const start = addDays(trendStart, index * 7);
     const end = addDays(start, 6);
-    const count = [...logCounts.entries()].reduce((sum, [date, amount]) => sum + (date >= start && date <= end ? amount : 0), 0);
+    const count = [...activityCounts.entries()].reduce((sum, [date, amount]) => sum + (date >= start && date <= end ? amount : 0), 0);
     return { label: index === 7 ? "NOW" : `W-${7 - index}`, count };
   });
 
