@@ -541,11 +541,122 @@ export function HabitsView({ service }: Props) {
       {tab === "overview" ? (
         <>
           <div className="tw-habits-kpis">
-            <HabitKpi icon="◉" label="ACTIVE HABITS" value={activeRows.length} detail="Routines in your current system" tone="violet" />
-            <HabitKpi icon="✓" label="TODAY COMPLETION" value={`${todayPercent}%`} detail={`${completedToday} of ${scheduledRows.length} scheduled today`} tone="green" />
-            <HabitKpi icon="↗" label="WEEKLY TARGETS" value={weeklyRows.length} detail="Flexible goals for this week" tone="blue" />
-            <HabitKpi icon="⌁" label="RECENT LOGS" value={totalLogs} detail="Entries in the current week" tone="amber" />
+            <HabitKpi icon="◉" label="ACTIVE HABITS" value={activeRows.length} detail="Routines in your system" tone="violet" />
+            <HabitKpi icon="✓" label="TODAY COMPLETION" value={`${todayPercent}%`} detail={`${completedToday} / ${scheduledRows.length} scheduled today`} tone="green" />
+            <HabitKpi icon="◌" label="30D CONSISTENCY" value={overviewStats.consistencyExpected ? `${overviewStats.consistencyRate}%` : "—"} detail={`${overviewStats.consistencyDone} / ${overviewStats.consistencyExpected} expected`} tone="blue" />
+            <HabitKpi icon="↗" label="WEEKLY TARGETS" value={weeklyRows.length} detail={overviewStats.weeklyExpected ? `${overviewStats.weeklyDone} / ${overviewStats.weeklyExpected} sessions` : "No flexible goals active"} tone="amber" />
+            <HabitKpi icon="⌁" label="LOGS · 30 DAYS" value={totalLogs} detail="Recorded habit entries" tone="violet" />
           </div>
+
+          <section className="tw-habits-command-deck">
+            <div className="tw-habits-donut-grid">
+              <HabitDonutCard
+                code="01 / PERFORMANCE"
+                eyebrow="CONSISTENCY INDEX · 30D"
+                title="Scheduled execution"
+                rate={overviewStats.consistencyRate}
+                center={overviewStats.consistencyExpected ? `${overviewStats.consistencyRate}%` : "—"}
+                detail={`${overviewStats.consistencyDone} / ${overviewStats.consistencyExpected}`}
+                footnote="Completed scheduled units"
+                tone="violet"
+              />
+              <HabitDonutCard
+                code="02 / LIVE STATUS"
+                eyebrow="TODAY EXECUTION"
+                title="Today's rhythm"
+                rate={todayPercent}
+                center={scheduledRows.length ? `${todayPercent}%` : "—"}
+                detail={`${completedToday} / ${scheduledRows.length}`}
+                footnote="Scheduled habits completed"
+                tone="green"
+              />
+              <HabitDonutCard
+                code="03 / FLEXIBLE GOALS"
+                eyebrow="WEEKLY TARGETS"
+                title="Session delivery"
+                rate={overviewStats.weeklyRate}
+                center={overviewStats.weeklyExpected ? `${overviewStats.weeklyRate}%` : "—"}
+                detail={overviewStats.weeklyExpected ? `${overviewStats.weeklyDone} / ${overviewStats.weeklyExpected}` : "No targets"}
+                footnote="Sessions toward active goals"
+                tone="blue"
+              />
+            </div>
+
+            <section className="tw-panel tw-habits-heatmap-panel">
+              <div className="tw-habits-section-heading">
+                <div><span className="tw-eyebrow">ACTIVITY MATRIX / 12 WEEKS</span><h2>Consistency heatmap</h2><p>Daily activity across your active habit system.</p></div>
+                <div className="tw-habits-heatmap-total"><strong>{overviewStats.heatmapTotal}</strong><span>LOGGED EVENTS</span></div>
+              </div>
+              <div className="tw-habits-heatmap-wrap">
+                <div className="tw-habits-heatmap-day-labels"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
+                <div className="tw-habits-heatmap-grid">
+                  {overviewStats.heatmap.map((day) => <span key={day.date} className={`tw-habits-heatmap-cell level-${day.level}`} title={`${day.date} · ${day.count} logged ${day.count === 1 ? "event" : "events"}`} aria-label={`${day.date}: ${day.count} events`} />)}
+                </div>
+              </div>
+              <div className="tw-habits-heatmap-legend"><span>LESS</span>{[0, 1, 2, 3, 4].map((level) => <i key={level} className={`level-${level}`} />)}<span>MORE</span><small>· 84-day activity window</small></div>
+            </section>
+
+            <div className="tw-habits-overview-analytics">
+              <section className="tw-panel tw-habits-overview-chart-panel">
+                <div className="tw-habits-section-heading">
+                  <div><span className="tw-eyebrow">WEEKDAY DISTRIBUTION</span><h2>Cadence profile</h2><p>Scheduled completion and recorded activity.</p></div>
+                  <span className="tw-habits-section-icon">⌁</span>
+                </div>
+                <div className="tw-habits-cadence-list">
+                  {overviewStats.weekdays.map((day) => {
+                    const activityMax = Math.max(1, ...overviewStats.weekdays.map((item) => item.activity));
+                    const width = day.expected ? day.rate : Math.round(day.activity / activityMax * 100);
+                    return <div className="tw-habits-cadence-row" key={day.label}>
+                      <span>{day.label}</span>
+                      <div className="tw-habits-cadence-track"><i className={day.expected ? "" : "is-activity"} style={{ width: `${width}%` }} /></div>
+                      <strong>{day.expected ? `${day.completed}/${day.expected}` : day.activity}</strong>
+                    </div>;
+                  })}
+                </div>
+                <div className="tw-habits-chart-footnote"><i /> Completion / <span /> Activity-only logs on flexible schedules</div>
+              </section>
+
+              <section className="tw-panel tw-habits-overview-chart-panel">
+                <div className="tw-habits-section-heading">
+                  <div><span className="tw-eyebrow">VOLUME / 8 WEEKS</span><h2>Weekly pulse</h2><p>How your activity volume changes over time.</p></div>
+                  <span className="tw-habits-section-icon">▥</span>
+                </div>
+                <div className="tw-habits-weekly-bars">
+                  {overviewStats.weeklyTrend.map((week) => {
+                    const max = Math.max(1, ...overviewStats.weeklyTrend.map((item) => item.count));
+                    const height = week.count ? Math.max(7, Math.round(week.count / max * 100)) : 2;
+                    return <div className="tw-habits-weekly-bar-column" key={week.label}>
+                      <strong>{week.count}</strong>
+                      <div className="tw-habits-weekly-bar-track"><i style={{ height: `${height}%` }} /></div>
+                      <small>{week.label}</small>
+                    </div>;
+                  })}
+                </div>
+              </section>
+
+              <section className="tw-panel tw-habits-overview-chart-panel tw-habits-category-panel">
+                <div className="tw-habits-section-heading">
+                  <div><span className="tw-eyebrow">SYSTEM ARCHITECTURE</span><h2>Habit composition</h2><p>Active routines by category.</p></div>
+                  <span className="tw-habits-section-icon">◉</span>
+                </div>
+                <div className="tw-habits-category-content">
+                  <div className="tw-habits-category-donut" style={{ "--tw-category-gradient": categoryGradient(overviewStats.categories) } as React.CSSProperties}>
+                    <div><strong>{activeRows.length}</strong><small>HABITS</small></div>
+                  </div>
+                  <div className="tw-habits-category-legend">
+                    {overviewStats.categories.length ? overviewStats.categories.map((item) => <div key={item.name}><i style={{ background: item.color }} /><span>{item.name}</span><strong>{item.count}</strong></div>) : <small>No active habits yet.</small>}
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div className="tw-habits-overview-insight-strip">
+              <div><span>ACTIVE DAYS · 30D</span><strong>{overviewStats.activeDays30}</strong><small>Days with at least one log</small></div>
+              <div><span>PERFECT DAYS · 30D</span><strong>{overviewStats.perfectDays30}</strong><small>All scheduled habits completed</small></div>
+              <div><span>AVG. LOGS / ACTIVE DAY</span><strong>{overviewStats.averageLogsPerActiveDay}</strong><small>Activity density</small></div>
+              <div><span>TOP CONSISTENCY</span><strong>{overviewStats.bestHabit ? `${overviewStats.bestHabit.rate}%` : "—"}</strong><small>{overviewStats.bestHabit ? overviewStats.bestHabit.name : "Awaiting activity"}</small></div>
+            </div>
+          </section>
 
           <div className="tw-habits-overview-grid">
             <section className="tw-panel tw-habits-today-panel">
@@ -672,6 +783,31 @@ export function HabitsView({ service }: Props) {
 
 function HabitKpi({ icon, label, value, detail, tone }: { icon: string; label: string; value: string | number; detail: string; tone: string }) {
   return <div className="tw-habits-kpi"><span className={`tw-habits-kpi-icon tone-${tone}`}>{icon}</span><span className="tw-habits-kpi-label">{label}</span><strong>{value}</strong><small>{detail}</small></div>;
+}
+
+function HabitDonutCard({ code, eyebrow, title, rate, center, detail, footnote, tone }: {
+  code: string; eyebrow: string; title: string; rate: number; center: string; detail: string; footnote: string; tone: "violet" | "green" | "blue";
+}) {
+  return <article className="tw-panel tw-habits-donut-card">
+    <div className="tw-habits-donut-head"><span className="tw-eyebrow">{eyebrow}</span><small>{code}</small></div>
+    <div className="tw-habits-donut-body">
+      <div className={`tw-habits-donut is-${tone}`} style={{ "--tw-donut-value": `${Math.max(0, Math.min(100, rate))}%` } as React.CSSProperties}>
+        <div><strong>{center}</strong><small>RATE</small></div>
+      </div>
+      <div className="tw-habits-donut-copy"><h3>{title}</h3><strong>{detail}</strong><span>{footnote}</span></div>
+    </div>
+  </article>;
+}
+
+function categoryGradient(categories: OverviewStats["categories"]): string {
+  const total = categories.reduce((sum, item) => sum + item.count, 0);
+  if (!total) return "rgba(132,145,170,.18) 0deg 360deg";
+  let current = 0;
+  return categories.map((item) => {
+    const start = current;
+    current += item.count / total * 360;
+    return `${item.color} ${start}deg ${current}deg`;
+  }).join(", ");
 }
 
 function HabitTodayRow({ row, value, logging, onValueChange, onLog, onEdit }: {
