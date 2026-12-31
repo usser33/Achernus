@@ -18,6 +18,13 @@ test("Qubit Graph is reachable from navigation and starts disabled", () => {
   assert.match(main, /normalizeObjectGraphSettings\(savedPluginData\?\.objectGraphSettings\)/);
   assert.match(main, /objectGraphSettings: normalized/);
   assert.match(view, /if \(!settings\.enabled\)/);
+  assert.ok(view.includes("Open source object"));
+  assert.ok(view.includes("onOpenNode(selectedNode)"));
+  assert.ok(app.includes("onOpenNode={openGraphNode}"));
+  assert.ok(app.includes("onOpenWritingFile(node.recordId)"));
+  assert.ok(app.includes("initialGoalId={graphFocusGoalId}"));
+  assert.ok(app.includes("initialHabitId={graphFocusHabitId}"));
+  assert.ok(app.includes("initialBoardId={graphFocusBoardId}"));
   assert.match(view, /updateSettings\(\{ enabled: false, vaultEnabled: false \}\)/);
 });
 
