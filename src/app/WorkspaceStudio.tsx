@@ -287,7 +287,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const selectedAddress = browserPanel === "search" ? `achernus://browser/search?q=${encodeURIComponent(browserSearchQuery)}` : browserPanel ? `achernus://browser/${browserPanel}` : selectedWebTab ? selectedWebTab.url : selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
   const pageActive = Boolean(selectedDashboard && !browserPanel);
   const browserSearchResults = useMemo(() => searchAchernusWorkspace(browserSearchQuery, tasks, dashboards), [browserSearchQuery, tasks, dashboards]);
-  const showSearchSuggestion = Boolean(addressFocused && addressDraft.trim() && !isBrowserWebAddress(addressDraft));
+  const showSearchSuggestion = Boolean(addressFocused && addressDraft.trim() && !/^achernus:\/\//i.test(addressDraft.trim()) && !isBrowserWebAddress(addressDraft));
   const activeTasks = useMemo(() => tasks.filter((task) => task.archivedAt === null && !statuses.some((status) => status.id === task.status && status.isCompleted) && task.status !== "cancelled"), [tasks, statuses]);
 
   useEffect(() => { setAddressDraft(browserPanel || selectedId || selectedWebTabId ? selectedAddress : ""); }, [selectedAddress, selectedId, selectedWebTabId, browserPanel]);
