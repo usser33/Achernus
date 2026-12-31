@@ -102,6 +102,7 @@ export function ObjectGraphView({ service, settings, onChangeSettings }: Props) 
         </div>
         <div className="tw-object-graph-header-actions">
           <span className="tw-object-graph-layer-pill">NATIVE LAYER</span>
+          <button type="button" className="tw-object-graph-secondary" onClick={() => updateSettings({ enabled: false })}>Disable Native Graph</button>
           <button type="button" className="tw-object-graph-secondary" onClick={() => setReloadToken((value) => value + 1)} disabled={loading}>↻ Refresh</button>
         </div>
       </header>

@@ -16,6 +16,7 @@ test("Qubit Graph is reachable from navigation and starts disabled", () => {
   assert.match(main, /normalizeObjectGraphSettings\(savedPluginData\?\.objectGraphSettings\)/);
   assert.match(main, /objectGraphSettings: normalized/);
   assert.match(view, /if \(!settings\.enabled\)/);
+  assert.match(view, /updateSettings\(\{ enabled: false \}\)/);
 });
 
 test("Vault is never indexed by the native-only graph stage", () => {
