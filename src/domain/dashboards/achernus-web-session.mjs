@@ -80,6 +80,87 @@ export function parseAchernusWebMetadata(html, pageUrl) {
   return { title, faviconUrl: faviconUrl || getAchernusFallbackFaviconUrl(safeUrl.url) };
 }
 
+
+function getHeader(headers, name) {
+  if (!headers || typeof headers !== "object") return "";
+  const entry = Object.entries(headers).find(([key]) => key.toLowerCase() === name.toLowerCase());
+  const value = entry?.[1];
+  return Array.isArray(value) ? value.join(", ") : String(value ?? "");
+}
+
+function getFrameAncestorsPolicy(contentSecurityPolicy) {
+  const policies = String(contentSecurityPolicy ?? "").split(",");
+  for (const policy of policies) {
+    const directive = policy.split(";").map((part) => part.trim())
+      .find((part) => /^frame-ancestors(?:\s|$)/i.test(part));
+    if (directive) return directive.replace(/^frame-ancestors\s*/i, "").trim();
+  }
+  return "";
+}
+
+/**
+ * Reports embedding constraints from the HTTP response without changing them.
+ * "restricted" means an allow-list exists but the app origin cannot be confirmed.
+ */
+export function diagnoseAchernusWebResponse(headers, statusCode, html, pageUrl, checkedAt = Date.now()) {
+  const normalized = normalizeAchernusWebUrl(pageUrl);
+  const safeStatus = Number.isFinite(Number(statusCode)) ? Number(statusCode) : 0;
+  const contentType = getHeader(headers, "content-type").split(";")[0].trim().toLowerCase();
+  const xFrameOptions = getHeader(headers, "x-frame-options").trim().toLowerCase();
+  const contentSecurityPolicy = getHeader(headers, "content-security-policy");
+  const frameAncestors = getFrameAncestorsPolicy(contentSecurityPolicy);
+  const hasHtmlDocument = /(?:text\/html|application\/xhtml\+xml)/i.test(contentType)
+    || /<!doctype\s+html|<html\b|<head\b/i.test(String(html ?? "").slice(0, 4096));
+  let frameStatus = "unknown";
+  let detail = "The response does not declare a frame policy. The browser will determine whether it can be embedded.";
+
+  if (normalized.status !== "ok") {
+    frameStatus = "unknown";
+    detail = "The address is not a supported HTTPS URL.";
+  } else if (safeStatus >= 400 || safeStatus < 200) {
+    frameStatus = "http-error";
+    detail = safeStatus ? "The website returned HTTP " + safeStatus + "." : "The HTTP response status could not be determined.";
+  } else if (frameAncestors) {
+    const sources = frameAncestors.toLowerCase().split(/\s+/).filter(Boolean);
+    if (sources.includes("'none'")) {
+      frameStatus = "blocked";
+      detail = "Content-Security-Policy frame-ancestors 'none' blocks embedding.";
+    } else if (sources.includes("*")) {
+      frameStatus = "allowed";
+      detail = "Content-Security-Policy explicitly permits any embedding origin.";
+    } else {
+      frameStatus = "restricted";
+      detail = "Content-Security-Policy frame-ancestors only permits a specific origin list.";
+    }
+  } else if (xFrameOptions === "deny") {
+    frameStatus = "blocked";
+    detail = "X-Frame-Options: DENY blocks embedding.";
+  } else if (xFrameOptions === "sameorigin") {
+    frameStatus = "blocked";
+    detail = "X-Frame-Options: SAMEORIGIN prevents embedding inside the Achernus workspace.";
+  } else if (xFrameOptions.startsWith("allow-from")) {
+    frameStatus = "restricted";
+    detail = "X-Frame-Options contains a legacy origin allow-list.";
+  } else if (xFrameOptions) {
+    frameStatus = "restricted";
+    detail = "The website returned an unrecognized X-Frame-Options policy.";
+  } else if (!hasHtmlDocument) {
+    frameStatus = "non-html";
+    detail = "The address did not return an HTML document.";
+  } else {
+    frameStatus = "unknown";
+    detail = "No explicit frame restriction was found in the response headers.";
+  }
+
+  return {
+    frameStatus,
+    statusCode: safeStatus,
+    contentType: contentType || "unknown",
+    detail,
+    checkedAt: Number.isFinite(checkedAt) && checkedAt > 0 ? checkedAt : Date.now()
+  };
+}
+
 export function restoreAchernusWebTabs(value) {
   if (!Array.isArray(value)) return [];
   const seen = new Set();
