@@ -147,7 +147,6 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
       <label>Category <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">All categories</option>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
     </div>
     {error && <div className="tw-error" role="alert">{error}</div>}
-    {exceptionError && <div className="tw-error" role="alert">{exceptionError}<button type="button" className="tw-error-dismiss" onClick={() => setExceptionError(null)}>Dismiss</button></div>}
     {loading ? <InsightLoading /> : <>
       <div className="tw-habits-kpis tw-habits-insights-kpis">
         <InsightKpi label="SCHEDULE ADHERENCE" value={expected ? overallRate + "%" : "—"} detail={completed + " of " + expected + " completed"} tone="violet" />
@@ -248,6 +247,7 @@ function HistoryView({ service, rows, loading, error, period, setPeriod, habitFi
       <label>Habit <select value={habitFilter} onChange={(event) => setHabitFilter(event.target.value)}><option value="all">All habits</option>{rows.map((row) => <option key={row.habit.id} value={row.habit.id}>{row.habit.name}</option>)}</select></label>
     </div>
     {error && <div className="tw-error" role="alert">{error}</div>}
+    {exceptionError && <div className="tw-error" role="alert">{exceptionError}<button type="button" className="tw-error-dismiss" onClick={() => setExceptionError(null)}>Dismiss</button></div>}
     {loading ? <InsightLoading /> : <>
       <div className="tw-habits-history-grid">
         <section className="tw-panel tw-habits-history-calendar">
