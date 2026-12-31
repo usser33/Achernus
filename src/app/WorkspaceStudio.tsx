@@ -11,9 +11,10 @@ interface Props {
   priorities: PriorityDefinition[];
   timeEntries: TimeEntry[];
   onSelectTask: (id: string) => void;
+  browserMode?: boolean;
 }
 
-export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, priorities, timeEntries, onSelectTask }: Props) {
+export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, priorities, timeEntries, onSelectTask, browserMode = false }: Props) {
   const [dashboards, setDashboards] = useState<Dashboard[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [widgets, setWidgets] = useState<DashboardWidget[]>([]);
@@ -26,6 +27,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [addressDraft, setAddressDraft] = useState("achernus://workspace/");
+  const [historyIds, setHistoryIds] = useState<string[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const addressInputRef = useRef<HTMLInputElement>(null);
   const draggedWidgetId = useRef<string | null>(null);
 
   const loadDashboards = async (preferredId?: string) => {
@@ -73,7 +78,97 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   }, [dashboardService, selectedId]);
 
   const selectedDashboard = dashboards.find((item) => item.id === selectedId) ?? null;
+  const selectedAddress = selectedDashboard ? pageAddress(selectedDashboard.name) : "achernus://workspace/";
   const activeTasks = useMemo(() => tasks.filter((task) => task.archivedAt === null && !statuses.some((status) => status.id === task.status && status.isCompleted) && task.status !== "cancelled"), [tasks, statuses]);
+
+  useEffect(() => { setAddressDraft(selectedAddress); }, [selectedAddress]);
+
+  useEffect(() => {
+    if (!selectedId || historyIds.length) return;
+    setHistoryIds([selectedId]);
+    setHistoryIndex(0);
+  }, [selectedId, historyIds.length]);
+
+  useEffect(() => {
+    if (!browserMode) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") {
+        event.preventDefault();
+        addressInputRef.current?.focus();
+        addressInputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [browserMode]);
+
+  const navigateToDashboard = (id: string, addHistory = true) => {
+    if (!dashboards.some((dashboard) => dashboard.id === id)) return;
+    setSelectedId(id);
+    setEditingLayout(false);
+    setShowCatalog(false);
+    setShowCreate(false);
+    setRenaming(false);
+    setConfirmDelete(false);
+    setError(null);
+    if (addHistory) {
+      setHistoryIds((current) => {
+        const base = historyIndex >= 0 ? current.slice(0, historyIndex + 1) : current;
+        if (base[base.length - 1] === id) return base;
+        const next = [...base, id].slice(-80);
+        setHistoryIndex(next.length - 1);
+        return next;
+      });
+    }
+  };
+
+  const goBack = () => {
+    if (historyIndex <= 0) return;
+    const nextIndex = historyIndex - 1;
+    setHistoryIndex(nextIndex);
+    navigateToDashboard(historyIds[nextIndex], false);
+  };
+
+  const goForward = () => {
+    if (historyIndex < 0 || historyIndex >= historyIds.length - 1) return;
+    const nextIndex = historyIndex + 1;
+    setHistoryIndex(nextIndex);
+    navigateToDashboard(historyIds[nextIndex], false);
+  };
+
+  const submitAddress = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const raw = addressDraft.trim();
+    if (!raw) { setAddressDraft(selectedAddress); return; }
+    if (/^https?:\/\//i.test(raw)) {
+      setError("Achernus Browser only opens internal workspace pages. External web addresses are not supported.");
+      setAddressDraft(selectedAddress);
+      return;
+    }
+    let token = raw;
+    if (/^achernus:\/\//i.test(token)) {
+      token = token.replace(/^achernus:\/\/workspace\/?/i, "");
+      if (token.includes("://")) {
+        setError("Unknown internal Achernus address.");
+        setAddressDraft(selectedAddress);
+        return;
+      }
+    }
+    try { token = decodeURIComponent(token.split(/[?#]/, 1)[0]).replace(/^\/+|\/+$/g, ""); }
+    catch { setError("That page address is not valid."); setAddressDraft(selectedAddress); return; }
+    const normalized = token.toLowerCase();
+    const destination = dashboards.find((dashboard) =>
+      dashboard.id.toLowerCase() === normalized ||
+      pageSlug(dashboard.name) === pageSlug(token) ||
+      dashboard.name.toLowerCase() === normalized
+    );
+    if (!destination) {
+      setError("No Achernus page matches that internal address.");
+      setAddressDraft(selectedAddress);
+      return;
+    }
+    navigateToDashboard(destination.id);
+  };
 
   const run = async (operation: () => Promise<unknown>, preferredId?: string) => {
     try {
@@ -90,8 +185,9 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     if (!newDashboardName.trim()) return;
     try {
       const dashboard = await dashboardService.createDashboard(newDashboardName);
-      setNewDashboardName(""); setShowCreate(false); setSelectedId(dashboard.id);
+      setNewDashboardName(""); setShowCreate(false);
       await loadDashboards(dashboard.id);
+      navigateToDashboard(dashboard.id);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create dashboard."); }
   };
 
@@ -139,7 +235,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     try {
       const copy = await dashboardService.duplicateDashboard(selectedDashboard.id);
       await loadDashboards(copy.id);
-      setSelectedId(copy.id);
+      navigateToDashboard(copy.id);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not duplicate dashboard."); }
   };
 
