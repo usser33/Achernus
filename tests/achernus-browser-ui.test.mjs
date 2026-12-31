@@ -157,4 +157,5 @@ test("Achernus Browser tab rows stay transparent and pinned pages use large squa
   assert.match(finalPins, /width: 48px;[\s\S]*height: 48px/);
   assert.match(app, /className="tw-browser-pins"/);
   assert.match(app, /pinnedIds\.includes\(dashboard\.id\)/);
+  assert.match(app, /onClick=\{\(\) => navigateToDashboard\(dashboard\.id\)\}/);
 });
