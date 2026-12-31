@@ -24,14 +24,16 @@
 .tw-habits-section-heading p { margin: 4px 0 0; color: var(--tw-text-muted); font-size: 9px; }
 .tw-habits-section-icon { color: var(--tw-accent-light); font-size: 19px; }
 .tw-habits-today-list { display: flex; flex-direction: column; border: 1px solid var(--tw-border); border-radius: 9px; overflow: hidden; }
-.tw-habits-today-row { min-height: 60px; display: flex; align-items: center; gap: 10px; padding: 8px 11px; background: rgba(255,255,255,.012); border-bottom: 1px solid var(--tw-border); }
+.tw-habits-today-row { box-sizing: border-box; min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 9px 11px; background: rgba(255,255,255,.012); border-bottom: 1px solid var(--tw-border); }
 .tw-habits-today-row:last-child { border-bottom: 0; }
 .tw-habits-today-row:hover { background: rgba(255,255,255,.028); }
 .tw-habits-today-row.is-done { background: rgba(96,199,160,.025); }
 .tw-habit-icon { --habit-color: var(--tw-accent); width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; color: var(--habit-color); background: color-mix(in srgb, var(--habit-color) 14%, transparent); border: 1px solid color-mix(in srgb, var(--habit-color) 24%, transparent); border-radius: 9px; font-size: 15px; }
-.tw-habits-today-main { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 5px 0; color: var(--tw-text); background: transparent; border: 0; text-align: left; cursor: pointer; }
-.tw-habits-today-main strong { max-width: 100%; overflow: hidden; color: var(--tw-text); font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.tw-habits-today-main small { color: var(--tw-text-muted); font-size: 9px; }
+.tw-habits-today-main { box-sizing: border-box; min-width: 0; min-height: 42px; width: 100%; height: auto; flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; margin: 0; padding: 6px 0; color: var(--tw-text); background: transparent !important; border: 0 !important; border-radius: 0; box-shadow: none !important; outline: none; text-align: left; text-decoration: none !important; text-transform: none; white-space: normal; line-height: 1.35; font: inherit; cursor: pointer; appearance: none; -webkit-appearance: none; }
+.tw-habits-today-main strong { display: block; max-width: 100%; margin: 0; overflow: hidden; color: var(--tw-text); font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.35; letter-spacing: normal; text-decoration: none !important; text-decoration-line: none !important; text-overflow: ellipsis; white-space: nowrap; }
+.tw-habits-today-main small { display: block; max-width: 100%; margin: 0; color: var(--tw-text-muted); font-family: inherit; font-size: 9px; font-weight: 500; line-height: 1.4; text-decoration: none !important; white-space: normal; }
+.tw-root .tw-habits-today-row .tw-habits-today-main:focus-visible { outline: 1px solid rgba(var(--tw-accent-rgb), .55); outline-offset: 3px; border-radius: 4px; }
+.tw-root .tw-habits-today-row .tw-habits-today-main strong { text-decoration: none !important; text-decoration-line: none !important; }
 .tw-habits-check { width: 29px; height: 29px; flex: 0 0 29px; display: grid; place-items: center; color: var(--tw-accent-light); background: rgba(var(--tw-accent-rgb), .08); border: 1px solid rgba(var(--tw-accent-rgb), .25); border-radius: 8px; font-size: 14px; cursor: pointer; }
 .tw-habits-check:hover { background: rgba(var(--tw-accent-rgb), .18); }
 .tw-habits-check.is-checked { color: #79d6b0; background: rgba(96,199,160,.14); border-color: rgba(96,199,160,.32); }
@@ -53,6 +55,8 @@
 .tw-habits-empty-inline { min-height: 100px; display: flex; flex-direction: column; justify-content: center; gap: 5px; color: var(--tw-text-muted); }
 .tw-habits-empty-inline strong { color: var(--tw-text); font-size: 11px; }
 .tw-habits-empty-inline span { max-width: 270px; font-size: 9px; line-height: 1.6; }
+.tw-habits-weekly-panel .tw-habits-empty-inline { min-height: 62px; padding: 6px 0; }
+.tw-habits-weekly-panel .tw-habits-empty-inline span { max-width: 340px; }
 .tw-habits-rhythm-panel { margin-bottom: 12px; }
 .tw-habits-mini-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 9px; align-items: stretch; }
 .tw-habits-mini-card { min-width: 0; min-height: 154px; display: grid; grid-template-columns: 32px minmax(0,1fr) auto; grid-template-rows: auto auto auto auto auto; column-gap: 9px; row-gap: 0; align-items: center; padding: 12px 13px 11px; color: var(--tw-text); background: linear-gradient(145deg, rgba(255,255,255,.035), rgba(255,255,255,.012) 58%); border: 1px solid var(--tw-border); border-radius: 11px; text-align: left; cursor: pointer; transition: border-color .18s, background .18s, transform .18s; }
