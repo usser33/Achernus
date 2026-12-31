@@ -379,13 +379,14 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       return;
     }
 
-    const looksLikeWebAddress = /^(?:https?:\/\/|[a-z][a-z\d+.-]*:|(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:[:/?#]|$))/i.test(rawAddress);
+    const isInternalRoute = /^achernus:\/\//i.test(rawAddress);
+    const looksLikeWebAddress = !isInternalRoute && /^(?:https?:\/\/|[a-z][a-z\d+.-]*:|(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:[:/?#]|$))/i.test(rawAddress);
     if (looksLikeWebAddress) {
       openWebAddress(rawAddress);
       return;
     }
 
-    const internalAddress = /^achernus:\/\//i.test(rawAddress) ? rawAddress : `achernus://workspace/${rawAddress}`;
+    const internalAddress = isInternalRoute ? rawAddress : `achernus://workspace/${rawAddress}`;
     const resolution = resolveAchernusPageAddress(internalAddress, dashboards);
     if (resolution.status === "found") {
       navigateToDashboard(resolution.pageId);
