@@ -102,7 +102,7 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
     return makeDateRange(start, end);
   }, [period, customRange, customStart, mode]);
 
-  const metrics = useMemo(() => visibleRows.map((row) => ({ row, metrics: calculateMetrics(row, period, customRange ? customStart : undefined) })), [visibleRows, period, customRange, customStart]);
+  const metrics = useMemo(() => visibleRows.map((row) => ({ row, metrics: calculateMetrics(row, customRange ? customStart : undefined) })), [visibleRows, customRange, customStart]);
 
   if (mode === "history") {
     return <HistoryView
@@ -126,6 +126,9 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
   const completed = metrics.reduce((sum, item) => sum + item.metrics.completed, 0);
   const entryCount = metrics.reduce((sum, item) => sum + item.metrics.entries, 0);
   const overallRate = expected ? Math.round(completed / expected * 100) : 0;
+  const analyticsDays = customRange
+    ? Math.max(1, Math.round((Date.parse(customEnd + "T00:00:00Z") - Date.parse(customStart + "T00:00:00Z")) / 86400000) + 1)
+    : period;
   const weekdayTotals = WEEKDAYS.map((day, index) => {
     const expectedCount = metrics.reduce((sum, item) => sum + item.metrics.weekday[index].expected, 0);
     const completedCount = metrics.reduce((sum, item) => sum + item.metrics.weekday[index].completed, 0);
@@ -159,7 +162,7 @@ export function HabitInsights({ service, mode }: { service: HabitService; mode: 
         <InsightKpi label="SCHEDULE ADHERENCE" value={expected ? overallRate + "%" : "—"} detail={completed + " of " + expected + " completed"} tone="violet" />
         <InsightKpi label="EXPECTED SESSIONS" value={expected} detail="Past scheduled opportunities" tone="blue" />
         <InsightKpi label="RECORDED ENTRIES" value={entryCount} detail="Entries within this period" tone="green" />
-        <InsightKpi label="AVERAGE FREQUENCY" value={(entryCount / Math.max(1, period / 7)).toFixed(1)} detail="Entries per week" tone="amber" />
+        <InsightKpi label="AVERAGE FREQUENCY" value={(entryCount / Math.max(1, analyticsDays / 7)).toFixed(1)} detail="Entries per week" tone="amber" />
       </div>
       <div className="tw-habits-insights-grid">
         <section className="tw-panel tw-habits-insights-panel">
@@ -308,7 +311,7 @@ function HistoryView({ service, rows, loading, error, period, setPeriod, habitFi
   </section>;
 }
 
-function calculateMetrics(row: InsightRow, period: PeriodDays, customStart?: string): HabitMetrics {
+function calculateMetrics(row: InsightRow, customStart?: string): HabitMetrics {
   const startDate = customStart ?? row.startDate;
   const periodEntries = row.entries.filter((entry) => entry.localDate >= startDate && entry.localDate <= row.today);
   const weekday = WEEKDAYS.map(() => ({ day: "", expected: 0, completed: 0, rate: 0 }));
