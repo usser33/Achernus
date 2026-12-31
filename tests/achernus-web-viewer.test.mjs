@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { normalizeAchernusWebUrl } from "../src/domain/dashboards/achernus-web-url.mjs";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+test("Achernus Browser normalizes secure web addresses without performing a search", () => {
+  assert.deepEqual(normalizeAchernusWebUrl("https://en.wikipedia.org/wiki/Obsidian"), {
+    status: "ok",
+    url: "https://en.wikipedia.org/wiki/Obsidian",
+    host: "en.wikipedia.org"
+  });
+  assert.deepEqual(normalizeAchernusWebUrl("wikipedia.org"), {
+    status: "ok",
+    url: "https://wikipedia.org/",
+    host: "wikipedia.org"
+  });
+  assert.equal(normalizeAchernusWebUrl("  www.wikipedia.org/wiki/Main_Page  ").url, "https://www.wikipedia.org/wiki/Main_Page");
+});
+
+test("Achernus Browser rejects insecure, unsupported, malformed, and credential-bearing URLs", () => {
+  assert.deepEqual(normalizeAchernusWebUrl(""), { status: "empty" });
+  assert.deepEqual(normalizeAchernusWebUrl("https://"), { status: "invalid" });
+  assert.deepEqual(normalizeAchernusWebUrl("http://example.com"), { status: "unsupported-protocol" });
+  assert.deepEqual(normalizeAchernusWebUrl("javascript:alert(1)"), { status: "unsupported-protocol" });
+  assert.deepEqual(normalizeAchernusWebUrl("file:///etc/passwd"), { status: "unsupported-protocol" });
+  assert.deepEqual(normalizeAchernusWebUrl("https://user:password@example.com"), { status: "invalid" });
+});
+
+test("Achernus Browser opens web pages as separate session tabs alongside internal pages", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  assert.match(app, /const \[webTabs, setWebTabs\] = useState<BrowserWebTab\[]>\(\[\]\)/);
+  assert.match(app, /const \[selectedWebTabId, setSelectedWebTabId\] = useState\("\"?\)/);
+  assert.match(app, /const openWebAddress = \(value: string\)/);
+  assert.match(app, /webTabs\.map\(\(tab\)/);
+  assert.match(app, /const selectedWebTab = webTabs\.find/);
+  assert.match(app, /setSelectedId\("\"?\)/);
+  assert.match(app, /closeWebTab\(tab\.id\)/);
+  assert.match(app, /normalizeAchernusWebUrl\(value\)/);
+});
+
+test("Achernus Browser embeds external pages in a restricted frame with a system-browser fallback", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const css = await read("../src/styles/workspace-studio.css");
+  assert.match(app, /<iframe key=/);
+  assert.match(app, /src=\{selectedWebTab\.url\}/);
+  assert.match(app, /sandbox="allow-forms allow-scripts"/);
+  assert.match(app, /referrerPolicy="no-referrer"/);
+  assert.match(app, /onError=\{\(\) => setWebFrameError\(true\)\}/);
+  assert.match(app, /window\.open\(selectedWebTab\.url, "_blank", "noopener,noreferrer"\)/);
+  assert.match(app, /External pages are isolated from Achernus workspace data/);
+  assert.match(css, /\.tw-browser-viewport\.is-web-view/);
+  assert.match(css, /\.tw-browser-web-frame/);
+});
+
+test("Achernus Browser keeps the empty canvas blank and retains native Achernus routes", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  assert.match(app, /!browserPanel && !loading && selectedDashboard && <>/);
+  assert.match(app, /achernus:\/\/browser\/settings/);
+  assert.match(app, /achernus:\/\/browser\/plugins/);
+  assert.match(app, /Paste an HTTPS link or achernus:\/\/workspace\/page/);
+});
