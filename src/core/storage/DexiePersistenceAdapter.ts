@@ -200,7 +200,8 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       const storedHabit = await this.db.habits.get(habit.id);
       if (!storedHabit) throw new Error("Cannot revise a habit that no longer exists.");
       const rows = await this.db.habitTrackingRevisions.where("habitId").equals(habit.id).toArray();
-      const latest = rows.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
+      const orderedRows = rows.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+      const latest = orderedRows[orderedRows.length - 1];
       if (!latest || storedHabit.currentTrackingRevisionId !== latest.id) throw new Error("Habit tracking was changed by another operation. Reload and try again.");
       normalizeHabitTrackingRevisions([...rows, revision], habit.id);
       await this.db.habitTrackingRevisions.add(revision);
@@ -222,7 +223,8 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       const storedHabit = await this.db.habits.get(habit.id);
       if (!storedHabit) throw new Error("Cannot revise a habit that no longer exists.");
       const rows = await this.db.habitScheduleRevisions.where("habitId").equals(habit.id).toArray();
-      const latest = rows.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
+      const orderedRows = rows.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+      const latest = orderedRows[orderedRows.length - 1];
       if (!latest || storedHabit.currentScheduleRevisionId !== latest.id) throw new Error("Habit schedule was changed by another operation. Reload and try again.");
       normalizeHabitScheduleRevisions([...rows, revision]);
       await this.db.habitScheduleRevisions.add(revision);
