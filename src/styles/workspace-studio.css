@@ -419,3 +419,31 @@
   .tw-browser-web-meta > span { font-size: 5px; }
   .tw-browser-web-footnote { padding: 0 8px; font-size: 5px; }
 }
+
+/* Web Viewer phase 2: favicons, restored tabs and local browsing history. */
+.tw-browser-tab-icon { position: relative; overflow: hidden; }
+.tw-browser-web-favicon { width: 14px; height: 14px; display: block; object-fit: contain; border-radius: 2px; }
+.tw-browser-tab-icon[data-favicon-failed="true"]::after { content: "◎"; color: var(--tw-text-dim); font-size: 11px; }
+.tw-browser-web-meta-favicon { width: 15px; height: 15px; flex: 0 0 15px; display: grid; place-items: center; overflow: hidden; }
+.tw-browser-web-meta-favicon img { width: 14px; height: 14px; display: block; object-fit: contain; }
+.tw-browser-web-meta-favicon[data-favicon-failed="true"]::after { content: "◎"; color: var(--tw-accent-light); font-size: 12px; }
+.tw-browser-history-toolbar { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -8px 0 10px; padding: 0 0 9px; border-bottom: 1px solid var(--tw-border); }
+.tw-browser-history-toolbar > span { color: var(--tw-text-dim); font-size: 6px; font-weight: 850; letter-spacing: .14em; }
+.tw-browser-history-toolbar button { min-height: 26px; padding: 0 9px; color: var(--tw-text-muted); background: rgba(255,255,255,.035); border: 1px solid var(--tw-border); border-radius: 5px; font: inherit; font-size: 7px; cursor: pointer; }
+.tw-browser-history-toolbar button:hover:not(:disabled) { color: var(--tw-text); border-color: var(--tw-border-strong); }
+.tw-browser-history-toolbar button:disabled { opacity: .35; cursor: not-allowed; }
+.tw-browser-history-list { display: flex; flex-direction: column; gap: 2px; }
+.tw-browser-history-entry { min-width: 0; border-bottom: 1px solid rgba(255,255,255,.035); }
+.tw-browser-history-open { width: 100%; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 7px 8px; color: var(--tw-text-muted); background: transparent; border: 0; border-radius: 5px; text-align: left; font: inherit; cursor: pointer; }
+.tw-browser-history-open:hover { color: var(--tw-text); background: rgba(var(--tw-accent-rgb),.06); }
+.tw-browser-history-favicon { width: 22px; height: 22px; flex: 0 0 22px; display: grid; place-items: center; overflow: hidden; color: var(--tw-accent-light); background: rgba(var(--tw-accent-rgb),.09); border-radius: 5px; }
+.tw-browser-history-favicon img { width: 16px; height: 16px; display: block; object-fit: contain; }
+.tw-browser-history-favicon[data-favicon-failed="true"]::after { content: "◎"; font-size: 12px; }
+.tw-browser-history-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.tw-browser-history-copy strong { overflow: hidden; color: var(--tw-text); font-size: 8px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.tw-browser-history-copy small { overflow: hidden; color: var(--tw-text-dim); font-family: var(--font-monospace,ui-monospace,monospace); font-size: 6px; text-overflow: ellipsis; white-space: nowrap; }
+.tw-browser-history-open time { flex: 0 0 auto; color: var(--tw-text-dim); font-size: 6px; white-space: nowrap; }
+.tw-browser-history-empty { min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: var(--tw-text-muted); text-align: center; }
+.tw-browser-history-empty > span { color: var(--tw-accent-light); font-size: 27px; }
+.tw-browser-history-empty strong { color: var(--tw-text); font-size: 11px; }
+.tw-browser-history-empty p { margin: 0; color: var(--tw-text-dim); font-size: 8px; }
