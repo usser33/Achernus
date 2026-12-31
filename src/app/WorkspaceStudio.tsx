@@ -152,7 +152,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     } as const;
     setError(messages[resolution.status]);
     setAddressDraft(selectedAddress);
-  };;
+  };
 
   const run = async (operation: () => Promise<unknown>, preferredId?: string) => {
     try {
