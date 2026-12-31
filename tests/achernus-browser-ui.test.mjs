@@ -30,3 +30,38 @@ test("Achernus Browser uses an unboxed vertical tab list and square pin shortcut
   assert.match(css, /\.tw-browser-tab\.is-active \{[^}]*box-shadow: inset 2px 0 0 var\(--tw-accent-light\);/);
   assert.match(css, /\.tw-browser-viewport\.is-empty \{ padding: 0; overflow: hidden; \}/);
 });
+
+test("Achernus Browser provides browser-only settings for themes and tab preferences", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const css = await read("../src/styles/workspace-studio.css");
+  assert.match(app, /browserPanel === "settings"/);
+  assert.match(app, /BROWSER_THEMES\.map/);
+  assert.match(app, /setBrowserTheme\(theme\.id\)/);
+  assert.match(app, /setTabDensity\("comfortable"\)/);
+  assert.match(app, /setShowTabCloseButtons/);
+  assert.match(app, /achernus\.browser\.theme\.v1/);
+  assert.match(css, /\.tw-browser-shell\[data-browser-theme="amethyst"\]/);
+  assert.match(css, /\.tw-browser-shell\[data-browser-theme="tidal"\]/);
+  assert.match(css, /\.tw-browser-shell\[data-browser-theme="ember"\]/);
+});
+
+test("Achernus Browser exposes fictional plugin concepts without pretending to install extensions", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  assert.match(app, /BROWSER_PLUGIN_CONCEPTS/);
+  assert.match(app, /browserPanel === "plugins"/);
+  assert.match(app, /Not executable plugins/);
+  assert.match(app, /do not install code or modify Achernus modules/);
+  assert.match(app, /setEnabledBrowserPlugins/);
+  assert.match(app, /Enable preview/);
+});
+
+test("Achernus Browser fullscreen uses the Fullscreen API and can be exited", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const css = await read("../src/styles/workspace-studio.css");
+  assert.match(app, /shell\.requestFullscreen\(\)/);
+  assert.match(app, /document\.exitFullscreen\(\)/);
+  assert.match(app, /fullscreenchange/);
+  assert.match(app, /Ctrl\+Shift\+F/);
+  assert.match(app, /aria-label=\{isFullscreen \? "Exit fullscreen" : "Open fullscreen"\}/);
+  assert.match(css, /\.tw-browser-shell:fullscreen/);
+});
