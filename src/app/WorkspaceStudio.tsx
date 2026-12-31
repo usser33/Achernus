@@ -372,6 +372,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       <div className="tw-studio-footer"><span><i className="tw-live-dot"/> LOCAL DASHBOARD STORAGE</span><span>Layouts and widget settings are saved automatically.</span></div>
     </div>
   );
+}
 
 interface CardProps {
   widget: DashboardWidget; editing: boolean; children: React.ReactNode;
