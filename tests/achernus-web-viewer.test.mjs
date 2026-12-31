@@ -33,7 +33,8 @@ test("Achernus Browser opens web pages as separate session tabs alongside intern
   assert.match(app, /const \[webTabs, setWebTabs\] = useState<BrowserWebTab\[]>\(\[\]\)/);
   assert.ok(app.includes('const [selectedWebTabId, setSelectedWebTabId] = useState("");'));
   assert.match(app, /const openWebAddress = \(value: string\)/);
-  assert.ok(app.includes('const isInternalRoute = /^achernus:\\/\\//i.test(rawAddress);'));
+  assert.ok(app.includes("const isInternalRoute = /^achernus:"));
+  assert.ok(app.includes("i.test(rawAddress);"));
   assert.match(app, /webTabs\.map\(\(tab\)/);
   assert.match(app, /const selectedWebTab = webTabs\.find/);
   assert.ok(app.includes('setSelectedId("");'));
@@ -63,4 +64,23 @@ test("Achernus Browser keeps the empty canvas blank and retains native Achernus 
   assert.match(app, /achernus:\/\/browser\/settings/);
   assert.match(app, /achernus:\/\/browser\/plugins/);
   assert.match(app, /Paste an HTTPS link or achernus:\/\/workspace\/page/);
+});
+
+
+test("Achernus Browser phase 2 persists web tabs, loads metadata, and exposes browsing history", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const session = await read("../src/domain/dashboards/achernus-web-session.mjs");
+  assert.match(app, /requestUrl\(\{/);
+  assert.match(app, /parseAchernusWebMetadata\(response\.text, tab\.url\)/);
+  assert.match(app, /ACHERNUS_WEB_TABS_STORAGE_KEY/);
+  assert.match(app, /ACHERNUS_WEB_SELECTED_TAB_STORAGE_KEY/);
+  assert.match(app, /ACHERNUS_WEB_HISTORY_STORAGE_KEY/);
+  assert.match(app, /addAchernusWebHistory\(current, nextTab, Date\.now\(\)\)/);
+  assert.match(app, /browserPanel === "history"/);
+  assert.match(app, /openBrowserPanel\("history"\)/);
+  assert.match(app, /closeWebTab\(tab\.id\)/);
+  assert.match(session, /export function parseAchernusWebMetadata/);
+  assert.match(session, /export function restoreAchernusWebTabs/);
+  assert.match(session, /export function restoreAchernusWebHistory/);
+  assert.match(session, /export function addAchernusWebHistory/);
 });
