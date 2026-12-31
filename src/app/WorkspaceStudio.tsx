@@ -265,7 +265,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <div><button type="submit" disabled={!newDashboardName.trim()}>Create</button><button type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
         </form>}
         <nav className="tw-browser-tabs" aria-label="Achernus pages">
-          {dashboards.map((dashboard, index) => <button type="button" key={dashboard.id} className={selectedId === dashboard.id ? "is-active" : ""} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
+          {dashboards.map((dashboard, index) => <button type="button" key={dashboard.id} className={selectedId === dashboard.id ? "is-active" : ""} aria-current={selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
             <span className="tw-browser-tab-icon">▤</span>
             <span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong><small>{getAchernusPageSlug(dashboard.name)}</small></span>
             <span className="tw-browser-tab-index">{String(index + 1).padStart(2, "0")}</span>
@@ -285,7 +285,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <form className="tw-browser-address" onSubmit={submitAddress}>
             <span className="tw-browser-address-lock">◇</span>
             <span className="tw-browser-address-protocol">achernus://</span>
-            <input ref={addressInputRef} value={addressDraft.replace(/^achernus:\/\//i, "")} onChange={(event) => setAddressDraft(`achernus://${event.target.value}`)} onFocus={(event) => event.currentTarget.select()} spellCheck={false} aria-label="Internal Achernus address" />
+            <input ref={addressInputRef} value={addressDraft.replace(/^achernus:\/\//i, "")} onChange={(event) => { const value = event.target.value; setAddressDraft(/^achernus:\/\//i.test(value) ? value : `achernus://${value}`); }} onFocus={(event) => event.currentTarget.select()} spellCheck={false} aria-label="Internal Achernus address" />
             <kbd>CTRL L</kbd>
           </form>
           <div className="tw-browser-toolbar-actions">
