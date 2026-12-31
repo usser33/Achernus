@@ -51,7 +51,7 @@ test("Achernus Browser embeds external pages in a restricted frame with a system
   assert.match(app, /src=\{selectedWebTab\.url\}/);
   assert.match(app, /sandbox="allow-scripts"/);
   assert.match(app, /referrerPolicy="no-referrer"/);
-  assert.match(app, /onError=\{\(\) => setWebFrameError\(true\)\}/);
+  assert.match(app, /onError=\{\(\) => \{ setWebFrameLoading\(false\); setWebFrameError\(true\); \}\}/);
   assert.match(app, /window\.open\(selectedWebTab\.url, "_blank", "noopener,noreferrer"\)/);
   assert.match(app, /External pages are isolated from Achernus workspace data/);
   assert.match(css, /\.tw-browser-viewport\.is-web-view/);
