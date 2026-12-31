@@ -45,7 +45,7 @@ test("Achernus Browser embeds external pages in a restricted frame with a system
   const css = await read("../src/styles/workspace-studio.css");
   assert.match(app, /<iframe key=/);
   assert.match(app, /src=\{selectedWebTab\.url\}/);
-  assert.match(app, /sandbox="allow-forms allow-scripts"/);
+  assert.match(app, /sandbox="allow-scripts"/);
   assert.match(app, /referrerPolicy="no-referrer"/);
   assert.match(app, /onError=\{\(\) => setWebFrameError\(true\)\}/);
   assert.match(app, /window\.open\(selectedWebTab\.url, "_blank", "noopener,noreferrer"\)/);
