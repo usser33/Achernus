@@ -391,7 +391,7 @@ function StudioWidgetCard({ widget, editing, children, onUpdate, onRemove, onMov
     onUpdate({ span: next });
   };
   const cycleHeight = () => onUpdate({ height: config.height === "compact" ? "regular" : config.height === "regular" ? "tall" : "compact" });
-  return <section className={`tw-studio-widget span-${config.span} height-${config.height} ${editing ? "is-editable" : ""}`} draggable={editing} onDragStart={onDragStart} onDragOver={onDragOver} onDrop={onDrop} onDragEnd={onDragEnd}>
+  return <section className={`tw-studio-widget span-${config.span} height-${config.height} ${editing ? "is-editable" : ""} ${widget.type === "divider-block" ? "is-divider" : ""}`} draggable={editing} onDragStart={onDragStart} onDragOver={onDragOver} onDrop={onDrop} onDragEnd={onDragEnd}>
     <header className="tw-studio-widget-head">
       <div className="tw-studio-widget-title">{titleEditing && editing ? <form onSubmit={(event) => { event.preventDefault(); onUpdate({ title }); setTitleEditing(false); }}><input value={title} onChange={(event) => setTitle(event.target.value)} autoFocus maxLength={80}/><button type="submit">Save</button></form> : <><span className="tw-studio-widget-grip" aria-hidden={!editing}>⠿</span><h2>{config.title}</h2></>}</div>
       {editing && <div className="tw-studio-widget-tools">{["focus-list", "upcoming", "project-progress", "recent-updates"].includes(widget.type) && <select className="tw-studio-limit-select" aria-label="Items to display" title="Items to display" value={config.limit} onChange={(event) => onUpdate({ limit: Number(event.target.value) })}><option value={3}>3 items</option><option value={6}>6 items</option><option value={10}>10 items</option><option value={15}>15 items</option><option value={20}>20 items</option></select>}<button type="button" title="Rename widget" onClick={() => setTitleEditing((value) => !value)}>Aa</button><button type="button" title="Narrower" onClick={() => updateSpan(-1)}>−</button><button type="button" title="Wider" onClick={() => updateSpan(1)}>＋</button><button type="button" title={`Height: ${config.height}`} onClick={cycleHeight}>↕</button><button type="button" title="Move up" onClick={() => onMove(-1)}>↑</button><button type="button" title="Move down" onClick={() => onMove(1)}>↓</button><button type="button" title="Remove widget" className="is-danger" onClick={onRemove}>×</button></div>}
@@ -401,10 +401,15 @@ function StudioWidgetCard({ widget, editing, children, onUpdate, onRemove, onMov
   </section>;
 }
 
-function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorities, timeEntries, onSelectTask }: {
-  widget: DashboardWidget; tasks: Task[]; activeTasks: Task[]; projects: Project[]; statuses: TaskStatusDefinition[]; priorities: PriorityDefinition[]; timeEntries: TimeEntry[]; onSelectTask: (id: string) => void;
+function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorities, timeEntries, onSelectTask, editing, onUpdate }: {
+  widget: DashboardWidget; tasks: Task[]; activeTasks: Task[]; projects: Project[]; statuses: TaskStatusDefinition[]; priorities: PriorityDefinition[]; timeEntries: TimeEntry[];
+  onSelectTask: (id: string) => void; editing: boolean; onUpdate: (patch: Record<string, unknown>) => void;
 }) {
   const config = normalizeDashboardWidgetConfiguration(widget.type, widget.configuration);
+  if (widget.type === "divider-block") return <div className="tw-browser-divider-block" aria-label="Section divider"><span /></div>;
+  if (widget.type === "heading-block" || widget.type === "text-block" || widget.type === "callout-block") {
+    return <EditablePageBlock widget={widget} body={String(config.body ?? "")} editing={editing} onUpdate={onUpdate} />;
+  }
   const now = Date.now();
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
   const tomorrowStart = new Date(todayStart); tomorrowStart.setDate(tomorrowStart.getDate() + 1);
@@ -477,10 +482,34 @@ function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorit
   return <WidgetEmpty text="This widget type is not available."/>;
 }
 
+function EditablePageBlock({ widget, body, editing, onUpdate }: {
+  widget: DashboardWidget; body: string; editing: boolean; onUpdate: (patch: Record<string, unknown>) => void;
+}) {
+  const [draft, setDraft] = useState(body);
+  useEffect(() => { setDraft(body); }, [widget.id, body]);
+  const className = widget.type === "heading-block" ? "tw-browser-heading-block"
+    : widget.type === "callout-block" ? "tw-browser-callout-block" : "tw-browser-text-block";
+  return <div className={className}>
+    {widget.type === "callout-block" && <span className="tw-browser-callout-label">NOTE / REFERENCE</span>}
+    {editing
+      ? <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={() => { if (draft !== body) onUpdate({ body: draft }); }} placeholder="Write your page content..." rows={widget.type === "text-block" ? 5 : 3} aria-label={`Content for ${widget.configuration.title ?? "page block"}`} />
+      : <div className="tw-browser-block-copy">{draft.split("\n").map((line, index) => <React.Fragment key={index}>{line || "\u00a0"}{index < draft.split("\n").length - 1 && <br/>}</React.Fragment>)}</div>}
+    {editing && <small className="tw-browser-block-hint">Click to edit · changes save when you leave this block</small>}
+  </div>;
+}
+
 function WidgetEmpty({ text }: { text: string }) { return <div className="tw-studio-widget-empty">{text}</div>; }
 function widgetGlyph(type: DashboardWidgetType): string {
-  return ({ "focus-list": "✓", "task-summary": "▦", upcoming: "◷", "project-progress": "▤", "time-summary": "◴", "recent-updates": "↻", "priority-breakdown": "◇", "completion-trend": "⌁" } as Record<DashboardWidgetType, string>)[type];
+  return ({
+    "focus-list": "✓", "task-summary": "▦", upcoming: "◷", "project-progress": "▤",
+    "time-summary": "◴", "recent-updates": "↻", "priority-breakdown": "◇", "completion-trend": "⌁",
+    "heading-block": "T", "text-block": "¶", "callout-block": "✧", "divider-block": "—"
+  } as Record<DashboardWidgetType, string>)[type];
 }
+function pageSlug(value: string): string {
+  return value.trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "page";
+}
+function pageAddress(name: string): string { return `achernus://workspace/${pageSlug(name)}`; }
 function formatShortDate(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(timestamp)); }
 function formatDay(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { day: "2-digit" }).format(new Date(timestamp)); }
 function formatDuration(minutes: number): string { const rounded = Math.round(minutes); const hours = Math.floor(rounded / 60); const mins = rounded % 60; return hours ? `${hours}h ${mins}m` : `${mins}m`; }
