@@ -57,6 +57,14 @@ export class HabitService {
     if (startDate && endDate && endDate < startDate) throw new RangeError("endDate must not be before startDate.");
     return this.persistence.listHabitEntries(id, startDate, endDate);
   }
+  async listExceptions(id: string): Promise<HabitException[]> {
+    await this.requireHabit(id);
+    return this.persistence.listHabitExceptions(id);
+  }
+  async listTrackingRevisions(id: string): Promise<HabitTrackingRevision[]> {
+    await this.requireHabit(id);
+    return normalizeHabitTrackingRevisions(await this.persistence.listHabitTrackingRevisions(id), id);
+  }
   async create(input: CreateHabitInput): Promise<Habit> {
     if (!input || !input.schedule) throw new TypeError("A habit definition and schedule are required.");
     const now = Date.now();
