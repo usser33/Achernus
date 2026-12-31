@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Dashboard, DashboardWidget, PriorityDefinition, Project, Task, TaskStatusDefinition, TimeEntry } from "../core/models/entities";
 import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../domain/dashboards/DashboardService";
 import { normalizeDashboardWidgetConfiguration } from "../domain/dashboards/dashboard-layout.mjs";
+import { normalizeAchernusWebUrl } from "../domain/dashboards/achernus-web-url.mjs";
 import { getAchernusPageAddress, getAchernusPageSlug, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
 
 type BrowserPanel = "settings" | "plugins" | null;
 type BrowserTheme = "obsidian" | "amethyst" | "tidal" | "ember";
 type BrowserTabDensity = "compact" | "comfortable";
+interface BrowserWebTab { id: string; url: string; title: string; }
 
 const BROWSER_THEMES: Array<{ id: BrowserTheme; name: string; description: string }> = [
   { id: "obsidian", name: "Obsidian", description: "Deep charcoal · Achernus native" },
@@ -50,6 +52,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addressDraft, setAddressDraft] = useState("");
   const [openTabIds, setOpenTabIds] = useState<string[]>([]);
+  const [webTabs, setWebTabs] = useState<BrowserWebTab[]>([]);
+  const [selectedWebTabId, setSelectedWebTabId] = useState("");
+  const [webFrameKey, setWebFrameKey] = useState(0);
+  const [webFrameError, setWebFrameError] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -102,6 +108,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const [historyIndex, setHistoryIndex] = useState(-1);
   const addressInputRef = useRef<HTMLInputElement>(null);
   const browserShellRef = useRef<HTMLDivElement>(null);
+  const webFrameRef = useRef<HTMLIFrameElement>(null);
   const draggedWidgetId = useRef<string | null>(null);
 
   const loadDashboards = async (preferredId?: string) => {
@@ -152,11 +159,12 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
   const selectedDashboard = dashboards.find((item) => item.id === selectedId) ?? null;
   const openTabs = openTabIds.map((id) => dashboards.find((item) => item.id === id)).filter((item): item is Dashboard => Boolean(item));
-  const selectedAddress = browserPanel ? `achernus://browser/${browserPanel}` : selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
+  const selectedWebTab = webTabs.find((tab) => tab.id === selectedWebTabId) ?? null;
+  const selectedAddress = browserPanel ? `achernus://browser/${browserPanel}` : selectedWebTab ? selectedWebTab.url : selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
   const pageActive = Boolean(selectedDashboard && !browserPanel);
   const activeTasks = useMemo(() => tasks.filter((task) => task.archivedAt === null && !statuses.some((status) => status.id === task.status && status.isCompleted) && task.status !== "cancelled"), [tasks, statuses]);
 
-  useEffect(() => { setAddressDraft(browserPanel ? selectedAddress : selectedId ? selectedAddress : ""); }, [selectedAddress, selectedId, browserPanel]);
+  useEffect(() => { setAddressDraft(browserPanel || selectedId || selectedWebTabId ? selectedAddress : ""); }, [selectedAddress, selectedId, selectedWebTabId, browserPanel]);
 
   useEffect(() => {
     if (!browserMode || typeof window === "undefined") return;
@@ -224,6 +232,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     if (!id) return;
     if (browserMode) setOpenTabIds((current) => current.includes(id) ? current : [...current, id]);
     setSelectedId(id);
+    setSelectedWebTabId("");
     setBrowserPanel(null);
     setEditingLayout(false);
     setShowCatalog(false);
@@ -242,6 +251,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   };
 
   const goBack = () => {
+    if (selectedWebTabId) { try { webFrameRef.current?.contentWindow?.history.back(); } catch { /* Cross-origin frame history may be unavailable. */ } return; }
     if (historyIndex <= 0) return;
     const nextIndex = historyIndex - 1;
     setHistoryIndex(nextIndex);
@@ -249,6 +259,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   };
 
   const goForward = () => {
+    if (selectedWebTabId) { try { webFrameRef.current?.contentWindow?.history.forward(); } catch { /* Cross-origin frame history may be unavailable. */ } return; }
     if (historyIndex < 0 || historyIndex >= historyIds.length - 1) return;
     const nextIndex = historyIndex + 1;
     setHistoryIndex(nextIndex);
@@ -274,12 +285,73 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setHistoryIndex(fallbackId ? 0 : -1);
   };
 
+  const closeWebTab = (id: string) => {
+    const tabIndex = webTabs.findIndex((tab) => tab.id === id);
+    const remaining = webTabs.filter((tab) => tab.id !== id);
+    setWebTabs(remaining);
+    if (selectedWebTabId !== id) return;
+    const fallbackWebTab = remaining[tabIndex] ?? remaining[tabIndex - 1] ?? null;
+    if (fallbackWebTab) {
+      setSelectedWebTabId(fallbackWebTab.id);
+      setAddressDraft(fallbackWebTab.url);
+      setWebFrameError(false);
+      setWebFrameKey((current) => current + 1);
+      return;
+    }
+    setSelectedWebTabId("");
+    const fallbackInternalId = openTabIds[openTabIds.length - 1] ?? "";
+    if (fallbackInternalId) {
+      navigateToDashboard(fallbackInternalId, false);
+      return;
+    }
+    setSelectedId("");
+    setWidgets([]);
+    setAddressDraft("");
+    setHistoryIds([]);
+    setHistoryIndex(-1);
+  };
+
+  const openWebAddress = (value: string) => {
+    const result = normalizeAchernusWebUrl(value);
+    if (result.status !== "ok") {
+      setError(result.status === "unsupported-protocol"
+        ? "Only secure HTTPS links are supported in this first version."
+        : "Enter a valid HTTPS web address, such as https://en.wikipedia.org/.");
+      setAddressDraft(value);
+      return;
+    }
+    const existing = webTabs.find((tab) => tab.url === result.url);
+    const nextTab: BrowserWebTab = existing ?? {
+      id: `web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      url: result.url,
+      title: result.host
+    };
+    if (!existing) setWebTabs((current) => [...current, nextTab]);
+    setSelectedWebTabId(nextTab.id);
+    setSelectedId("");
+    setWidgets([]);
+    setBrowserPanel(null);
+    setShowSavedPages(false);
+    setShowCreate(false);
+    setShowCatalog(false);
+    setEditingLayout(false);
+    setRenaming(false);
+    setConfirmDelete(false);
+    setError(null);
+    setAddressDraft(result.url);
+    setWebFrameError(false);
+    setWebFrameKey((current) => current + 1);
+    setHistoryIds([]);
+    setHistoryIndex(-1);
+  };
+
   const togglePin = (id: string) => {
     if (!id) return;
     setPinnedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   };
 
   const openBrowserPanel = (panel: Exclude<BrowserPanel, null>) => {
+    setSelectedWebTabId("");
     setBrowserPanel(panel);
     setShowSavedPages(false);
     setShowCreate(false);
@@ -296,19 +368,28 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
   const submitAddress = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const browserRoute = addressDraft.trim().toLowerCase().replace(/\/$/, "");
+    const rawAddress = addressDraft.trim();
+    const browserRoute = rawAddress.toLowerCase().replace(/\/$/, "");
     if (browserRoute === "achernus://browser/settings" || browserRoute === "achernus://browser/plugins") {
       openBrowserPanel(browserRoute.endsWith("/settings") ? "settings" : "plugins");
       return;
     }
-    const resolution = resolveAchernusPageAddress(addressDraft, dashboards);
+
+    const looksLikeWebAddress = /^(?:https?:\/\/|[a-z][a-z\d+.-]*:|(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:[:/?#]|$))/i.test(rawAddress);
+    if (looksLikeWebAddress) {
+      openWebAddress(rawAddress);
+      return;
+    }
+
+    const internalAddress = /^achernus:\/\//i.test(rawAddress) ? rawAddress : `achernus://workspace/${rawAddress}`;
+    const resolution = resolveAchernusPageAddress(internalAddress, dashboards);
     if (resolution.status === "found") {
       navigateToDashboard(resolution.pageId);
       return;
     }
     const messages = {
-      empty: "Enter an internal page address.",
-      external: "Achernus Browser only opens internal workspace pages. External web addresses are not supported.",
+      empty: "Enter an internal page address or paste an HTTPS link.",
+      external: "Paste a secure HTTPS address to open an external web page.",
       invalid: "That is not a valid Achernus internal address.",
       "not-found": "No internal page matches that address.",
       ambiguous: "More than one page uses that route. Rename one of the pages to make its address unique."
@@ -430,7 +511,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       <aside className="tw-browser-rail">
         <div className="tw-browser-rail-brand">
           <span className="tw-browser-mark">A</span>
-          <div><strong>ACHERNUS</strong><small>INTERNAL PAGE SPACE</small></div>
+          <div><strong>ACHERNUS</strong><small>WORKSPACE & WEB VIEW</small></div>
         </div>
         <section className="tw-browser-pin-area" aria-label="Pinned pages">
           <div className="tw-browser-rail-heading"><span>PINS</span></div>
@@ -438,13 +519,19 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             {dashboards.filter((dashboard) => pinnedIds.includes(dashboard.id)).map((dashboard) => <button type="button" key={dashboard.id} className={!browserPanel && selectedId === dashboard.id ? "is-active" : ""} onClick={() => navigateToDashboard(dashboard.id)} title={dashboard.name} aria-label={"Open pinned page " + dashboard.name}><span>{dashboard.name.trim().slice(0, 1).toUpperCase()}</span></button>)}
           </div>
         </section>
-        <div className="tw-browser-tabs-heading"><span>TABS</span><small>{openTabs.length || ""}</small></div>
+        <div className="tw-browser-tabs-heading"><span>TABS</span><small>{openTabs.length + webTabs.length || ""}</small></div>
         <nav className="tw-browser-tabs" aria-label="Open tabs">
-          {openTabs.map((dashboard) => <div key={dashboard.id} className={!browserPanel && selectedId === dashboard.id ? "tw-browser-tab is-active" : "tw-browser-tab"}>
-            <button type="button" className="tw-browser-tab-open" aria-current={!browserPanel && selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
+          {openTabs.map((dashboard) => <div key={dashboard.id} className={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "tw-browser-tab is-active" : "tw-browser-tab"}>
+            <button type="button" className="tw-browser-tab-open" aria-current={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
               <span className="tw-browser-tab-icon">◇</span><span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong></span>
             </button>
             <button type="button" className="tw-browser-tab-close" onClick={() => closeTab(dashboard.id)} title={"Close " + dashboard.name} aria-label={"Close tab " + dashboard.name}>×</button>
+          </div>)}
+          {webTabs.map((tab) => <div key={tab.id} className={selectedWebTabId === tab.id && !browserPanel ? "tw-browser-tab is-active" : "tw-browser-tab"}>
+            <button type="button" className="tw-browser-tab-open" aria-current={selectedWebTabId === tab.id && !browserPanel ? "page" : undefined} onClick={() => { setSelectedWebTabId(tab.id); setSelectedId(""); setBrowserPanel(null); setAddressDraft(tab.url); setWebFrameError(false); setWebFrameKey((current) => current + 1); }} title={tab.url}>
+              <span className="tw-browser-tab-icon">◎</span><span className="tw-browser-tab-copy"><strong>{tab.title}</strong></span>
+            </button>
+            <button type="button" className="tw-browser-tab-close" onClick={() => closeWebTab(tab.id)} title={"Close " + tab.title} aria-label={"Close web tab " + tab.title}>×</button>
           </div>)}
         </nav>
         <button type="button" className="tw-browser-new-tab" onClick={() => { setShowSavedPages((value) => !value); setShowCreate(false); }} aria-expanded={showSavedPages}><span>＋</span> New Tab</button>
@@ -474,15 +561,15 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <div className="tw-browser-navigation">
             <button type="button" onClick={goBack} disabled={historyIndex <= 0} title="Back" aria-label="Back">‹</button>
             <button type="button" onClick={goForward} disabled={historyIndex < 0 || historyIndex >= historyIds.length - 1} title="Forward" aria-label="Forward">›</button>
-            <button type="button" onClick={() => { setAddressDraft(selectedAddress); setError(null); if (selectedId) void loadDashboards(selectedId); }} disabled={!selectedId} title="Refresh page" aria-label="Refresh page">↻</button>
+            <button type="button" onClick={() => { setAddressDraft(selectedAddress); setError(null); if (selectedWebTab) { setWebFrameError(false); setWebFrameKey((current) => current + 1); } else if (selectedId) void loadDashboards(selectedId); }} disabled={!selectedId && !selectedWebTab} title="Refresh page" aria-label="Refresh page">↻</button>
           </div>
           <form className="tw-browser-address" onSubmit={submitAddress}>
-            <span className="tw-browser-address-lock">◇</span>
-            <span className="tw-browser-address-protocol">achernus://</span>
-            <input ref={addressInputRef} value={addressDraft.replace(/^achernus:\/\//i, "")} onChange={(event) => { const value = event.target.value.trim(); setAddressDraft(/^achernus:\/\//i.test(value) ? value : /^(workspace|browser)\//i.test(value) ? "achernus://" + value : "achernus://workspace/" + value); }} onFocus={(event) => event.currentTarget.select()} spellCheck={false} placeholder="workspace/page or browser/settings" aria-label="Internal Achernus page address"/>
+            <span className="tw-browser-address-lock" aria-hidden="true">{selectedWebTab ? "◎" : "◇"}</span>
+            <input ref={addressInputRef} value={addressDraft} onChange={(event) => setAddressDraft(event.target.value)} onFocus={(event) => event.currentTarget.select()} spellCheck={false} maxLength={2048} placeholder="Paste an HTTPS link or achernus://workspace/page" aria-label="Web or internal Achernus address"/>
             <kbd>CTRL L</kbd>
           </form>
           <div className="tw-browser-toolbar-actions">
+            {selectedWebTab && <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")} title="Open in system browser" aria-label="Open in system browser">↗</button>}
             <button type="button" className={pageActive && selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "is-pinned" : ""} onClick={() => selectedDashboard && togglePin(selectedDashboard.id)} disabled={!pageActive} title={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"} aria-label={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"}>{selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "★" : "☆"}</button>
             <button type="button" onClick={() => void duplicateCurrent()} disabled={!pageActive} title="Duplicate page" aria-label="Duplicate page">▣</button>
             <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setDescriptionValue(selectedDashboard?.description ?? ""); setRenaming((value) => !value); }} disabled={!pageActive} title="Page settings" aria-label="Page settings">Aa</button>
@@ -492,8 +579,19 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             <button type="button" className={isFullscreen ? "is-active" : ""} onClick={() => void toggleBrowserFullscreen()} title={isFullscreen ? "Exit fullscreen (Ctrl+Shift+F)" : "Open fullscreen (Ctrl+Shift+F)"} aria-label={isFullscreen ? "Exit fullscreen" : "Open fullscreen"}>{isFullscreen ? "⤢" : "⛶"}</button>
           </div>
         </header>
-        <div className={selectedDashboard || browserPanel ? "tw-browser-viewport" : "tw-browser-viewport is-empty"}>
+        <div className={selectedWebTab && !browserPanel ? "tw-browser-viewport is-web-view" : selectedDashboard || browserPanel ? "tw-browser-viewport" : "tw-browser-viewport is-empty"}>
           {error && <div className="tw-error" role="alert">{error}<button type="button" className="tw-error-dismiss" onClick={() => setError(null)}>Dismiss</button></div>}
+          {selectedWebTab && !browserPanel && <section className="tw-browser-web-view" aria-label="External web page">
+            <div className="tw-browser-web-meta">
+              <span><i/> SECURE WEB VIEW</span>
+              <strong title={selectedWebTab.url}>{selectedWebTab.title}</strong>
+              <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open externally ↗</button>
+            </div>
+            {webFrameError
+              ? <div className="tw-browser-web-error"><strong>This page could not be displayed here.</strong><span>The website may block embedded viewing or may be unavailable.</span><button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open in system browser ↗</button></div>
+              : <iframe key={`${selectedWebTab.id}:${webFrameKey}`} ref={webFrameRef} className="tw-browser-web-frame" src={selectedWebTab.url} title={`Web page: ${selectedWebTab.title}`} sandbox="allow-forms allow-scripts allow-same-origin" referrerPolicy="no-referrer" onError={() => setWebFrameError(true)} />}
+            <div className="tw-browser-web-footnote">Some websites prevent embedded viewing. External pages are isolated from Achernus workspace data.</div>
+          </section>}
           {renaming && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveRename(event); }}>
             <label>PAGE NAME<input value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label>
             <label>DESCRIPTION<textarea value={descriptionValue} onChange={(event) => setDescriptionValue(event.target.value)} maxLength={240} rows={2} placeholder="What is this page for?"/></label>
