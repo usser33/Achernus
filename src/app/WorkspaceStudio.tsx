@@ -25,8 +25,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const [showCatalog, setShowCatalog] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [newDashboardName, setNewDashboardName] = useState("");
+  const [newDashboardDescription, setNewDashboardDescription] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
+  const [descriptionValue, setDescriptionValue] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addressDraft, setAddressDraft] = useState("achernus://workspace/");
   const [historyIds, setHistoryIds] = useState<string[]>([]);
@@ -168,8 +170,8 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     event.preventDefault();
     if (!newDashboardName.trim()) return;
     try {
-      const dashboard = await dashboardService.createDashboard(newDashboardName);
-      setNewDashboardName(""); setShowCreate(false);
+      const dashboard = await dashboardService.createDashboard(newDashboardName, newDashboardDescription);
+      setNewDashboardName(""); setNewDashboardDescription(""); setShowCreate(false);
       await loadDashboards(dashboard.id);
       navigateToDashboard(dashboard.id);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create dashboard."); }
@@ -178,7 +180,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const saveRename = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedDashboard || !renameValue.trim()) return;
-    await run(() => dashboardService.updateDashboard(selectedDashboard.id, { name: renameValue }), selectedDashboard.id);
+    await run(() => dashboardService.updateDashboard(selectedDashboard.id, { name: renameValue, description: descriptionValue }), selectedDashboard.id);
     setRenaming(false);
   };
 
@@ -258,10 +260,11 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
         </div>
         <div className="tw-browser-rail-heading">
           <span>YOUR PAGES</span>
-          <button type="button" onClick={() => { setShowCreate((value) => !value); setNewDashboardName(""); setError(null); }} title="Create page" aria-label="Create page">＋</button>
+          <button type="button" onClick={() => { setShowCreate((value) => !value); setNewDashboardName(""); setNewDashboardDescription(""); setError(null); }} title="Create page" aria-label="Create page">＋</button>
         </div>
         {showCreate && <form className="tw-browser-create-form" onSubmit={(event) => { void createDashboard(event); }}>
           <input value={newDashboardName} onChange={(event) => setNewDashboardName(event.target.value)} placeholder="Page name..." maxLength={80} autoFocus aria-label="New page name"/>
+          <textarea value={newDashboardDescription} onChange={(event) => setNewDashboardDescription(event.target.value)} placeholder="Page description (optional)..." rows={2} maxLength={240} aria-label="New page description"/>
           <div><button type="submit" disabled={!newDashboardName.trim()}>Create</button><button type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
         </form>}
         <nav className="tw-browser-tabs" aria-label="Achernus pages">
@@ -290,7 +293,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           </form>
           <div className="tw-browser-toolbar-actions">
             <button type="button" onClick={() => void duplicateCurrent()} disabled={!selectedDashboard} title="Duplicate page" aria-label="Duplicate page">▣</button>
-            <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setRenaming((value) => !value); }} disabled={!selectedDashboard} title="Rename page" aria-label="Rename page">Aa</button>
+            <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setDescriptionValue(selectedDashboard?.description ?? ""); setRenaming((value) => !value); }} disabled={!selectedDashboard} title="Page settings" aria-label="Page settings">Aa</button>
             <button type="button" className="is-primary" onClick={() => { setShowCatalog((value) => !value); setEditingLayout(true); }} disabled={!selectedDashboard}>＋ Block</button>
             <button type="button" className={editingLayout ? "is-active" : ""} onClick={() => { setEditingLayout((value) => !value); setShowCatalog(false); }} disabled={!selectedDashboard}>{editingLayout ? "✓ Done" : "Edit"}</button>
             <button type="button" className="is-danger" onClick={() => setConfirmDelete((value) => !value)} disabled={!selectedDashboard || dashboards.length <= 1} title="Delete page" aria-label="Delete page">×</button>
@@ -299,8 +302,9 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
         <div className="tw-browser-viewport">
           {error && <div className="tw-error" role="alert">{error}<button type="button" className="tw-error-dismiss" onClick={() => setError(null)}>Dismiss</button></div>}
-          {renaming && selectedDashboard && <form className="tw-browser-inline-form" onSubmit={(event) => { void saveRename(event); }}>
+          {renaming && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveRename(event); }}>
             <label>PAGE NAME<input value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label>
+            <label>DESCRIPTION<textarea value={descriptionValue} onChange={(event) => setDescriptionValue(event.target.value)} maxLength={240} rows={2} placeholder="What is this page for?"/></label>
             <button type="submit" disabled={!renameValue.trim()}>Save page</button>
             <button type="button" onClick={() => setRenaming(false)}>Cancel</button>
           </form>}
