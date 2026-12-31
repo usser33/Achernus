@@ -48,6 +48,9 @@ type HabitRow = {
   schedule: HabitScheduleRevision;
   projection: HabitScheduleProjection;
   entries: Array<{ id: string; localDate: string; recordedAt: number; value: number | null }>;
+  trackingHistory: HabitTrackingRevision[];
+  todayDate: string;
+  historyStart: string;
   scheduledToday: boolean;
   doneToday: boolean;
   todayProgress: string;
@@ -95,10 +98,12 @@ export function HabitsView({ service }: Props) {
           const today = dateInTimeZone(definition.schedule.timeZone);
           const weekStart = startOfWeek(today, definition.schedule.weekStartsOn);
           const weekEnd = addDays(weekStart, 6);
-          const [projection, entries, tracking] = await Promise.all([
-            service.getProjection(habit.id, weekStart, weekEnd),
-            service.listEntries(habit.id, weekStart, weekEnd),
-            service.getTrackingRevisionForDate(habit.id, today).catch(() => definition.tracking)
+          const historyStart = startOfWeek(addDays(today, -77), 1);
+          const [projection, entries, tracking, trackingHistory] = await Promise.all([
+            service.getProjection(habit.id, historyStart, weekEnd),
+            service.listEntries(habit.id, historyStart, today),
+            service.getTrackingRevisionForDate(habit.id, today).catch(() => definition.tracking),
+            service.listTrackingRevisions(habit.id)
           ]);
           const occurrence = projection.dailyOccurrences.find((item) => item.localDate === today);
           const todayEntries = entries.filter((entry) => entry.localDate === today);
@@ -112,12 +117,14 @@ export function HabitsView({ service }: Props) {
           return {
             habit,
             tracking,
+            trackingHistory,
+            todayDate: today,
+            historyStart,
             schedule: definition.schedule,
             projection,
             entries,
             weekDays: weekActivity.days,
             weekSummary: weekActivity.summary,
-            weekProgress: weekActivity.progress,
             scheduledToday: Boolean(occurrence && occurrence.eligible),
             doneToday,
             todayProgress: tracking.config.mode === "binary"
@@ -125,7 +132,7 @@ export function HabitsView({ service }: Props) {
               : (todayEntries.length ? formatMetric(todayValue, tracking.config.unit) : "No entries today"),
             weeklyTarget: target ? { targetCount: target.targetCount, periodStart: target.periodStart, periodEnd: target.periodEnd } : null,
             weeklyCount,
-            weekProgress: target ? Math.min(100, Math.round(weeklyCount / target.targetCount * 100)) : 0
+            weekProgress: weekActivity.progress
           } satisfies HabitRow;
         } catch (cause) {
           console.warn("Achernus: habit could not be loaded", habit.id, cause);
@@ -152,10 +159,12 @@ export function HabitsView({ service }: Props) {
             const today = dateInTimeZone(definition.schedule.timeZone);
             const weekStart = startOfWeek(today, definition.schedule.weekStartsOn);
             const weekEnd = addDays(weekStart, 6);
-            const [projection, entries, tracking] = await Promise.all([
-              service.getProjection(habit.id, weekStart, weekEnd),
-              service.listEntries(habit.id, weekStart, weekEnd),
-              service.getTrackingRevisionForDate(habit.id, today).catch(() => definition.tracking)
+            const historyStart = startOfWeek(addDays(today, -77), 1);
+            const [projection, entries, tracking, trackingHistory] = await Promise.all([
+              service.getProjection(habit.id, historyStart, weekEnd),
+              service.listEntries(habit.id, historyStart, today),
+              service.getTrackingRevisionForDate(habit.id, today).catch(() => definition.tracking),
+              service.listTrackingRevisions(habit.id)
             ]);
             const occurrence = projection.dailyOccurrences.find((item) => item.localDate === today);
             const todayEntries = entries.filter((entry) => entry.localDate === today);
@@ -165,7 +174,8 @@ export function HabitsView({ service }: Props) {
             const weeklyCount = target ? entries.filter((entry) => entry.localDate >= target.periodStart && entry.localDate <= target.periodEnd).length : 0;
             const weekActivity = buildWeekActivity(projection, entries, weekStart, today);
             return {
-              habit, tracking, schedule: definition.schedule, projection, entries,
+              habit, tracking, trackingHistory, todayDate: today, historyStart,
+              schedule: definition.schedule, projection, entries,
               scheduledToday: Boolean(occurrence && occurrence.eligible), doneToday,
               todayProgress: tracking.config.mode === "binary" ? (doneToday ? "Completed today" : "Not logged yet") : (todayEntries.length ? formatMetric(todayValue, tracking.config.unit) : "No entries today"),
               weeklyTarget: target ? { targetCount: target.targetCount, periodStart: target.periodStart, periodEnd: target.periodEnd } : null,
