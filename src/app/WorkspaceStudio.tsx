@@ -1,11 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { requestUrl } from "obsidian";
 import type { Dashboard, DashboardWidget, PriorityDefinition, Project, Task, TaskStatusDefinition, TimeEntry } from "../core/models/entities";
 import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../domain/dashboards/DashboardService";
 import { normalizeDashboardWidgetConfiguration } from "../domain/dashboards/dashboard-layout.mjs";
 import { normalizeAchernusWebUrl } from "../domain/dashboards/achernus-web-url.mjs";
+import {
+  ACHERNUS_WEB_HISTORY_STORAGE_KEY,
+  ACHERNUS_WEB_MAX_TABS,
+  ACHERNUS_WEB_SELECTED_TAB_STORAGE_KEY,
+  ACHERNUS_WEB_TABS_STORAGE_KEY,
+  addAchernusWebHistory,
+  getAchernusFallbackFaviconUrl,
+  parseAchernusWebMetadata,
+  restoreAchernusWebHistory,
+  restoreAchernusWebTabs,
+  type AchernusWebHistoryRecord,
+  type AchernusWebTabRecord
+} from "../domain/dashboards/achernus-web-session.mjs";
 import { getAchernusPageAddress, getAchernusPageSlug, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
 
-type BrowserPanel = "settings" | "plugins" | null;
+type BrowserPanel = "settings" | "plugins" | "history" | null;
+type BrowserWebTab = AchernusWebTabRecord;
+type BrowserHistoryEntry = AchernusWebHistoryRecord;
 type BrowserTheme = "obsidian" | "amethyst" | "tidal" | "ember";
 type BrowserTabDensity = "compact" | "comfortable";
 interface BrowserWebTab { id: string; url: string; title: string; }
@@ -52,8 +68,21 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addressDraft, setAddressDraft] = useState("");
   const [openTabIds, setOpenTabIds] = useState<string[]>([]);
-  const [webTabs, setWebTabs] = useState<BrowserWebTab[]>([]);
-  const [selectedWebTabId, setSelectedWebTabId] = useState("");
+  const [webTabs, setWebTabs] = useState<BrowserWebTab[]>(() => {
+    if (typeof window === "undefined") return [];
+    try { return restoreAchernusWebTabs(JSON.parse(window.localStorage.getItem(ACHERNUS_WEB_TABS_STORAGE_KEY) ?? "[]")); }
+    catch { return []; }
+  });
+  const [selectedWebTabId, setSelectedWebTabId] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try { return window.localStorage.getItem(ACHERNUS_WEB_SELECTED_TAB_STORAGE_KEY) ?? ""; }
+    catch { return ""; }
+  });
+  const [webHistory, setWebHistory] = useState<BrowserHistoryEntry[]>(() => {
+    if (typeof window === "undefined") return [];
+    try { return restoreAchernusWebHistory(JSON.parse(window.localStorage.getItem(ACHERNUS_WEB_HISTORY_STORAGE_KEY) ?? "[]")); }
+    catch { return []; }
+  });
   const [webFrameKey, setWebFrameKey] = useState(0);
   const [webFrameError, setWebFrameError] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
@@ -109,6 +138,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const addressInputRef = useRef<HTMLInputElement>(null);
   const browserShellRef = useRef<HTMLDivElement>(null);
   const webFrameRef = useRef<HTMLIFrameElement>(null);
+  const webMetadataRequests = useRef(new Set<string>());
   const draggedWidgetId = useRef<string | null>(null);
 
   const loadDashboards = async (preferredId?: string) => {
