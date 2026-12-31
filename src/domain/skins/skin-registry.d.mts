@@ -1,4 +1,4 @@
-export type WorkspaceSkinId = "achernus" | "emerald-citadel" | "black-amoled";
+export type WorkspaceSkinId = "achernus" | "emerald-citadel" | "black-amoled" | "white-amoled";
 
 export interface WorkspaceSkinDefinition {
   id: WorkspaceSkinId;
