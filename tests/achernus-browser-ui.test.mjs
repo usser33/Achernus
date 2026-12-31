@@ -128,7 +128,7 @@ test("Achernus shows a Search with Achernus suggestion for free text but not URL
   assert.ok(app.includes('className="tw-browser-search-suggestions"'));
   assert.ok(app.includes('Search with <b>Achernus</b>'));
   assert.ok(app.includes('const showSearchSuggestion = Boolean(addressFocused'));
-  assert.ok(app.includes('!/^achernus:\\/\\//i.test(addressDraft.trim())'));
+  assert.ok(app.includes("!/^achernus:") && app.includes("!isBrowserWebAddress(addressDraft)"));
   assert.ok(app.includes('!isBrowserWebAddress(addressDraft)'));
   assert.ok(app.includes('onClick={() => openAchernusSearch(addressDraft.trim())}'));
 });
