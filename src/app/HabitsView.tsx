@@ -667,7 +667,10 @@ function aggregateEntries(entries: Array<{ recordedAt: number; value: number | n
   if (config.mode === "binary" || !entries.length) return entries.length ? 1 : 0;
   const values = entries.map((entry) => entry.value ?? 0);
   if (config.aggregation === "max") return Math.max(...values);
-  if (config.aggregation === "latest") const ordered = entries.slice().sort((a, b) => a.recordedAt - b.recordedAt);\n  return ordered[ordered.length - 1]?.value ?? 0;
+  if (config.aggregation === "latest") {
+    const ordered = entries.slice().sort((a, b) => a.recordedAt - b.recordedAt);
+    return ordered[ordered.length - 1]?.value ?? 0;
+  }
   return values.reduce((sum, value) => sum + value, 0);
 }
 
@@ -736,7 +739,8 @@ function startOfWeek(dateKey: string, weekStartsOn: HabitIsoWeekday): string {
 }
 
 function laterDate(...values: string[]): string {
-  const ordered = values.sort();\n  return ordered[ordered.length - 1] ?? dateInTimeZone("UTC");
+  const ordered = values.sort();
+  return ordered[ordered.length - 1] ?? dateInTimeZone("UTC");
 }
 
 function formatLongDate(date: Date): string {
