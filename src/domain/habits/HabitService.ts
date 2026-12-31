@@ -57,6 +57,7 @@ export class HabitService {
   }
   async update(id: string, patch: Partial<Pick<Habit, "name" | "description" | "icon" | "color" | "category" | "order" | "linkedGlobalGoalIds" | "linkedProjectIds">>): Promise<Habit> {
     const current = await this.requireHabit(id);
+    if (patch.order !== undefined && !Number.isFinite(patch.order)) throw new RangeError("Habit order must be a finite number.");
     const next: Habit = {
       ...current, ...patch, name: patch.name === undefined ? current.name : requiredText(patch.name, "Habit name", 120),
       description: patch.description === undefined ? current.description : text(patch.description, 1000),
@@ -74,6 +75,7 @@ export class HabitService {
   }
   async setStatus(id: string, status: "active" | "paused" | "archived", effectiveFrom: string): Promise<Habit> {
     const habit = await this.requireHabit(id);
+    if (!["active", "paused", "archived"].includes(status)) throw new TypeError("Unsupported habit status.");
     const requestedDate = validDate(effectiveFrom);
     if (habit.status === status) return habit;
 
@@ -230,7 +232,13 @@ function requiredText(value: string, label: string, max: number): string {
 }
 function text(value: unknown, max: number): string { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
 function normalizeColor(value?: string): string { return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : "#827aff"; }
-function uniqueIds(values?: string[]): string[] { return [...new Set((values ?? []).filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))]; }
+function uniqueIds(values?: string[]): string[] {
+  if (values === undefined) return [];
+  if (!Array.isArray(values) || values.some((value) => typeof value !== "string" || !value.trim())) {
+    throw new TypeError("Linked entity ids must be a list of non-empty strings.");
+  }
+  return [...new Set(values.map((value) => value.trim()))];
+}
 function validDate(value: string): string {
   if (!isValidHabitDateKey(value)) throw new RangeError("A valid YYYY-MM-DD date is required.");
   return value;
