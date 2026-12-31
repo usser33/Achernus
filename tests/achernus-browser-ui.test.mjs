@@ -71,6 +71,8 @@ test("Achernus Browser utility panels remain usable with no page tab open and ha
   assert.match(app, /selectedDashboard \|\| browserPanel \? "tw-browser-viewport" : "tw-browser-viewport is-empty"/);
   assert.match(app, /achernus:\/\/browser\/settings/);
   assert.match(app, /achernus:\/\/browser\/plugins/);
+  assert.match(app, /achernus:\/\/browser\/history/);
+  assert.match(app, /browserPanel === "history"/);
   assert.match(app, /onChange=\{\(event\) => setAddressDraft\(event\.target\.value\)\}/);
   assert.match(app, /const isInternalRoute = \/\^achernus:|const isInternalRoute/);
   assert.match(app, /const looksLikeWebAddress = !isInternalRoute/);
