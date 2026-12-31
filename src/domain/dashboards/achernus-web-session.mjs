@@ -165,19 +165,32 @@ export function restoreAchernusWebTabs(value) {
   if (!Array.isArray(value)) return [];
   const seen = new Set();
   const tabs = [];
+  const frameStatuses = new Set(["blocked", "restricted", "allowed", "unknown", "http-error", "non-html"]);
   for (const entry of value) {
     if (!entry || typeof entry !== "object" || typeof entry.id !== "string" || seen.has(entry.id)) continue;
     const normalized = normalizeAchernusWebUrl(entry.url);
     if (normalized.status !== "ok") continue;
     seen.add(entry.id);
-    const metadataStatus = entry.metadataStatus === "ready" || entry.metadataStatus === "unavailable"
+    const rawDiagnostics = entry.diagnostics;
+    const diagnostics = rawDiagnostics && typeof rawDiagnostics === "object" && frameStatuses.has(rawDiagnostics.frameStatus)
+      ? {
+          frameStatus: rawDiagnostics.frameStatus,
+          statusCode: Number.isFinite(Number(rawDiagnostics.statusCode)) ? Number(rawDiagnostics.statusCode) : 0,
+          contentType: cleanText(rawDiagnostics.contentType || "unknown", 100),
+          detail: cleanText(rawDiagnostics.detail || "", 260),
+          checkedAt: Number.isFinite(Number(rawDiagnostics.checkedAt)) && Number(rawDiagnostics.checkedAt) > 0
+            ? Number(rawDiagnostics.checkedAt) : 0
+        }
+      : undefined;
+    const metadataStatus = diagnostics && (entry.metadataStatus === "ready" || entry.metadataStatus === "unavailable")
       ? entry.metadataStatus : "pending";
     tabs.push({
       id: entry.id.slice(0, 100),
       url: normalized.url,
       title: cleanText(entry.title || normalized.host, 180) || normalized.host,
       faviconUrl: safeFaviconUrl(entry.faviconUrl || "", normalized.url) || getAchernusFallbackFaviconUrl(normalized.url),
-      metadataStatus
+      metadataStatus,
+      ...(diagnostics ? { diagnostics } : {})
     });
     if (tabs.length >= ACHERNUS_WEB_MAX_TABS) break;
   }
