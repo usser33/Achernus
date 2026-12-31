@@ -112,13 +112,12 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setConfirmDelete(false);
     setError(null);
     if (addHistory) {
-      setHistoryIds((current) => {
-        const base = historyIndex >= 0 ? current.slice(0, historyIndex + 1) : current;
-        if (base[base.length - 1] === id) return base;
+      const base = historyIndex >= 0 ? historyIds.slice(0, historyIndex + 1) : historyIds;
+      if (base[base.length - 1] !== id) {
         const next = [...base, id].slice(-80);
+        setHistoryIds(next);
         setHistoryIndex(next.length - 1);
-        return next;
-      });
+      }
     }
   };
 
