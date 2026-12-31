@@ -5,7 +5,6 @@ import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../d
 import { normalizeDashboardWidgetConfiguration } from "../domain/dashboards/dashboard-layout.mjs";
 import { normalizeAchernusWebUrl } from "../domain/dashboards/achernus-web-url.mjs";
 import { resolveAchernusBrowserEmbed } from "../domain/dashboards/achernus-web-embeds.mjs";
-import { searchAchernusWorkspace } from "../domain/dashboards/achernus-browser-search.mjs";
 import {
   ACHERNUS_WEB_HISTORY_STORAGE_KEY,
   ACHERNUS_WEB_MAX_TABS,
@@ -24,6 +23,74 @@ import {
 import { getAchernusPageAddress, getAchernusPageSlug, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
 
 type BrowserPanel = "settings" | "plugins" | "history" | "search" | null;
+
+interface BrowserSearchResult {
+  kind: "task" | "page";
+  id: string;
+  title: string;
+  description: string;
+  reference: string;
+}
+
+function normalizeBrowserSearchText(value: unknown): string {
+  return String(value ?? "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function scoreBrowserSearchMatch(query: string, title: string, description: string, keywords = ""): number {
+  const normalizedQuery = normalizeBrowserSearchText(query);
+  const normalizedTitle = normalizeBrowserSearchText(title);
+  const body = normalizeBrowserSearchText([title, description, keywords].join(" "));
+  if (!normalizedQuery || !body) return 0;
+  if (normalizedTitle === normalizedQuery) return 1000;
+  if (normalizedTitle.startsWith(normalizedQuery)) return 800;
+  if (normalizedTitle.includes(normalizedQuery)) return 650;
+  const tokens = normalizedQuery.split(/[^a-z0-9]+/).filter(Boolean);
+  if (!tokens.length) return 0;
+  const matchedTokens = tokens.filter((token) => body.includes(token));
+  if (matchedTokens.length === tokens.length) return 450 + matchedTokens.length * 10;
+  return matchedTokens.length ? 100 + matchedTokens.length * 10 : 0;
+}
+
+function searchAchernusWorkspace(query: string, tasks: Task[], pages: Dashboard[], limit = 20): BrowserSearchResult[] {
+  if (!query.trim()) return [];
+  const results: Array<BrowserSearchResult & { score: number }> = [];
+  for (const task of tasks) {
+    if (task.archivedAt !== null) continue;
+    const score = scoreBrowserSearchMatch(query, task.title, task.description, task.issueKey ?? "");
+    if (!score) continue;
+    results.push({
+      kind: "task",
+      id: task.id,
+      title: task.title || "Untitled task",
+      description: task.description || "",
+      reference: task.issueKey || task.id,
+      score
+    });
+  }
+  for (const page of pages) {
+    const score = scoreBrowserSearchMatch(query, page.name, page.description, page.id);
+    if (!score) continue;
+    results.push({
+      kind: "page",
+      id: page.id,
+      title: page.name || "Untitled page",
+      description: page.description || "",
+      reference: page.id,
+      score
+    });
+  }
+  const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(100, Math.floor(limit))) : 20;
+  return results
+    .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
+    .slice(0, safeLimit)
+    .map(({ score: _score, ...result }) => result);
+}
+
 type BrowserWebTab = AchernusWebTabRecord;
 type BrowserHistoryEntry = AchernusWebHistoryRecord;
 type BrowserTheme = "obsidian" | "amethyst" | "tidal" | "ember";
