@@ -92,8 +92,8 @@ test("Achernus Browser fullscreen uses the Fullscreen API and can be exited", as
   assert.match(app, /shell\.requestFullscreen\(\)/);
   assert.match(app, /document\.exitFullscreen\(\)/);
   assert.match(app, /fullscreenchange/);
-  assert.match(app, /Ctrl\+Shift\+F/);
-  assert.match(app, /aria-label=\{isFullscreen \? "Exit fullscreen" : "Open fullscreen"\}/);
+  assert.match(app, /\(event\.ctrlKey \|\| event\.metaKey\) && event\.shiftKey && event\.key\.toLowerCase\(\) === "f"/);
+  assert.match(app, /aria-label=\{isFullscreen \? "Exit fullscreen" : "Fullscreen"\}/);
   assert.match(css, /\.tw-browser-shell:fullscreen/);
 });
 
