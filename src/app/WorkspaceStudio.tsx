@@ -177,7 +177,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     const shell = browserShellRef.current;
     if (!shell) return;
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
+      if (document.fullscreenElement === shell) await document.exitFullscreen();
       else if (shell.requestFullscreen) await shell.requestFullscreen();
       else setError("Fullscreen mode is not available in this environment.");
     } catch {
@@ -466,8 +466,8 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           </div>
           <form className="tw-browser-address" onSubmit={submitAddress}>
             <span className="tw-browser-address-lock">◇</span>
-            <span className="tw-browser-address-protocol">achernus://workspace/</span>
-            <input ref={addressInputRef} value={addressDraft.replace(/^achernus:\/\/workspace\/?/i, "")} onChange={(event) => { const value = event.target.value; setAddressDraft(/^achernus:\/\//i.test(value) ? value : "achernus://workspace/" + value); }} onFocus={(event) => event.currentTarget.select()} spellCheck={false} placeholder="Open an internal page..." aria-label="Internal Achernus page address"/>
+            <span className="tw-browser-address-protocol">achernus://</span>
+            <input ref={addressInputRef} value={addressDraft.replace(/^achernus:\/\//i, "")} onChange={(event) => { const value = event.target.value; setAddressDraft(/^achernus:\/\//i.test(value) ? value : "achernus://workspace/" + value); }} onFocus={(event) => event.currentTarget.select()} spellCheck={false} placeholder="workspace/page or browser/settings" aria-label="Internal Achernus page address"/>
             <kbd>CTRL L</kbd>
           </form>
           <div className="tw-browser-toolbar-actions">
@@ -531,7 +531,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             </div>
             <div className="tw-browser-settings-footnote">The Extension Lab is a design sandbox for future ideas, not a plugin marketplace.</div>
           </section>}
-          {!loading && selectedDashboard && <>
+          {!browserPanel && !loading && selectedDashboard && <>
             <div className="tw-browser-document-heading">
               <div><span className="tw-eyebrow">ACHERNUS WORKSPACE / CUSTOM PAGE</span><h1>{selectedDashboard.name}</h1><p>{selectedDashboard.description || "A personal environment assembled from native tools and flexible content blocks."}</p></div>
               <span className="tw-browser-page-origin">LOCAL / {getAchernusPageSlug(selectedDashboard.name)}</span>
