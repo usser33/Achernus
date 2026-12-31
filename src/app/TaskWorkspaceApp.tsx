@@ -63,6 +63,7 @@ import { ObjectGraphView } from "./ObjectGraphView";
 import type { ObjectGraphService } from "../domain/object-graph/ObjectGraphService";
 import type { VaultGraphService } from "../domain/object-graph/VaultGraphService";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
+import type { ObjectGraphNode } from "../domain/object-graph/object-graph.mjs";
 
 type ModuleId = "overview" | "sanctuary" | "inbox" | "tasks" | "gantt" | "pages" | "entropy-garden" | "projects" | "goals" | "habits" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security" | "object-graph";
 
@@ -118,6 +119,9 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   };
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [graphFocusGoalId, setGraphFocusGoalId] = useState<string | null>(null);
+  const [graphFocusHabitId, setGraphFocusHabitId] = useState<string | null>(null);
+  const [graphFocusBoardId, setGraphFocusBoardId] = useState<string | null>(null);
   const [projectInitialTab, setProjectInitialTab] = useState<"overview" | "tasks" | "goals" | "milestones" | "crm" | "fields" | "metrics" | "team" | "notes">("tasks");
   const [projectInitialCrmAction, setProjectInitialCrmAction] = useState<"contact" | "company" | "activity" | null>(null);
   const [search, setSearch] = useState("");
@@ -329,6 +333,21 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   };
   const selectTask = (id: string) => { setSelectedTaskId(id); };
   const selectProject = (id: string) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab("tasks"); setProjectInitialCrmAction(null); };
+  const openGraphNode = (node: ObjectGraphNode) => {
+    setSearch(""); setSelectedTaskId(null); setSelectedProjectId(null);
+    if (node.type === "task") {
+      if (!tasks.some((task) => task.id === node.recordId)) { setError("This task is no longer available. Refresh Qubit Graph and try again."); return; }
+      setActiveModule("tasks"); setSelectedTaskId(node.recordId); return;
+    }
+    if (node.type === "project") {
+      if (!projects.some((project) => project.id === node.recordId)) { setError("This project is no longer available. Refresh Qubit Graph and try again."); return; }
+      setProjectInitialTab("tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSelectedProjectId(node.recordId); return;
+    }
+    if (node.type === "goal") { setGraphFocusGoalId(node.recordId); setActiveModule("goals"); return; }
+    if (node.type === "habit") { setGraphFocusHabitId(node.recordId); setActiveModule("habits"); return; }
+    if (node.type === "board") { setGraphFocusBoardId(node.recordId); setActiveModule("boards"); return; }
+    if (node.type === "note" && node.source === "vault") onOpenWritingFile(node.recordId);
+  };
   const openProjectCrmAction = (id: string, action: "contact" | "company" | "activity") => {
     setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab("crm"); setProjectInitialCrmAction(action); setActiveModule("projects"); setSearch("");
   };
@@ -625,8 +644,8 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             {(activeModule === "tasks" || activeModule === "inbox") && <TaskManagerView title={activeModule === "inbox" ? "Inbox" : "Tasks"} subtitle={activeModule === "inbox" ? "Capture tasks before organizing them." : "Manage and organize all your tasks in one place."} tasks={filteredTasks} projects={projects} tags={tags} taskTagLinks={taskTagLinks} completedStatusIds={completedStatusIds} statuses={statuses} priorities={priorities} projectWorkspaceService={projectWorkspaceService} taskService={taskService} loading={loading} onToggle={(task) => { void toggleTask(task); }} onSelect={selectTask} onCreate={() => openTaskComposer()} onRefresh={refreshWorkspace} />}
             {activeModule === "projects" && !selectedProject && <ProjectManager projects={filteredProjects} tasks={tasks} completedStatusIds={completedStatusIds} loading={loading} onSelect={selectProject} onCreate={() => setShowProjectComposer(true)} />}
             {activeModule === "projects" && selectedProject && <ProjectDashboard project={selectedProject} notesService={notesService} tasks={tasks} statuses={statuses} priorities={priorities} projectService={projectService} projectWorkspaceService={projectWorkspaceService} taskService={taskService} initialTab={projectInitialTab} initialCrmAction={projectInitialCrmAction ?? undefined} onInitialActionHandled={() => setProjectInitialCrmAction(null)} onBack={() => { setSelectedProjectId(null); setSelectedTaskId(null); }} onRefresh={refreshWorkspace} onSelectTask={selectTask} onDelete={() => void deleteSelectedProject()} />}
-            {activeModule === "goals" && <GlobalGoalsView service={globalGoalsService} projectWorkspaceService={projectWorkspaceService} projects={projects} tasks={tasks} statuses={statuses} onSelectProject={(id, tab) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab(tab ?? "tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} onSelectTask={selectTask} />}
-            {activeModule === "habits" && <HabitsView service={habitService} />}
+            {activeModule === "goals" && <GlobalGoalsView service={globalGoalsService} projectWorkspaceService={projectWorkspaceService} projects={projects} tasks={tasks} statuses={statuses} onSelectProject={(id, tab) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab(tab ?? "tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} onSelectTask={selectTask} initialGoalId={graphFocusGoalId} onInitialGoalHandled={() => setGraphFocusGoalId(null)} />}
+            {activeModule === "habits" && <HabitsView service={habitService} initialHabitId={graphFocusHabitId} onInitialHabitHandled={() => setGraphFocusHabitId(null)} />}
             {activeModule === "calendar" && <CalendarView tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} onCreateTask={(date) => openTaskComposer(null, date)} onScheduleTask={scheduleTaskOnDate} onCreateTimedTask={async (title, startAt, dueAt) => { await taskService.createTask({ title, status: "todo", projectId: null, startAt, dueAt }); await refreshWorkspace(); }} onUpdateTimedTask={async (taskId, patch) => { await taskService.updateTask(taskId, patch); await refreshWorkspace(); }} />}
             {activeModule === "gantt" && <GanttView tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} onCreateTask={() => openTaskComposer()} onUpdateTask={async (id, patch) => { await taskService.updateTask(id, patch); await refreshWorkspace(); }} /> }
             {activeModule === "time" && <TimeManagementView tasks={tasks} projects={projects} entries={timeEntries} statuses={statuses} priorities={priorities} timeTrackingService={timeTrackingService} search={search} onSelectTask={selectTask} workspaceSkin={workspaceSkin} />}
@@ -636,12 +655,12 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             {activeModule === "security" && <WorkspaceSecurityView lockService={workspaceLockService} />}
             {activeModule === "activity" && <ActivityHistoryView service={activityHistoryService} />}
             {activeModule === "health" && <DataHealthView service={dataHealthService} />}
-            {activeModule === "object-graph" && <ObjectGraphView service={objectGraphService} vaultService={vaultGraphService} settings={objectGraphSettings} onChangeSettings={persistObjectGraphSettings} />}
+            {activeModule === "object-graph" && <ObjectGraphView service={objectGraphService} vaultService={vaultGraphService} settings={objectGraphSettings} onChangeSettings={persistObjectGraphSettings} onOpenNode={openGraphNode} />}
             {activeModule === "crm" && <CrmView service={crmService} projects={projects.filter((project) => project.archivedAt === null)} tasks={tasks} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} />}
             {activeModule === "notes" && <GeneralNotesView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "notes-dashboard" && <NotesDashboardView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "appearance" && <AppearanceView value={appearanceDraft} savedValue={savedAppearanceSettings} activeSkin={workspaceSkin} onSelectSkin={saveWorkspaceSkin} backgroundImageUrl={customBackgroundUrl} savedBackgroundImageUrl={savedCustomBackgroundUrl} onBackgroundPreviewChange={updateCustomBackgroundPreview} onUploadBackground={onUploadAppearanceBackground} onDeleteBackground={onDeleteAppearanceBackground} onChange={setAppearanceDraft} onSave={saveAppearance} />}
-            {activeModule === "boards" && <BoardManager boards={boards} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null)} statuses={statuses} priorities={priorities} tags={tags} taskTagLinks={taskTagLinks} search={search} boardService={boardService} taskService={taskService} onSelectTask={selectTask} onCreateBoard={() => { setNewBoardName(""); setShowBoardComposer(true); }} onRefresh={refreshWorkspace} />}
+            {activeModule === "boards" && <BoardManager boards={boards} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null)} statuses={statuses} priorities={priorities} tags={tags} taskTagLinks={taskTagLinks} search={search} boardService={boardService} taskService={taskService} initialBoardId={graphFocusBoardId} onInitialBoardHandled={() => setGraphFocusBoardId(null)} onSelectTask={selectTask} onCreateBoard={() => { setNewBoardName(""); setShowBoardComposer(true); }} onRefresh={refreshWorkspace} />}
             {!( ["overview", "sanctuary", "tasks", "pages", "inbox", "gantt", "entropy-garden", "projects", "goals", "habits", "crm", "calendar", "boards", "time", "analytics", "studio", "activity", "health", "appearance", "security", "notes", "notes-dashboard"] as ModuleId[]).includes(activeModule) && <ModulePlaceholder module={currentItem.label} />}
           </section>
 
@@ -1130,12 +1149,13 @@ function ProjectEditor({ project, tasks, statuses, projectService, onClose, onSa
   </aside>;
 }
 
-function BoardManager({ boards, tasks, projects, statuses, priorities, tags, taskTagLinks, search, boardService, taskService, onSelectTask, onCreateBoard, onRefresh }: {
+function BoardManager({ boards, tasks, projects, statuses, priorities, tags, taskTagLinks, search, boardService, taskService, initialBoardId, onInitialBoardHandled, onSelectTask, onCreateBoard, onRefresh }: {
   boards: Board[]; tasks: Task[]; projects: Project[]; statuses: TaskStatusDefinition[]; priorities: PriorityDefinition[];
   tags: Tag[]; taskTagLinks: TaskTag[]; search: string; boardService: BoardService; taskService: TaskService;
+  initialBoardId?: string | null; onInitialBoardHandled?: () => void;
   onSelectTask: (id: string) => void; onCreateBoard: () => void; onRefresh: () => Promise<void>;
 }) {
-  const [selectedBoardId, setSelectedBoardId] = useState(boards[0]?.id ?? "");
+  const [selectedBoardId, setSelectedBoardId] = useState(initialBoardId ?? boards[0]?.id ?? "");
   const [newStatusName, setNewStatusName] = useState("");
   const [newColumnStatusId, setNewColumnStatusId] = useState("");
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
@@ -1144,9 +1164,13 @@ function BoardManager({ boards, tasks, projects, statuses, priorities, tags, tas
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (initialBoardId) {
+      if (boards.some((board) => board.id === initialBoardId)) { setSelectedBoardId(initialBoardId); onInitialBoardHandled?.(); }
+      else if (boards.length > 0) onInitialBoardHandled?.();
+    }
     if (!boards.length) { setSelectedBoardId(""); return; }
-    if (!boards.some((board) => board.id === selectedBoardId)) setSelectedBoardId(boards[0].id);
-  }, [boards, selectedBoardId]);
+    if (!boards.some((board) => board.id === selectedBoardId) && !initialBoardId) setSelectedBoardId(boards[0].id);
+  }, [boards, initialBoardId, onInitialBoardHandled, selectedBoardId]);
 
   const board = boards.find((item) => item.id === selectedBoardId) ?? boards[0] ?? null;
   const orderedColumns = board ? board.columns.slice().sort((a, b) => a.order - b.order) : [];
