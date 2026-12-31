@@ -619,7 +619,8 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           </div>)}
           {webTabs.map((tab) => <div key={tab.id} className={selectedWebTabId === tab.id && !browserPanel ? "tw-browser-tab is-active" : "tw-browser-tab"}>
             <button type="button" className="tw-browser-tab-open" aria-current={selectedWebTabId === tab.id && !browserPanel ? "page" : undefined} onClick={() => { setSelectedWebTabId(tab.id); setSelectedId(""); setBrowserPanel(null); setAddressDraft(tab.url); setWebFrameError(false); setWebFrameKey((current) => current + 1); }} title={tab.url}>
-              <span className="tw-browser-tab-icon">◎</span><span className="tw-browser-tab-copy"><strong>{tab.title}</strong></span>
+              <span className="tw-browser-tab-icon" data-favicon-failed="false">{tab.faviconUrl && <img className="tw-browser-web-favicon" src={tab.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
+              <span className="tw-browser-tab-copy"><strong>{tab.title}</strong></span>
             </button>
             <button type="button" className="tw-browser-tab-close" onClick={() => closeWebTab(tab.id)} title={"Close " + tab.title} aria-label={"Close web tab " + tab.title}>×</button>
           </div>)}
@@ -640,6 +641,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <div><button type="submit" disabled={!newDashboardName.trim()}>Create</button><button type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
         </form>}
         <div className="tw-browser-utility-nav" aria-label="Browser tools">
+          <button type="button" className={browserPanel === "history" ? "is-active" : ""} onClick={() => openBrowserPanel("history")} aria-current={browserPanel === "history" ? "page" : undefined}><span>◷</span> History <small>{webHistory.length}</small></button>
           <button type="button" className={browserPanel === "plugins" ? "is-active" : ""} onClick={() => openBrowserPanel("plugins")} aria-current={browserPanel === "plugins" ? "page" : undefined}><span>◇</span> Plugins <small>LAB</small></button>
           <button type="button" className={browserPanel === "settings" ? "is-active" : ""} onClick={() => openBrowserPanel("settings")} aria-current={browserPanel === "settings" ? "page" : undefined}><span>⚙</span> Settings</button>
         </div>
@@ -674,6 +676,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           {selectedWebTab && !browserPanel && <section className="tw-browser-web-view" aria-label="External web page">
             <div className="tw-browser-web-meta">
               <span><i/> SECURE WEB VIEW</span>
+              <span className="tw-browser-web-meta-favicon" data-favicon-failed="false">{selectedWebTab.faviconUrl && <img src={selectedWebTab.faviconUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
               <strong title={selectedWebTab.url}>{selectedWebTab.title}</strong>
               <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open outside ↗</button>
             </div>
@@ -715,6 +718,22 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
               <div><span>Focus address bar</span><kbd>Ctrl</kbd><kbd>L</kbd></div><div><span>Toggle fullscreen</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd></div>
             </section>
             <div className="tw-browser-settings-footnote">Settings are stored locally on this device. Browser themes affect only Achernus Browser.</div>
+          </section>}
+          {browserPanel === "history" && <section className="tw-browser-utility-view tw-browser-history-view">
+            <header className="tw-browser-utility-heading"><span className="tw-eyebrow">ACHERNUS BROWSER / LOCAL HISTORY</span><h1>Browsing History</h1><p>Recently opened web addresses on this device.</p></header>
+            <div className="tw-browser-history-toolbar"><span>{webHistory.length} RECENT {webHistory.length === 1 ? "VISIT" : "VISITS"}</span><button type="button" onClick={() => setWebHistory([])} disabled={!webHistory.length}>Clear history</button></div>
+            {webHistory.length
+              ? <div className="tw-browser-history-list">
+                  {webHistory.map((entry) => <div className="tw-browser-history-entry" key={entry.id}>
+                    <button type="button" className="tw-browser-history-open" onClick={() => openWebAddress(entry.url, entry)} title={entry.url}>
+                      <span className="tw-browser-history-favicon" data-favicon-failed="false">{entry.faviconUrl && <img src={entry.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
+                      <span className="tw-browser-history-copy"><strong>{entry.title}</strong><small>{entry.url}</small></span>
+                      <time>{formatBrowserVisit(entry.visitedAt)}</time>
+                    </button>
+                  </div>)}
+                </div>
+              : <div className="tw-browser-history-empty"><span>◷</span><strong>Your browsing history is empty</strong><p>Web addresses you open in Achernus Browser will appear here.</p></div>}
+            <p className="tw-browser-settings-footnote">History is stored locally. Addresses followed inside cross-origin pages may not be readable by Achernus and are not guaranteed to appear here.</p>
           </section>}
           {browserPanel === "plugins" && <section className="tw-browser-utility-view tw-browser-plugins-view">
             <header className="tw-browser-utility-heading"><span className="tw-eyebrow">ACHERNUS BROWSER / EXTENSION LAB</span><h1>Plugin Concepts</h1><p>Imaginary extensions exploring what a future Achernus Browser ecosystem could become.</p></header>
@@ -921,6 +940,7 @@ function widgetGlyph(type: DashboardWidgetType): string {
     "heading-block": "T", "text-block": "¶", "callout-block": "✧", "divider-block": "—"
   } as Record<DashboardWidgetType, string>)[type];
 }
+function formatBrowserVisit(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(timestamp)); }
 function formatShortDate(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(timestamp)); }
 function formatDay(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { day: "2-digit" }).format(new Date(timestamp)); }
 function formatDuration(minutes: number): string { const rounded = Math.round(minutes); const hours = Math.floor(rounded / 60); const mins = rounded % 60; return hours ? `${hours}h ${mins}m` : `${mins}m`; }
