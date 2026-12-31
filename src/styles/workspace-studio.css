@@ -1245,3 +1245,8 @@
   background: #292929;
   box-shadow: inset 0 0 0 1px #4b4b4b;
 }
+
+
+/* Give the entire sidebar stack a little breathing room below the global toolbar. */
+.tw-browser-shell .tw-browser-rail { padding-top: 7px; }
+.tw-browser-shell.is-sidebar-collapsed .tw-browser-rail { padding-top: 7px; }
