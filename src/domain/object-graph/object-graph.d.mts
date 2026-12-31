@@ -1,4 +1,4 @@
-export type ObjectGraphNodeType = "task" | "project" | "habit" | "goal" | "board";
+export type ObjectGraphNodeType = "task" | "project" | "habit" | "goal" | "board" | "note";
 export type ObjectGraphEdgeType = "native" | "vault" | "explicit" | "suggested";
 
 export interface ObjectGraphNode {

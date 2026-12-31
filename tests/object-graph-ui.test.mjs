@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 
-const [app, view, main, cssBuild, graphService] = await Promise.all([
+const [app, view, main, cssBuild, graphService, vaultService] = await Promise.all([
   readFile(new URL("../src/app/TaskWorkspaceApp.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/app/ObjectGraphView.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/main.ts", import.meta.url), "utf8"),
   readFile(new URL("../scripts/build-css.mjs", import.meta.url), "utf8"),
-  readFile(new URL("../src/domain/object-graph/ObjectGraphService.ts", import.meta.url), "utf8")
+  readFile(new URL("../src/domain/object-graph/ObjectGraphService.ts", import.meta.url), "utf8"),
+  readFile(new URL("../src/domain/object-graph/VaultGraphService.ts", import.meta.url), "utf8")
 ]);
 
 test("Qubit Graph is reachable from navigation and starts disabled", () => {
@@ -16,13 +17,19 @@ test("Qubit Graph is reachable from navigation and starts disabled", () => {
   assert.match(main, /normalizeObjectGraphSettings\(savedPluginData\?\.objectGraphSettings\)/);
   assert.match(main, /objectGraphSettings: normalized/);
   assert.match(view, /if \(!settings\.enabled\)/);
-  assert.match(view, /updateSettings\(\{ enabled: false \}\)/);
+  assert.match(view, /updateSettings\(\{ enabled: false, vaultEnabled: false \}\)/);
 });
 
-test("Vault is never indexed by the native-only graph stage", () => {
-  assert.match(view, /Vault Graph is not indexed/);
-  assert.match(view, /service\.buildNativeGraph/);
-  assert.match(graphService, /buildNativeObjectGraph/);
+test("Vault Graph needs its own explicit scope, enable action and manual scan", () => {
+  assert.match(view, /Choose an index scope/);
+  assert.match(view, /Enable Vault Graph for this scope/);
+  assert.match(view, /Start Vault Indexing/);
+  assert.match(view, /Cancel indexing/);
+  assert.match(view, /settings\.vaultFolders/);
+  assert.match(vaultService, /getMarkdownFiles\(\)/);
+  assert.match(vaultService, /signal\?\.aborted/);
+  assert.match(vaultService, /batchSize/);
+  assert.doesNotMatch(vaultService, /cachedRead\(|vault\.read\(|vault\.modify\(|processFrontMatter/);
   assert.doesNotMatch(graphService, /getMarkdownFiles|vault\.getFiles|cachedRead/);
   assert.match(cssBuild, /src\/styles\/object-graph\.css/);
 });

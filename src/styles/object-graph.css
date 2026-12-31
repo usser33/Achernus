@@ -98,3 +98,56 @@
   .tw-object-graph-inspector { border-left: 0; border-top: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.1))); }
   .tw-object-graph-canvas,.tw-object-graph-canvas svg { min-height: 360px; }
 }
+
+.tw-object-graph-vault-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 15px;
+  border: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.12)));
+  border-radius: 10px;
+  background: linear-gradient(135deg,rgba(126,105,224,.07),transparent 58%),var(--tw-panel,var(--background-secondary,rgba(255,255,255,.02)));
+}
+.tw-object-graph-vault-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.tw-object-graph-vault-panel-header h2 { margin: 0; font-size: 15px; letter-spacing: -.02em; }
+.tw-object-graph-vault-panel-header p { margin-top: 4px; font-size: 10px; }
+.tw-object-graph-vault-state { flex: 0 0 auto; padding: 5px 7px; border: 1px solid rgba(210,157,85,.3); border-radius: 5px; color: #c49d68; font-size: 8px; font-weight: 800; letter-spacing: .1em; }
+.tw-object-graph-vault-state.is-enabled { border-color: rgba(115,145,210,.32); color: #8da6d2; }
+.tw-object-graph-vault-state.is-ready { border-color: rgba(91,177,139,.34); color: #74bd9a; }
+.tw-object-graph-vault-configuration { display: grid; grid-template-columns: minmax(180px,.55fr) minmax(0,1.45fr); align-items: end; gap: 12px; }
+.tw-object-graph-vault-scope-copy { display: flex; flex-direction: column; gap: 4px; min-height: 34px; padding: 7px 0; }
+.tw-object-graph-vault-scope-copy strong { font-size: 10px; }
+.tw-object-graph-vault-scope-copy span { color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 9px; line-height: 1.45; }
+.tw-object-graph-folder-picker { display: flex; flex-direction: column; gap: 8px; padding: 11px; border: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.1))); border-radius: 8px; background: rgba(127,127,127,.025); }
+.tw-object-graph-folder-picker-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 8px; font-weight: 800; letter-spacing: .11em; }
+.tw-object-graph-folder-picker-header span { color: var(--tw-text-primary,var(--text-normal,#eee)); font-size: 9px; letter-spacing: 0; }
+.tw-object-graph-folder-picker .tw-object-graph-search { max-width: none; }
+.tw-object-graph-folder-picker .tw-object-graph-search button { padding: 3px 6px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.tw-object-graph-folder-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 10px; max-height: 150px; overflow: auto; padding-right: 4px; }
+.tw-object-graph-folder-option { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 6px; border-radius: 5px; color: var(--tw-text-muted,var(--text-muted,#a0a2af)); font-size: 9px; cursor: pointer; }
+.tw-object-graph-folder-option:hover { background: rgba(125,110,190,.08); color: var(--tw-text-primary,var(--text-normal,#eee)); }
+.tw-object-graph-folder-option input { flex: 0 0 auto; accent-color: #8978e7; }
+.tw-object-graph-folder-option span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-object-graph-folder-empty { padding: 8px; color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 9px; }
+.tw-object-graph-vault-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tw-object-graph-vault-actions .tw-object-graph-primary:disabled { opacity: .42; cursor: not-allowed; }
+.tw-object-graph-vault-progress { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.08))); }
+.tw-object-graph-vault-progress-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tw-object-graph-vault-progress-label strong { font-size: 10px; }
+.tw-object-graph-vault-progress-label span,.tw-object-graph-vault-progress-detail { color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 9px; font-variant-numeric: tabular-nums; }
+.tw-object-graph-progress-track { height: 5px; overflow: hidden; border-radius: 99px; background: rgba(130,125,155,.18); }
+.tw-object-graph-progress-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#7762d7,#82a8d8); transition: width .12s linear; }
+.tw-object-graph-vault-complete { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.08))); color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 9px; }
+.tw-object-graph-status-dot.is-ready { background: #64b98e; box-shadow: 0 0 9px rgba(100,185,142,.35); }
+.tw-object-graph-edge.is-vault { stroke: rgba(135,166,219,.62); stroke-dasharray: 4 3; }
+.tw-object-graph-edge.is-explicit { stroke: rgba(202,164,102,.65); stroke-dasharray: 2 3; }
+.tw-object-graph-node.is-note circle { fill: #7d9dc9; stroke: rgba(211,229,255,.65); }
+.tw-object-graph-legend i.is-note { background: #7d9dc9; }
+[data-skin="white-amoled"] .tw-object-graph-vault-panel { background: linear-gradient(135deg,rgba(126,105,224,.045),transparent 58%),#fff; }
+[data-skin="white-amoled"] .tw-object-graph-folder-picker { background: #fafaff; }
+@media (max-width: 720px) {
+  .tw-object-graph-vault-panel-header { flex-direction: column; }
+  .tw-object-graph-vault-configuration { grid-template-columns: 1fr; }
+  .tw-object-graph-folder-list { grid-template-columns: 1fr; }
+  .tw-object-graph-vault-progress-label { align-items: flex-start; flex-direction: column; }
+}

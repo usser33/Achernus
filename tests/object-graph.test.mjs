@@ -5,9 +5,10 @@ import { DEFAULT_OBJECT_GRAPH_SETTINGS, normalizeObjectGraphSettings } from "../
 
 test("Qubit Graph settings default to disabled and normalize invalid values", () => {
   assert.equal(DEFAULT_OBJECT_GRAPH_SETTINGS.enabled, false);
-  assert.deepEqual(normalizeObjectGraphSettings(undefined), { enabled: false, includeArchived: false, visibleNodeLimit: 180 });
-  assert.deepEqual(normalizeObjectGraphSettings({ enabled: true, includeArchived: true, visibleNodeLimit: 999 }), { enabled: true, includeArchived: true, visibleNodeLimit: 300 });
+  assert.deepEqual(normalizeObjectGraphSettings(undefined), { enabled: false, includeArchived: false, visibleNodeLimit: 180, vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
+  assert.deepEqual(normalizeObjectGraphSettings({ enabled: true, includeArchived: true, visibleNodeLimit: 999 }), { enabled: true, includeArchived: true, visibleNodeLimit: 300, vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
   assert.equal(normalizeObjectGraphSettings({ visibleNodeLimit: 2 }).visibleNodeLimit, 60);
+  assert.equal(normalizeObjectGraphSettings({ enabled: false, vaultEnabled: true, vaultScope: "vault" }).vaultEnabled, false);
 });
 
 test("native graph joins existing records with namespaced nodes and relationships", () => {
@@ -49,4 +50,19 @@ test("layout is deterministic and labels cover native object types", () => {
   assert.deepEqual(first, layoutGraphNodes(graph.nodes));
   assert.equal(first.length, 2);
   assert.equal(getObjectGraphTypeLabel("project"), "Projects");
+});
+
+test("Vault scope requires a separate enable action and selected folders", () => {
+  assert.deepEqual(normalizeObjectGraphSettings({
+    enabled: true, vaultScope: "folders", vaultFolders: ["Projects", "Projects", "Notes"]
+  }), {
+    enabled: true, includeArchived: false, visibleNodeLimit: 180,
+    vaultEnabled: false, vaultScope: "folders", vaultFolders: ["Projects", "Notes"]
+  });
+  assert.equal(normalizeObjectGraphSettings({
+    enabled: true, vaultEnabled: true, vaultScope: "folders", vaultFolders: []
+  }).vaultEnabled, false);
+  assert.equal(normalizeObjectGraphSettings({
+    enabled: true, vaultEnabled: true, vaultScope: "vault"
+  }).vaultEnabled, true);
 });

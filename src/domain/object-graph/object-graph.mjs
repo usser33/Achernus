@@ -1,4 +1,4 @@
-const NODE_TYPES = ["task", "project", "habit", "goal", "board"];
+const NODE_TYPES = ["task", "project", "habit", "goal", "board", "note"];
 
 function list(value) { return Array.isArray(value) ? value : []; }
 function text(value, fallback = "") { return typeof value === "string" && value.trim() ? value.trim() : fallback; }
@@ -82,8 +82,8 @@ export function layoutGraphNodes(nodes, width = 1000, height = 640) {
   const safeNodes = list(nodes);
   const centerX = width / 2;
   const centerY = height / 2;
-  const rings = { project: 105, goal: 175, habit: 235, board: 285, task: 335 };
-  const offsets = { project: -Math.PI / 2, goal: -Math.PI / 3, habit: Math.PI / 6, board: Math.PI, task: 0 };
+  const rings = { project: 105, goal: 175, habit: 235, board: 285, task: 335, note: 390 };
+  const offsets = { project: -Math.PI / 2, goal: -Math.PI / 3, habit: Math.PI / 6, board: Math.PI, task: 0, note: Math.PI / 2 };
   const groups = new Map(NODE_TYPES.map((type) => [type, []]));
   for (const node of safeNodes) {
     if (!groups.has(node.type)) groups.set(node.type, []);
@@ -101,5 +101,5 @@ export function layoutGraphNodes(nodes, width = 1000, height = 640) {
 }
 
 export function getObjectGraphTypeLabel(type) {
-  return ({ task: "Tasks", project: "Projects", habit: "Habits", goal: "Goals", board: "Boards" })[type] ?? "Objects";
+  return ({ task: "Tasks", project: "Projects", habit: "Habits", goal: "Goals", board: "Boards", note: "Notes" })[type] ?? "Objects";
 }
