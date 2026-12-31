@@ -218,6 +218,50 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   }, [browserMode, pinnedIds]);
 
   useEffect(() => {
+    if (!browserMode || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(ACHERNUS_WEB_TABS_STORAGE_KEY, JSON.stringify(webTabs));
+      window.localStorage.setItem(ACHERNUS_WEB_SELECTED_TAB_STORAGE_KEY, selectedWebTabId);
+      window.localStorage.setItem(ACHERNUS_WEB_HISTORY_STORAGE_KEY, JSON.stringify(webHistory));
+    } catch {
+      // Session restoration and history remain active for the current session if storage is unavailable.
+    }
+  }, [browserMode, webTabs, selectedWebTabId, webHistory]);
+
+  useEffect(() => {
+    if (selectedWebTabId && !webTabs.some((tab) => tab.id === selectedWebTabId)) setSelectedWebTabId("");
+  }, [selectedWebTabId, webTabs]);
+
+  useEffect(() => {
+    if (!browserMode) return;
+    for (const tab of webTabs) {
+      if (tab.metadataStatus !== "pending" || webMetadataRequests.current.has(tab.id)) continue;
+      webMetadataRequests.current.add(tab.id);
+      void requestUrl({
+        url: tab.url,
+        method: "GET",
+        headers: { Accept: "text/html,application/xhtml+xml" },
+        throw: false
+      }).then((response) => {
+        if (response.status < 200 || response.status >= 400) throw new Error("Page metadata is unavailable.");
+        const metadata = parseAchernusWebMetadata(response.text, tab.url);
+        const title = metadata.title || tab.title;
+        const faviconUrl = metadata.faviconUrl || getAchernusFallbackFaviconUrl(tab.url);
+        setWebTabs((current) => current.map((item) => item.id === tab.id
+          ? { ...item, title, faviconUrl, metadataStatus: "ready" }
+          : item));
+        setWebHistory((current) => current.map((entry) => entry.url === tab.url
+          ? { ...entry, title, faviconUrl }
+          : entry));
+      }).catch(() => {
+        setWebTabs((current) => current.map((item) => item.id === tab.id
+          ? { ...item, metadataStatus: "unavailable" }
+          : item));
+      });
+    }
+  }, [browserMode, webTabs]);
+
+  useEffect(() => {
     if (!selectedId || historyIds.length) return;
     setHistoryIds([selectedId]);
     setHistoryIndex(0);
