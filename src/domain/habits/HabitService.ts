@@ -47,9 +47,7 @@ export class HabitService {
       order: Number.isFinite(input.order) ? Number(input.order) : now, createdAt: now, updatedAt: now, archivedAt: null
     };
     await this.validateLinks(habit);
-    await this.persistence.saveHabit(habit);
-    await this.persistence.saveHabitTrackingRevision(tracking);
-    await this.persistence.saveHabitScheduleRevision(schedule);
+    await this.persistence.createHabitBundle(habit, tracking, schedule);
     await this.activity.record("habit", habit.id, "habit.created", { name: habit.name });
     this.events.emit({ type: "habits.changed", habitId });
     return habit;
