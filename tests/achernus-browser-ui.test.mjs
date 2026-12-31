@@ -84,8 +84,9 @@ test("Achernus Browser follows the compact black reference geometry and quick-ac
   const app = await read("../src/app/WorkspaceStudio.tsx");
   const css = await read("../src/styles/workspace-studio.css");
   assert.match(app, /tw-browser-quick-apps/);
-  assert.match(app, /Open Gmail/);
-  assert.match(app, /Open YouTube/);
+  assert.match(app, /name: "Gmail", url: "https:\/\/mail\.google\.com\//);
+  assert.match(app, /name: "YouTube", url: "https:\/\/www\.youtube\.com\//);
+  assert.match(app, /aria-label=\{"Open " \+ item\.name\}/);
   assert.match(app, /Collapse sidebar/);
   assert.match(css, /grid-template-columns: 200px minmax\\(0,1fr\\)/);
   assert.match(css, /height:38px;[\\s\\S]*flex:0 0 38px/);
