@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Habit, HabitScheduleRevision, HabitTrackingConfig, HabitTrackingRevision } from "../core/models/entities";
 import type { HabitIsoWeekday, HabitScheduleRule, HabitScheduleProjection } from "../domain/habits/habit-scheduling.mjs";
 import { HabitService } from "../domain/habits/HabitService";
+import { HabitInsights } from "./HabitInsights";
 
 interface Props {
   service: HabitService;
 }
 
-type HabitTab = "overview" | "library";
+type HabitTab = "overview" | "library" | "history" | "analytics";
 type ScheduleKind = HabitScheduleRule["kind"];
 type EditorState = {
   name: string;
@@ -328,6 +329,8 @@ export function HabitsView({ service }: Props) {
       <div className="tw-habits-tabs" role="tablist" aria-label="Habits sections">
         <button type="button" role="tab" aria-selected={tab === "overview"} className={tab === "overview" ? "is-active" : ""} onClick={() => setTab("overview")}>Overview</button>
         <button type="button" role="tab" aria-selected={tab === "library"} className={tab === "library" ? "is-active" : ""} onClick={() => setTab("library")}>My Habits <small>{rows.length}</small></button>
+        <button type="button" role="tab" aria-selected={tab === "history"} className={tab === "history" ? "is-active" : ""} onClick={() => setTab("history")}>History</button>
+        <button type="button" role="tab" aria-selected={tab === "analytics"} className={tab === "analytics" ? "is-active" : ""} onClick={() => setTab("analytics")}>Analytics</button>
       </div>
 
       {error && <div className="tw-error" role="alert">{error}<button type="button" className="tw-error-dismiss" onClick={() => setError(null)}>Dismiss</button></div>}
@@ -400,7 +403,7 @@ export function HabitsView({ service }: Props) {
             </button>)}</div> : <HabitEmpty title="Your habit system starts here" detail="Create your first habit to begin building a consistent rhythm." onCreate={openCreate} />}
           </section>
         </>
-      ) : (
+      ) : tab === "library" ? (
         <section className="tw-habits-library">
           <div className="tw-habits-library-toolbar">
             <div className="tw-habits-filter-search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search habits..." aria-label="Search habits" /></div>
@@ -433,7 +436,7 @@ export function HabitsView({ service }: Props) {
             </div>
           ) : <HabitEmpty title="No habits found" detail={rows.length ? "Try changing the search or filters." : "Create your first habit to populate your library."} onCreate={openCreate} />}
         </section>
-      )}
+      ) : <HabitInsights service={service} mode={tab} />}
 
       {editorOpen && <HabitEditor
         value={editor}
