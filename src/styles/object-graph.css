@@ -26,7 +26,7 @@
 .tw-object-graph-secondary { color: var(--tw-text-primary,var(--text-normal,#eee)); background: var(--tw-panel,var(--background-secondary,#202129)); border-color: var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.12))); }
 .tw-object-graph-secondary:disabled { opacity: .45; cursor: default; }
 .tw-object-graph-footnote { font-size: 10px; line-height: 1.6; }
-.tw-object-graph-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.tw-object-graph-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-top: 12px; }
 .tw-object-graph-header-actions { display: flex; align-items: center; gap: 10px; }
 .tw-object-graph-layer-pill,.tw-object-graph-type { display: inline-flex; align-items: center; padding: 5px 8px; border: 1px solid rgba(146,125,255,.28); border-radius: 5px; background: rgba(131,107,255,.09); color: #b9aaff; font-size: 8px; font-weight: 800; letter-spacing: .1em; }
 .tw-object-graph-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
