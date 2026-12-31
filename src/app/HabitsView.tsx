@@ -61,6 +61,27 @@ type HabitRow = {
   weekDays: HabitWeekCell[];
 };
 
+type OverviewStats = {
+  consistencyRate: number;
+  consistencyDone: number;
+  consistencyExpected: number;
+  logs30: number;
+  activeDays30: number;
+  perfectDays30: number;
+  todayDone: number;
+  todayExpected: number;
+  weeklyDone: number;
+  weeklyExpected: number;
+  weeklyRate: number;
+  heatmap: Array<{ date: string; count: number; level: number }>;
+  heatmapTotal: number;
+  weekdays: Array<{ label: string; completed: number; expected: number; rate: number; activity: number }>;
+  categories: Array<{ name: string; count: number; color: string }>;
+  weeklyTrend: Array<{ label: string; count: number }>;
+  bestHabit: { name: string; rate: number; completed: number; expected: number } | null;
+  averageLogsPerActiveDay: number;
+};
+
 const WEEKDAYS = [
   { value: 1, label: "Mon", full: "Monday" },
   { value: 2, label: "Tue", full: "Tuesday" },
@@ -70,6 +91,157 @@ const WEEKDAYS = [
   { value: 6, label: "Sat", full: "Saturday" },
   { value: 7, label: "Sun", full: "Sunday" }
 ];
+
+const CATEGORY_COLORS = ["#9589ff", "#68c9a3", "#75a9ed", "#d8ad6d", "#d18bc0", "#65c6d5"];
+
+function trackingRevisionForDate(revisions: HabitTrackingRevision[], date: string): HabitTrackingRevision | undefined {
+  let selected: HabitTrackingRevision | undefined;
+  for (const revision of revisions) {
+    if (revision.effectiveFrom > date) break;
+    selected = revision;
+  }
+  return selected;
+}
+
+function buildOverviewStats(rows: HabitRow[]): OverviewStats {
+  const dashboardToday = dateInTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  const periodStartByRow = (row: HabitRow) => addDays(row.todayDate, -29);
+  let consistencyExpected = 0;
+  let consistencyDone = 0;
+  let logs30 = 0;
+  const activeDates = new Set<string>();
+  const perfectDays = new Map<string, { expected: number; completed: number }>();
+  const weekdayTotals = WEEKDAYS.map((day) => ({ label: day.label, completed: 0, expected: 0, rate: 0, activity: 0 }));
+  const logCounts = new Map<string, number>();
+  const categoryCounts = new Map<string, number>();
+  const habitScores: Array<{ name: string; rate: number; completed: number; expected: number }> = [];
+  let todayDone = 0;
+  let todayExpected = 0;
+  let weeklyDone = 0;
+  let weeklyExpected = 0;
+
+  rows.forEach((row) => {
+    categoryCounts.set(row.habit.category.trim() || "Uncategorized", (categoryCounts.get(row.habit.category.trim() || "Uncategorized") ?? 0) + 1);
+    const periodStart = periodStartByRow(row);
+    const entryDates = new Map<string, typeof row.entries>();
+    row.entries.forEach((entry) => {
+      const current = entryDates.get(entry.localDate) ?? [];
+      current.push(entry);
+      entryDates.set(entry.localDate, current);
+      if (entry.localDate >= periodStart && entry.localDate <= row.todayDate) {
+        logs30 += 1;
+        activeDates.add(entry.localDate);
+        logCounts.set(entry.localDate, (logCounts.get(entry.localDate) ?? 0) + 1);
+        weekdayTotals[isoWeekday(entry.localDate) - 1].activity += 1;
+      }
+    });
+
+    if (row.scheduledToday) {
+      todayExpected += 1;
+      if (row.doneToday) todayDone += 1;
+    }
+
+    if (row.weeklyTarget) {
+      weeklyExpected += row.weeklyTarget.targetCount;
+      weeklyDone += Math.min(row.weeklyCount, row.weeklyTarget.targetCount);
+    }
+
+    let habitExpected = 0;
+    let habitCompleted = 0;
+    row.projection.dailyOccurrences.forEach((occurrence) => {
+      if (occurrence.state !== "scheduled" || occurrence.localDate < periodStart || occurrence.localDate > row.todayDate) return;
+      habitExpected += 1;
+      const entries = entryDates.get(occurrence.localDate) ?? [];
+      const revision = trackingRevisionForDate(row.trackingHistory, occurrence.localDate);
+      const completed = revision
+        ? isTargetReached(aggregateEntries(entries, revision.config), entries.length, revision.config)
+        : entries.length > 0;
+      const dayIndex = isoWeekday(occurrence.localDate) - 1;
+      weekdayTotals[dayIndex].expected += 1;
+      perfectDays.set(occurrence.localDate, {
+        expected: (perfectDays.get(occurrence.localDate)?.expected ?? 0) + 1,
+        completed: (perfectDays.get(occurrence.localDate)?.completed ?? 0) + (completed ? 1 : 0)
+      });
+      if (completed) {
+        habitCompleted += 1;
+        weekdayTotals[dayIndex].completed += 1;
+      }
+    });
+
+    row.projection.weeklyTargets.forEach((target) => {
+      if (target.state !== "active" || target.periodEnd > row.todayDate || target.periodStart < periodStart) return;
+      habitExpected += target.targetCount;
+      const sessions = row.entries.filter((entry) => entry.localDate >= target.periodStart && entry.localDate <= target.periodEnd).length;
+      habitCompleted += Math.min(sessions, target.targetCount);
+    });
+
+    consistencyExpected += habitExpected;
+    consistencyDone += habitCompleted;
+    if (habitExpected > 0) {
+      habitScores.push({
+        name: row.habit.name,
+        rate: Math.round(habitCompleted / habitExpected * 100),
+        completed: habitCompleted,
+        expected: habitExpected
+      });
+    }
+  });
+
+  weekdayTotals.forEach((day) => { day.rate = day.expected ? Math.round(day.completed / day.expected * 100) : 0; });
+
+  const heatmapStart = addDays(startOfWeek(dashboardToday, 1), -77);
+  const heatmap = Array.from({ length: 84 }, (_, index) => {
+    const date = addDays(heatmapStart, index);
+    const count = logCounts.get(date) ?? 0;
+    return { date, count, level: 0 };
+  });
+  const maxDailyLogs = Math.max(1, ...heatmap.map((day) => day.count));
+  heatmap.forEach((day) => { day.level = day.count ? Math.min(4, Math.ceil(day.count / maxDailyLogs * 4)) : 0; });
+
+  const trendStart = addDays(startOfWeek(dashboardToday, 1), -49);
+  const weeklyTrend = Array.from({ length: 8 }, (_, index) => {
+    const start = addDays(trendStart, index * 7);
+    const end = addDays(start, 6);
+    const count = [...logCounts.entries()].reduce((sum, [date, amount]) => sum + (date >= start && date <= end ? amount : 0), 0);
+    return { label: index === 7 ? "NOW" : `W-${7 - index}`, count };
+  });
+
+  const categoriesRaw = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const categories = categoriesRaw.slice(0, 5).map(([name, count], index) => ({
+    name, count, color: CATEGORY_COLORS[index % CATEGORY_COLORS.length]
+  }));
+  if (categoriesRaw.length > 5) {
+    categories.push({
+      name: "Other",
+      count: categoriesRaw.slice(5).reduce((sum, item) => sum + item[1], 0),
+      color: "#778397"
+    });
+  }
+
+  const perfectDays30 = [...perfectDays.values()].filter((day) => day.expected > 0 && day.completed === day.expected).length;
+  const bestHabit = habitScores.sort((a, b) => b.rate - a.rate || b.completed - a.completed)[0] ?? null;
+  const weeklyRate = weeklyExpected ? Math.round(weeklyDone / weeklyExpected * 100) : 0;
+  return {
+    consistencyRate: consistencyExpected ? Math.round(consistencyDone / consistencyExpected * 100) : 0,
+    consistencyDone,
+    consistencyExpected,
+    logs30,
+    activeDays30: activeDates.size,
+    perfectDays30,
+    todayDone,
+    todayExpected,
+    weeklyDone,
+    weeklyExpected,
+    weeklyRate: Math.min(100, weeklyRate),
+    heatmap,
+    heatmapTotal: heatmap.reduce((sum, day) => sum + day.count, 0),
+    weekdays: weekdayTotals,
+    categories,
+    weeklyTrend,
+    bestHabit,
+    averageLogsPerActiveDay: activeDates.size ? Number((logs30 / activeDates.size).toFixed(1)) : 0
+  };
+}
 
 export function HabitsView({ service }: Props) {
   const [tab, setTab] = useState<HabitTab>("overview");
@@ -209,7 +381,8 @@ export function HabitsView({ service }: Props) {
   const weeklyRows = useMemo(() => activeRows.filter((row) => row.weeklyTarget), [activeRows]);
   const completedToday = scheduledRows.filter((row) => row.doneToday).length;
   const todayPercent = scheduledRows.length ? Math.round(completedToday / scheduledRows.length * 100) : 0;
-  const totalLogs = activeRows.reduce((sum, row) => sum + row.entries.length, 0);
+  const overviewStats = useMemo(() => buildOverviewStats(activeRows), [activeRows]);
+  const totalLogs = overviewStats.logs30;
   const categories = useMemo(() => [...new Set(rows.map((row) => row.habit.category.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [rows]);
   const filteredRows = useMemo(() => rows.filter((row) => {
     const matchesStatus = statusFilter === "all" || row.habit.status === statusFilter;
