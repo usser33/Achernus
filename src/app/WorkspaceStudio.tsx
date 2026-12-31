@@ -563,8 +563,8 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       <main className="tw-browser-main">
         <header className="tw-browser-toolbar">
           <div className="tw-browser-navigation">
-            <button type="button" onClick={goBack} disabled={historyIndex <= 0} title="Back" aria-label="Back">‹</button>
-            <button type="button" onClick={goForward} disabled={historyIndex < 0 || historyIndex >= historyIds.length - 1} title="Forward" aria-label="Forward">›</button>
+            <button type="button" onClick={goBack} disabled={!selectedWebTab && historyIndex <= 0} title="Back" aria-label="Back">‹</button>
+            <button type="button" onClick={goForward} disabled={!selectedWebTab && (historyIndex < 0 || historyIndex >= historyIds.length - 1)} title="Forward" aria-label="Forward">›</button>
             <button type="button" onClick={() => { setAddressDraft(selectedAddress); setError(null); if (selectedWebTab) { setWebFrameError(false); setWebFrameKey((current) => current + 1); } else if (selectedId) void loadDashboards(selectedId); }} disabled={!selectedId && !selectedWebTab} title="Refresh page" aria-label="Refresh page">↻</button>
           </div>
           <form className="tw-browser-address" onSubmit={submitAddress}>
