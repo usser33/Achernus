@@ -38,6 +38,8 @@ test("Achernus Browser opens web pages as separate session tabs alongside intern
   assert.ok(app.includes('setSelectedId("");'));
   assert.match(app, /closeWebTab\(tab\.id\)/);
   assert.match(app, /normalizeAchernusWebUrl\(value\)/);
+  assert.match(app, /disabled=\{!selectedWebTab && historyIndex <= 0\}/);
+  assert.match(app, /disabled=\{!selectedWebTab && \(historyIndex < 0 \|\| historyIndex >= historyIds\.length - 1\)\}/);
 });
 
 test("Achernus Browser embeds external pages in a restricted frame with a system-browser fallback", async () => {
