@@ -91,12 +91,12 @@ test("Achernus Browser follows the compact black reference geometry and quick-ac
   assert.match(css, /grid-template-columns: 200px minmax\(0,1fr\)/);
   assert.match(css, /height:38px;[\s\S]*flex:0 0 38px/);
   assert.match(css, /max-width:636px/);
-  assert.match(css, /\\.tw-browser-web-meta \\{ display:none; \\}/);
-  assert.match(css, /\\.tw-browser-web-footnote \\{ display:none; \\}/);
+  assert.match(css, /\.tw-browser-web-meta \{ display:none; \}/);
+  assert.match(css, /\.tw-browser-web-footnote \{ display:none; \}/);
 });
 
 test("Achernus Browser keeps New Tab above the open tab list", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
   assert.ok(app.indexOf('className="tw-browser-new-tab"') < app.indexOf('aria-label="Open tabs"'));
-  assert.match(app, /setSidebarCollapsed\\(\\(value\\) => !value\\)/);
+  assert.match(app, /setSidebarCollapsed\(\(value\) => !value\)/);
 });
