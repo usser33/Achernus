@@ -189,3 +189,12 @@
   .tw-review-library-tools { flex-wrap: wrap; }
   .tw-review-deck-format { display: none; }
 }
+
+.tw-anki-card-content .anki-card-flag { display: inline-block; width: 10px; height: 14px; margin: 0 4px; vertical-align: middle; clip-path: polygon(0 0,100% 0,100% 100%,50% 78%,0 100%); }
+.tw-anki-card-content .anki-card-flag-red { background: #dc6670; }
+.tw-anki-card-content .anki-card-flag-orange { background: #e59a50; }
+.tw-anki-card-content .anki-card-flag-green { background: #69b88a; }
+.tw-anki-card-content .anki-card-flag-blue { background: #669add; }
+.tw-anki-card-content .anki-card-flag-pink { background: #d77eb9; }
+.tw-anki-card-content .anki-card-flag-turquoise { background: #55b8b5; }
+.tw-anki-card-content .anki-card-flag-purple { background: #9d81db; }
