@@ -52,6 +52,7 @@ import { getTaskCompletionSummary } from "../domain/tasks/task-completion-summar
 import { WritingRhythmService } from "../domain/writing-rhythm/WritingRhythmService";
 import type { WritingRhythmData } from "../domain/writing-rhythm/writing-rhythm.mjs";
 import { QuickLauncher } from "./QuickLauncher";
+import { CommunityFeedback } from "./CommunityFeedback";
 import { WorkspaceTelemetryBar } from "./WorkspaceTelemetryBar";
 import { SanctuaryView } from "./SanctuaryView";
 import { EntropyGardenView } from "./EntropyGardenView";
@@ -638,6 +639,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
                 <button type="button" onClick={() => { setTopbarMenu(null); setSidebarCompact((value) => !value); }}><span>☰</span><strong>{sidebarCompact ? "Expand sidebar" : "Collapse sidebar"}</strong></button>
               </div>}
             </div>
+            <CommunityFeedback />
           </div>
         </header>
 
