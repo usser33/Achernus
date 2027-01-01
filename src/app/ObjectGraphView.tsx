@@ -914,7 +914,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                     </svg>
                   </div>
                   <div className="tw-object-graph-visual-footnote">
-                    {visualFlowMap.totalImpacts} reachable dependency objects · showing {visualFlowMap.nodes.length - 1}
+                    {visualFlowMap.totalImpacts} reachable dependency objects within selected depth · showing {visualFlowMap.nodes.length - 1}
                     {visualFlowMap.hiddenCount > 0 ? ` · ${visualFlowMap.hiddenCount} omitted for readability` : ""}
                     {visualFlowMap.hasMore ? " · additional branches/depth remain" : ""}
                   </div>
