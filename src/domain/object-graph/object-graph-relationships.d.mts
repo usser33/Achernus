@@ -1,3 +1,5 @@
+import type { ObjectGraphEdge } from "./object-graph.mjs";
+
 export type ObjectGraphRelationshipCategory =
   | "structure"
   | "dependency"
@@ -6,14 +8,6 @@ export type ObjectGraphRelationshipCategory =
   | "association";
 
 export type ObjectGraphRelationshipDirection = "both" | "incoming" | "outgoing";
-
-export interface ObjectGraphRelationshipEdge {
-  id?: string;
-  source?: string;
-  target?: string;
-  type?: string;
-  relation?: string;
-}
 
 export interface ObjectGraphRelationshipFilterOptions {
   categories: ObjectGraphRelationshipCategory[];
@@ -30,7 +24,7 @@ export interface ObjectGraphRelationshipFilters {
 }
 
 export function getObjectGraphRelationshipCategory(
-  edge: ObjectGraphRelationshipEdge | string
+  edge: ObjectGraphEdge | string
 ): ObjectGraphRelationshipCategory;
 
 export function getObjectGraphRelationshipCategoryLabel(category: string): string;
@@ -38,10 +32,10 @@ export function getObjectGraphRelationshipOriginLabel(origin: string): string;
 export function getObjectGraphRelationshipLabel(relation: string): string;
 
 export function getObjectGraphRelationshipFilterOptions(
-  edges: ObjectGraphRelationshipEdge[]
+  edges: ObjectGraphEdge[]
 ): ObjectGraphRelationshipFilterOptions;
 
 export function filterObjectGraphEdges(
-  edges: ObjectGraphRelationshipEdge[],
+  edges: ObjectGraphEdge[],
   filters?: ObjectGraphRelationshipFilters | null
-): ObjectGraphRelationshipEdge[];
+): ObjectGraphEdge[];
