@@ -177,6 +177,12 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
   const [navigatorQuery, setNavigatorQuery] = useState("");
   const [crmWorkspaceData, setCrmWorkspaceData] = useState<CrmWorkspaceData>({ contacts: [], companies: [], deals: [], activities: [] });
   const [teamWorkspaceData, setTeamWorkspaceData] = useState<ProjectWorkspaceData | null>(null);
+  const [templates, setTemplates] = useState<Dashboard[]>([]);
+  const [showTemplateSave, setShowTemplateSave] = useState(false);
+  const [showTemplateLibrary, setShowTemplateLibrary] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateToApplyId, setTemplateToApplyId] = useState<string | null>(null);
+  const [insertAfterWidgetId, setInsertAfterWidgetId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [descriptionValue, setDescriptionValue] = useState("");
@@ -282,7 +288,9 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
   const draggedWidgetId = useRef<string | null>(null);
 
   const loadDashboards = async (preferredId?: string) => {
-    const rows = await dashboardService.listDashboards();
+    const [allRows, templateRows] = await Promise.all([dashboardService.listDashboards(), dashboardService.listWorkspaceTemplates()]);
+    const rows = allRows.filter((item) => !item.isTemplate);
+    setTemplates(templateRows);
     setDashboards(rows);
     const nextId = preferredId && rows.some((item) => item.id === preferredId)
       ? preferredId
@@ -313,8 +321,10 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
     let active = true;
     const refresh = async () => {
       try {
-        const rows = await dashboardService.listDashboards();
+        const [allRows, templateRows] = await Promise.all([dashboardService.listDashboards(), dashboardService.listWorkspaceTemplates()]);
         if (!active) return;
+        const rows = allRows.filter((item) => !item.isTemplate);
+        setTemplates(templateRows);
         setDashboards(rows);
         setOpenTabIds((current) => current.filter((id) => rows.some((item) => item.id === id)));
         setPinnedIds((current) => current.filter((id) => rows.some((item) => item.id === id)));
@@ -1055,10 +1065,11 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
     setRenaming(false);
   };
 
-  const addWidget = async (type: DashboardWidgetType) => {
+  const addWidget = async (type: DashboardWidgetType, afterId?: string | null) => {
     if (!selectedId) return;
-    await run(() => dashboardService.createWidget(selectedId, type), selectedId);
+    await run(() => dashboardService.createWidget(selectedId, type, true, afterId), selectedId);
     setShowCatalog(false);
+    setInsertAfterWidgetId(null);
   };
 
   const updateWidget = async (widget: DashboardWidget, patch: Record<string, unknown>) => {
@@ -1067,6 +1078,35 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
   const updateLayoutMode = (layoutMode: WorkspaceLayoutMode) => {
     if (!selectedDashboard) return;
     void run(() => dashboardService.updateDashboard(selectedDashboard.id, { layoutMode }), selectedDashboard.id);
+  };
+
+  const saveCurrentAsTemplate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedDashboard || !templateName.trim()) return;
+    try {
+      await dashboardService.createWorkspaceTemplate(selectedDashboard.id, templateName);
+      setTemplateName("");
+      setShowTemplateSave(false);
+      await loadDashboards(selectedDashboard.id);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save this workspace template."); }
+  };
+
+  const applySelectedTemplate = async () => {
+    if (!templateToApplyId || !selectedDashboard) return;
+    try {
+      await dashboardService.applyWorkspaceTemplate(templateToApplyId, selectedDashboard.id);
+      setTemplateToApplyId(null);
+      setShowTemplateLibrary(false);
+      await loadDashboards(selectedDashboard.id);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not apply this workspace template."); }
+  };
+
+  const removeSavedTemplate = async (templateId: string) => {
+    try {
+      await dashboardService.deleteWorkspaceTemplate(templateId);
+      setTemplates(await dashboardService.listWorkspaceTemplates());
+      if (templateToApplyId === templateId) setTemplateToApplyId(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not delete this template."); }
   };
 
   const moveWidget = async (widgetId: string, direction: -1 | 1) => {
@@ -1105,7 +1145,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
     try {
       const oldId = selectedDashboard.id;
       await dashboardService.deleteDashboard(oldId);
-      const rows = await dashboardService.listDashboards();
+      const rows = (await dashboardService.listDashboards()).filter((item) => !item.isTemplate);
       setDashboards(rows);
       if (browserMode) {
         const tabIndex = openTabIds.indexOf(oldId);
@@ -1168,6 +1208,8 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
           {pageActive && <>
             <button type="button" className={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "is-pinned" : ""} onClick={() => selectedDashboard && togglePin(selectedDashboard.id)} title={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"} aria-label={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"}>{selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "★" : "☆"}</button>
             <button type="button" onClick={() => void duplicateCurrent()} title="Duplicate page" aria-label="Duplicate page">▣</button>
+            <button type="button" onClick={() => { setTemplateName(`${selectedDashboard?.name ?? "Workspace"} template`); setShowTemplateSave((value) => !value); }} title="Save as reusable template" aria-label="Save as reusable template">◇+</button>
+            <button type="button" className={showTemplateLibrary ? "is-active" : ""} onClick={() => setShowTemplateLibrary((value) => !value)} title="Template library" aria-label="Template library">▤</button>
             <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setDescriptionValue(selectedDashboard?.description ?? ""); setRenaming((value) => !value); }} title="Page settings" aria-label="Page settings">Aa</button>
             <button type="button" className="is-primary" onClick={() => { setShowCatalog((value) => !value); setEditingLayout(true); }}>＋ Block</button>
             <button type="button" className={editingLayout ? "is-active" : ""} onClick={() => { setEditingLayout((value) => !value); setShowCatalog(false); }}>{editingLayout ? "✓ Done" : "Edit"}</button>
@@ -1354,6 +1396,10 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
                 ? "Official X embed. Only public posts and public profiles are supported; protected accounts cannot be embedded."
                 : "Some websites prevent embedded viewing. External pages are isolated from Achernus workspace data."}</div>
           </section>}
+          {showTemplateSave && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveCurrentAsTemplate(event); }}>
+            <label>TEMPLATE NAME<input value={templateName} onChange={(event) => setTemplateName(event.target.value)} maxLength={80} autoFocus placeholder="e.g. Executive workspace"/></label>
+            <button type="submit" disabled={!templateName.trim()}>Save template</button><button type="button" onClick={() => setShowTemplateSave(false)}>Cancel</button>
+          </form>}
           {renaming && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveRename(event); }}>
             <label>PAGE NAME<input value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label>
             <label>DESCRIPTION<textarea value={descriptionValue} onChange={(event) => setDescriptionValue(event.target.value)} maxLength={240} rows={2} placeholder="What is this page for?"/></label>
@@ -1363,6 +1409,13 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
             <span>Delete <strong>{selectedDashboard.name}</strong> and its page blocks? Tasks and projects will not be affected.</span>
             <button type="button" onClick={() => void deleteCurrent()}>Confirm delete</button><button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
           </div>}
+          {showTemplateLibrary && selectedDashboard && <section className="tw-studio-catalog tw-panel tw-browser-template-library">
+            <div className="tw-panel-heading"><div><h2>Reusable workspace templates</h2><p>Apply a composition to this page. Its native company, project, team or contact binding stays unchanged.</p></div><button className="tw-icon-button" onClick={() => { setShowTemplateLibrary(false); setTemplateToApplyId(null); }} aria-label="Close template library">×</button></div>
+            {templates.filter((item) => (item.templatePageKind ?? "general") === (selectedDashboard.pageKind ?? "general")).length
+              ? <div className="tw-studio-template-list">{templates.filter((item) => (item.templatePageKind ?? "general") === (selectedDashboard.pageKind ?? "general")).map((template) => <article key={template.id}><div><strong>{template.name}</strong><small>{(template.templatePageKind ?? "general").toUpperCase()} · {template.description || "Saved page composition"}</small></div><button type="button" onClick={() => setTemplateToApplyId(template.id)}>Use template</button><button type="button" className="is-danger" onClick={() => void removeSavedTemplate(template.id)} aria-label={`Delete ${template.name}`}>×</button></article>)}</div>
+              : <div className="tw-empty-inline">No templates for this workspace type yet.</div>}
+            {templateToApplyId && <div className="tw-studio-template-confirm"><span>This replaces the page's current blocks and layout. Linked Achernus records are not changed.</span><button type="button" onClick={() => void applySelectedTemplate()}>Replace page layout</button><button type="button" onClick={() => setTemplateToApplyId(null)}>Cancel</button></div>}
+          </section>}
           {showCatalog && selectedDashboard && <section className="tw-studio-catalog tw-panel tw-browser-catalog">
             <div className="tw-panel-heading"><div><h2>Page block library</h2><p>Combine native Achernus widgets with freeform content blocks.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close block library">×</button></div>
             <div className="tw-studio-catalog-grid">{availableWidgetCatalog.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add block</em></button>)}</div>
@@ -1566,17 +1619,21 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
         </div>
         <div className="tw-studio-dashboard-actions">
           <button className="tw-small-button" onClick={() => setShowCreate((value) => !value)}>＋ New dashboard</button>
+          <button className="tw-small-button" onClick={() => { setTemplateName(`${selectedDashboard?.name ?? "Workspace"} template`); setShowTemplateSave((value) => !value); }} disabled={!selectedDashboard}>Save template</button>
+          <button className={`tw-small-button ${showTemplateLibrary ? "is-active" : ""}`} onClick={() => setShowTemplateLibrary((value) => !value)}>Templates</button>
           <button className="tw-small-button" onClick={() => void duplicateCurrent()} disabled={!selectedDashboard}>Duplicate</button>
           <button className="tw-small-button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setRenaming((value) => !value); }} disabled={!selectedDashboard}>Rename</button>
           <button className="tw-small-button is-danger" onClick={() => setConfirmDelete((value) => !value)} disabled={dashboards.length <= 1}>Delete</button>
         </div>
       </section>
 
+      {showTemplateSave && selectedDashboard && <form className="tw-studio-inline-form tw-studio-template-save" onSubmit={(event) => { void saveCurrentAsTemplate(event); }}><label className="tw-field-label">Reusable template name<input className="tw-field-input" value={templateName} onChange={(event) => setTemplateName(event.target.value)} maxLength={80} autoFocus placeholder="e.g. Product team workspace"/></label><button className="tw-primary-button" type="submit" disabled={!templateName.trim()}>Save template</button><button type="button" className="tw-secondary-button" onClick={() => setShowTemplateSave(false)}>Cancel</button></form>}
       {showCreate && <form className="tw-studio-inline-form" onSubmit={(event) => { void createDashboard(event); }}><label className="tw-field-label">New dashboard name<input className="tw-field-input" value={newDashboardName} onChange={(event) => setNewDashboardName(event.target.value)} placeholder="e.g. Personal productivity" maxLength={80} autoFocus /></label><button className="tw-primary-button" type="submit" disabled={!newDashboardName.trim()}>Create dashboard</button><button type="button" className="tw-secondary-button" onClick={() => setShowCreate(false)}>Cancel</button></form>}
       {renaming && selectedDashboard && <form className="tw-studio-inline-form" onSubmit={(event) => { void saveRename(event); }}><label className="tw-field-label">Dashboard name<input className="tw-field-input" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label><button className="tw-primary-button" type="submit" disabled={!renameValue.trim()}>Save name</button><button type="button" className="tw-secondary-button" onClick={() => setRenaming(false)}>Cancel</button></form>}
       {confirmDelete && selectedDashboard && <div className="tw-studio-confirm"><span>Delete <strong>{selectedDashboard.name}</strong> and its widgets? Tasks and projects will not be affected.</span><button className="tw-danger-button" onClick={() => void deleteCurrent()}>Confirm delete</button><button className="tw-secondary-button" onClick={() => setConfirmDelete(false)}>Cancel</button></div>}
 
       {editingLayout && selectedDashboard && <WorkspaceLayoutPicker mode={selectedDashboard.layoutMode ?? "freeform"} onChange={updateLayoutMode} />}
+      {showTemplateLibrary && selectedDashboard && <section className="tw-studio-catalog tw-panel tw-browser-template-library"><div className="tw-panel-heading"><div><h2>Reusable templates</h2><p>Apply a composition while keeping this page's native entity binding.</p></div><button className="tw-icon-button" onClick={() => { setShowTemplateLibrary(false); setTemplateToApplyId(null); }} aria-label="Close templates">×</button></div>{templates.filter((item) => (item.templatePageKind ?? "general") === (selectedDashboard.pageKind ?? "general")).length ? <div className="tw-studio-template-list">{templates.filter((item) => (item.templatePageKind ?? "general") === (selectedDashboard.pageKind ?? "general")).map((template) => <article key={template.id}><div><strong>{template.name}</strong><small>{(template.templatePageKind ?? "general").toUpperCase()} · {template.description || "Saved page composition"}</small></div><button type="button" onClick={() => setTemplateToApplyId(template.id)}>Use template</button><button type="button" className="is-danger" onClick={() => void removeSavedTemplate(template.id)} aria-label={`Delete ${template.name}`}>×</button></article>)}</div> : <div className="tw-empty-inline">No templates for this workspace type yet.</div>}{templateToApplyId && <div className="tw-studio-template-confirm"><span>This replaces the current page blocks and layout, not its linked records.</span><button type="button" onClick={() => void applySelectedTemplate()}>Replace page layout</button><button type="button" onClick={() => setTemplateToApplyId(null)}>Cancel</button></div>}</section>}
       {showCatalog && <section className="tw-studio-catalog tw-panel"><div className="tw-panel-heading"><div><h2>Widget library</h2><p>Add reusable components to this dashboard.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close widget library">×</button></div><div className="tw-studio-catalog-grid">{availableWidgetCatalog.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add widget</em></button>)}</div></section>}
 
       {loading ? <div className="tw-empty-inline">Loading dashboards…</div> : !selectedDashboard ? <div className="tw-studio-empty"><h2>No dashboard available</h2><p>Create a dashboard to start building your workspace.</p><button className="tw-primary-button" onClick={() => setShowCreate(true)}>Create dashboard</button></div> : widgets.length === 0 ? <div className="tw-studio-empty"><div className="tw-studio-empty-mark">▦</div><h2>Your dashboard is empty</h2><p>Add widgets to turn this space into your personal operations center.</p><button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse widgets</button></div> : <div className={`tw-studio-grid layout-${selectedDashboard.layoutMode ?? "freeform"} ${editingLayout ? "is-editing" : ""}`}>
