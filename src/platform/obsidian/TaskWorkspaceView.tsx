@@ -16,7 +16,7 @@ import { DataHealthService } from "../../domain/health/DataHealthService";
 import { CrmService } from "../../domain/crm/CrmService";
 import { GlobalGoalsService } from "../../domain/goals/GlobalGoalsService";
 import { HabitService } from "../../domain/habits/HabitService";
-import { ReviewService } from "../../domain/review/ReviewService";
+import type { ReviewService } from "../../domain/review/ReviewService";
 import type { AppearanceSettings } from "../../domain/appearance/appearance-settings.mjs";
 import type { WorkspaceSkinId } from "../../domain/skins/skin-registry.mjs";
 import { WritingRhythmService } from "../../domain/writing-rhythm/WritingRhythmService";
