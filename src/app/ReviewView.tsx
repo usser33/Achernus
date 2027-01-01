@@ -5,7 +5,7 @@ import type { ReviewService } from "../domain/review/ReviewService";
 import type { AnkiImportService, AnkiImportSummary } from "../domain/review/AnkiImportService";
 import { AnkiCardRenderer } from "./review/AnkiCardRenderer";
 import { formatReviewInterval } from "../domain/review/spaced-repetition.mjs";
-import { buildReviewLibraryDeckOptions, projectReviewLibrary } from "../domain/review/review-library-table.mjs";
+import { buildReviewLibraryDeckOptions, projectReviewLibrary, filterReviewLibraryCards, sortReviewLibraryCards } from "../domain/review/review-library-table.mjs";
 import { extractAnkiPlainText } from "../domain/review/anki-template-renderer.mjs";
 
 type ReviewTab = "today" | "library" | "insights";
@@ -46,6 +46,14 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const [sessionReviewed, setSessionReviewed] = useState(0);
   const [decks, setDecks] = useState<ReviewDeck[]>([]);
   const [selectedLibraryDeck, setSelectedLibraryDeck] = useState("all");
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [librarySort, setLibrarySort] = useState("due");
+  const [librarySortDirection, setLibrarySortDirection] = useState<"asc" | "desc">("asc");
+  const [libraryVisibleColumns, setLibraryVisibleColumns] = useState<string[] | null>(null);
+  const [libraryColumnsOpen, setLibraryColumnsOpen] = useState(false);
+  const [selectedLibraryCards, setSelectedLibraryCards] = useState<string[]>([]);
+  const [previewLibraryCardId, setPreviewLibraryCardId] = useState<string | null>(null);
+
   const [mediaFiles, setMediaFiles] = useState<ReviewMediaFile[]>([]);
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
   const [importPreview, setImportPreview] = useState<AnkiImportPreview | null>(null);
@@ -123,6 +131,58 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     }
   };
 
+
+  const toggleLibraryColumn = (key: string) => {
+    const current = libraryVisibleColumns ?? defaultLibraryColumnKeys;
+    const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
+    setLibraryVisibleColumns(next.includes("card") ? next : ["card", ...next]);
+  };
+
+  const toggleLibraryCard = (cardId: string) => {
+    setSelectedLibraryCards((current) =>
+      current.includes(cardId) ? current.filter((id) => id !== cardId) : [...current, cardId]
+    );
+  };
+
+  const toggleAllLibraryCards = () => {
+    setSelectedLibraryCards((current) => allVisibleLibraryCardsSelected
+      ? current.filter((id) => !librarySortedCards.some((card) => card.id === id))
+      : [...new Set([...current, ...librarySortedCards.map((card) => card.id)])]
+    );
+  };
+
+  const bulkSetLibrarySuspended = async (suspended: boolean) => {
+    if (!selectedLibraryCards.length) return;
+    try {
+      await service.setCardsSuspended(selectedLibraryCards, suspended);
+      setSelectedLibraryCards([]);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The selected cards could not be updated.");
+    }
+  };
+
+  const bulkDeleteLibraryCards = async () => {
+    if (!selectedLibraryCards.length) return;
+    if (!window.confirm("Delete " + selectedLibraryCards.length + " selected cards and their review history?")) return;
+    try {
+      await service.deleteCards(selectedLibraryCards);
+      setSelectedLibraryCards([]);
+      setPreviewLibraryCardId(null);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The selected cards could not be deleted.");
+    }
+  };
+
+  const sortLibraryBy = (key: string) => {
+    if (librarySort === key) setLibrarySortDirection((direction) => direction === "asc" ? "desc" : "asc");
+    else {
+      setLibrarySort(key);
+      setLibrarySortDirection(key === "due" || key === "lastReview" || key === "reps" || key === "lapses" ? "desc" : "asc");
+    }
+  };
+
   const deleteAnkiDeck = async (deck: ReviewDeck) => {
     if (!window.confirm(`Remove “${deck.name}” and its imported cards and media from Achernus?`)) return;
     try {
@@ -151,6 +211,44 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     ? decks.find((deck) => selectedLibraryDeck.startsWith(deck.id + "::")) ?? null
     : null;
   const hasNativeLibraryCards = cards.some((card) => !card.anki && !card.sourceDeckId);
+  const librarySearchResults = useMemo(
+    () => filterReviewLibraryCards(libraryProjection.cards, librarySearch, now),
+    [libraryProjection.cards, librarySearch, now]
+  );
+  const librarySortedCards = useMemo(
+    () => sortReviewLibraryCards(librarySearchResults, librarySort, librarySortDirection),
+    [librarySearchResults, librarySort, librarySortDirection]
+  );
+  const defaultLibraryColumnKeys = [
+    "card", "deck", "status",
+    ...libraryProjection.fieldNames.map((field) => "field:" + field),
+    ...(libraryProjection.hasNativeCards ? ["question", "answer"] : []),
+    "tags", "due", "reps"
+  ];
+  const libraryColumnOptions = [
+    { key: "card", label: "Card", group: "Identity" },
+    { key: "deck", label: "Deck", group: "Identity" },
+    { key: "status", label: "Status", group: "Review" },
+    ...libraryProjection.fieldNames.map((field) => ({ key: "field:" + field, label: field, group: "Anki fields" })),
+    ...(libraryProjection.hasNativeCards ? [
+      { key: "question", label: "Question", group: "Achernus fields" },
+      { key: "answer", label: "Answer", group: "Achernus fields" }
+    ] : []),
+    { key: "tags", label: "Tags", group: "Review" },
+    { key: "due", label: "Due", group: "Review" },
+    { key: "reps", label: "Reviews", group: "Review" },
+    { key: "lastReview", label: "Last review", group: "Review" },
+    { key: "lapses", label: "Lapses", group: "Review" }
+  ];
+  const visibleLibraryColumnKeys = (libraryVisibleColumns ?? defaultLibraryColumnKeys)
+    .filter((key) => libraryColumnOptions.some((option) => option.key === key));
+  const selectedPreviewCard = previewLibraryCardId
+    ? cards.find((card) => card.id === previewLibraryCardId) ?? null
+    : null;
+  const allVisibleLibraryCardsSelected = librarySortedCards.length > 0 &&
+    librarySortedCards.every((card) => selectedLibraryCards.includes(card.id));
+  const selectedLibraryCardCount = selectedLibraryCards.length;
+
   const dueCount = cards.filter((card) => (card.state === "learning" || card.state === "review") && card.dueAt <= now).length;
   const newCount = cards.filter((card) => card.state === "new").length;
   const learningCount = cards.filter((card) => card.state === "learning").length;
@@ -338,53 +436,106 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
         </div> : <div className="tw-review-session-complete"><span>✦</span><h2>Session complete</h2><p>You have cleared your current review queue.</p><button type="button" className="tw-primary-button" onClick={() => setStudyMode(false)}>Back to Review</button></div>}
       </section>}
 
+      
       {tab === "library" && <section className="tw-review-library">
         <div className="tw-review-section-heading tw-review-library-heading">
-          <div><span>YOUR KNOWLEDGE BASE</span><h2>Card library</h2><small>{libraryProjection.cards.length.toLocaleString()} cards · {libraryProjection.fieldNames.length} Anki fields</small></div>
+          <div><span>YOUR KNOWLEDGE BASE</span><h2>Card library</h2><small>{librarySortedCards.length.toLocaleString()} of {libraryProjection.cards.length.toLocaleString()} cards · {libraryProjection.fieldNames.length} Anki fields</small></div>
           <div className="tw-review-library-tools"><button type="button" className="tw-secondary-button" onClick={() => importInputRef.current?.click()}>↥ Import .apkg</button><button type="button" className="tw-secondary-button" onClick={beginCreate}>＋ Add card</button></div>
         </div>
+
+        <div className="tw-review-browser-toolbar">
+          <label className="tw-review-browser-search">
+            <span>SEARCH CARDS</span>
+            <input value={librarySearch} onChange={(event) => { setLibrarySearch(event.target.value); setSelectedLibraryCards([]); }} placeholder="Search text or try is:new, tag:biology, deck:science…" />
+          </label>
+          <button type="button" className={`tw-secondary-button tw-review-columns-toggle ${libraryColumnsOpen ? "is-active" : ""}`} onClick={() => setLibraryColumnsOpen((open) => !open)}>Columns <span>▤</span></button>
+        </div>
+        <div className="tw-review-browser-hints"><span>QUERY</span><code>is:new</code><code>tag:biology</code><code>deck:science</code><code>field:Front=cell</code><code>prop:reps&gt;10</code><button type="button" onClick={() => { setLibrarySearch(""); setSelectedLibraryCards([]); }}>Clear search</button></div>
+
+        {libraryColumnsOpen && <section className="tw-review-columns-panel">
+          <div className="tw-review-columns-panel-head"><strong>VISIBLE COLUMNS</strong><button type="button" onClick={() => setLibraryVisibleColumns(defaultLibraryColumnKeys)}>Reset</button></div>
+          <div className="tw-review-columns-options">
+            {libraryColumnOptions.map((option) => <label key={option.key}><input type="checkbox" checked={visibleLibraryColumnKeys.includes(option.key)} disabled={option.key === "card"} onChange={() => toggleLibraryColumn(option.key)} /><span>{option.label}</span><small>{option.group}</small></label>)}
+          </div>
+        </section>}
+
         <div className="tw-review-library-filterbar">
-          <label className="tw-review-library-filter"><span>DECK VIEW</span><select value={selectedLibraryDeck} onChange={(event) => setSelectedLibraryDeck(event.target.value)}>
+          <label className="tw-review-library-filter"><span>DECK VIEW</span><select value={selectedLibraryDeck} onChange={(event) => { setSelectedLibraryDeck(event.target.value); setSelectedLibraryCards([]); }}>
             <option value="all">All decks · {cards.length}</option>
             {hasNativeLibraryCards && <option value="native">Achernus cards · {cards.filter((card) => !card.anki && !card.sourceDeckId).length}</option>}
             {libraryDeckOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select></label>
-          <div className="tw-review-library-filter-meta"><span>{libraryProjection.cards.length.toLocaleString()} rows</span>{selectedLibraryPackage && <button type="button" className="tw-review-deck-remove" onClick={() => { void deleteAnkiDeck(selectedLibraryPackage); }}>Remove imported deck</button>}</div>
+          <div className="tw-review-library-filter-meta"><span>{librarySortedCards.length.toLocaleString()} results</span>{selectedLibraryPackage && <button type="button" className="tw-review-deck-remove" onClick={() => { void deleteAnkiDeck(selectedLibraryPackage); }}>Remove imported deck</button>}</div>
         </div>
-        {libraryProjection.cards.length ? <div className="tw-review-table-wrap">
+
+        {selectedLibraryCardCount > 0 && <div className="tw-review-bulk-toolbar">
+          <strong>{selectedLibraryCardCount} selected</strong>
+          <button type="button" onClick={() => { void bulkSetLibrarySuspended(true); }}>Suspend</button>
+          <button type="button" onClick={() => { void bulkSetLibrarySuspended(false); }}>Resume</button>
+          <button type="button" className="is-danger" onClick={() => { void bulkDeleteLibraryCards(); }}>Delete</button>
+          <button type="button" className="is-clear" onClick={() => setSelectedLibraryCards([])}>Clear selection</button>
+        </div>}
+
+        {librarySortedCards.length ? <div className="tw-review-table-wrap">
           <table className="tw-review-data-table">
             <thead><tr>
-              <th>Card</th><th>Deck</th><th>Status</th>
-              {libraryProjection.fieldNames.map((field) => <th key={field}>{field}</th>)}
-              {libraryProjection.hasNativeCards && <><th>Question</th><th>Answer</th></>}
-              <th>Tags</th><th>Schedule</th><th>Actions</th>
+              <th className="tw-review-table-select"><input type="checkbox" aria-label="Select all visible cards" checked={allVisibleLibraryCardsSelected} onChange={toggleAllLibraryCards} /></th>
+              {visibleLibraryColumnKeys.map((key) => {
+                const option = libraryColumnOptions.find((item) => item.key === key);
+                const sortable = key === "card" || key === "deck" || key === "status" || key.startsWith("field:") || ["tags","due","reps","lapses","lastReview"].includes(key);
+                return <th key={key}><button type="button" disabled={!sortable} onClick={() => sortLibraryBy(key)}>{option?.label ?? key}{librarySort === key ? (librarySortDirection === "asc" ? " ↑" : " ↓") : ""}</button></th>;
+              })}
+              <th>Actions</th>
             </tr></thead>
-            <tbody>{libraryProjection.cards.map((card) => {
+            <tbody>{librarySortedCards.map((card) => {
               const sourceDeck = card.sourceDeckId ?? card.anki?.deckId;
               const sourcePackage = sourceDeck ? decks.find((deck) => deck.id === sourceDeck) : null;
               const noteType = sourcePackage?.noteTypes.find((item) => item.id === card.anki?.noteTypeId);
               const nativeCard = !card.anki && !card.sourceDeckId;
               const dueLabel = card.state === "new" ? "New" : card.state === "suspended" ? "Paused" : new Date(card.dueAt).toLocaleDateString();
-              return <tr key={card.id}>
-                <td className="tw-review-table-card"><strong>{card.anki?.templateName || card.title}</strong><small>{card.anki ? noteType?.name ?? "Anki note" : "Achernus card"}</small></td>
-                <td className="tw-review-table-deck">{card.anki?.sourceDeckName ?? "Achernus"}</td>
-                <td><span className={`tw-review-state state-${card.state}`}>{stateLabel(card.state)}</span></td>
-                {libraryProjection.fieldNames.map((field) => {
+              const cellContent = (key: string) => {
+                if (key === "card") return <div className="tw-review-table-card"><button type="button" onClick={() => setPreviewLibraryCardId(card.id)}>{card.anki?.templateName || card.title}</button><small>{card.anki ? noteType?.name ?? "Anki note" : "Achernus card"}</small></div>;
+                if (key === "deck") return <span className="tw-review-table-deck">{card.anki?.sourceDeckName ?? "Achernus"}</span>;
+                if (key === "status") return <span className={`tw-review-state state-${card.state}`}>{stateLabel(card.state)}</span>;
+                if (key.startsWith("field:")) {
+                  const field = key.slice(6);
                   const value = card.anki?.fields[field] ?? "";
                   const display = formatReviewLibraryFieldPreview(value);
-                  return <td key={field}><div className="tw-review-table-field" title={formatReviewLibraryFieldPreview(value, 5000)}>{nativeCard ? "—" : display || "—"}</div></td>;
-                })}
-                {libraryProjection.hasNativeCards && <><td><div className="tw-review-table-field" title={nativeCard ? card.prompt : ""}>{nativeCard ? card.prompt : "—"}</div></td><td><div className="tw-review-table-field" title={nativeCard ? card.answer : ""}>{nativeCard ? card.answer : "—"}</div></td></>}
-                <td><div className="tw-review-table-tags">{card.tags.map((tag) => <span key={card.id + "-" + tag}>{tag}</span>)}</div></td>
-                <td className="tw-review-table-schedule"><strong>{dueLabel}</strong><small>{card.repetitions} reps</small></td>
+                  return <div className="tw-review-table-field" title={formatReviewLibraryFieldPreview(value, 5000)}>{nativeCard ? "—" : display || "—"}</div>;
+                }
+                if (key === "question") return <div className="tw-review-table-field" title={nativeCard ? card.prompt : ""}>{nativeCard ? card.prompt : "—"}</div>;
+                if (key === "answer") return <div className="tw-review-table-field" title={nativeCard ? card.answer : ""}>{nativeCard ? card.answer : "—"}</div>;
+                if (key === "tags") return <div className="tw-review-table-tags">{card.tags.map((tag) => <span key={card.id + "-" + tag}>{tag}</span>)}</div>;
+                if (key === "due") return <div className="tw-review-table-schedule"><strong>{dueLabel}</strong><small>{card.repetitions} reviews</small></div>;
+                if (key === "reps") return String(card.repetitions);
+                if (key === "lastReview") return card.lastReviewedAt ? new Date(card.lastReviewedAt).toLocaleDateString() : "—";
+                if (key === "lapses") return String(card.lapses);
+                return "—";
+              };
+              return <tr key={card.id} className={selectedLibraryCards.includes(card.id) ? "is-selected" : ""}>
+                <td className="tw-review-table-select"><input type="checkbox" aria-label={"Select " + card.title} checked={selectedLibraryCards.includes(card.id)} onChange={() => toggleLibraryCard(card.id)} /></td>
+                {visibleLibraryColumnKeys.map((key) => <td key={key}>{cellContent(key)}</td>)}
                 <td><div className="tw-review-library-actions"><button type="button" onClick={() => beginEdit(card)}>Edit</button><button type="button" onClick={() => { void toggleSuspended(card); }}>{card.state === "suspended" ? "Resume" : "Suspend"}</button><button type="button" className="is-danger" onClick={() => { void deleteCard(card); }}>Delete</button></div></td>
               </tr>;
             })}</tbody>
           </table>
-        </div> : <div className="tw-review-empty"><span>✧</span><h3>{selectedLibraryDeck === "all" ? "Your library is waiting." : "This deck is empty."}</h3><p>{selectedLibraryDeck === "all" ? "Import an Anki deck or create your first Achernus card." : "Choose another deck or import cards into this workspace."}</p><button type="button" className="tw-primary-button" onClick={() => selectedLibraryDeck === "all" ? beginCreate() : setSelectedLibraryDeck("all")}>{selectedLibraryDeck === "all" ? "Create first card" : "Show all decks"}</button></div>}
+        </div> : <div className="tw-review-empty"><span>✧</span><h3>{libraryProjection.cards.length === 0 ? (selectedLibraryDeck === "all" ? "Your library is waiting." : "This deck is empty.") : "No cards match your search."}</h3><p>{libraryProjection.cards.length === 0 ? (selectedLibraryDeck === "all" ? "Import an Anki deck or create your first Achernus card." : "Choose another deck or import cards into this workspace.") : "Try a shorter search or remove one of the query operators."}</p><button type="button" className="tw-primary-button" onClick={() => { setLibrarySearch(""); setSelectedLibraryDeck("all"); }}>{libraryProjection.cards.length === 0 && selectedLibraryDeck === "all" ? "Clear search" : "Show all cards"}</button></div>}
       </section>}
 
-      {tab === "insights" && <section className="tw-review-insights">
+
+      {selectedPreviewCard && <div className="tw-review-preview-overlay" role="presentation" onClick={() => setPreviewLibraryCardId(null)}>
+        <section className="tw-review-preview-dialog" role="dialog" aria-modal="true" aria-label="Card details" onClick={(event) => event.stopPropagation()}>
+          <header><div><span>CARD INSPECTOR</span><h2>{selectedPreviewCard.title}</h2><small>{selectedPreviewCard.anki?.sourceDeckName ?? "Achernus"} · {selectedPreviewCard.anki?.templateName ?? "Native card"}</small></div><button type="button" aria-label="Close preview" onClick={() => setPreviewLibraryCardId(null)}>×</button></header>
+          <div className="tw-review-preview-meta"><span className={`tw-review-state state-${selectedPreviewCard.state}`}>{stateLabel(selectedPreviewCard.state)}</span><span>{selectedPreviewCard.repetitions} reviews</span><span>{selectedPreviewCard.lapses} lapses</span><span>Due: {selectedPreviewCard.state === "new" ? "New" : selectedPreviewCard.state === "suspended" ? "Paused" : new Date(selectedPreviewCard.dueAt).toLocaleString()}</span></div>
+          {selectedPreviewCard.anki ? <div className="tw-review-preview-fields">
+            {Object.entries(selectedPreviewCard.anki.fields).map(([field, value]) => <article key={field}><span>{field}</span><p>{formatReviewLibraryFieldPreview(value, 10000) || "—"}</p></article>)}
+          </div> : <div className="tw-review-preview-fields"><article><span>Question</span><p>{selectedPreviewCard.prompt}</p></article><article><span>Answer</span><p>{selectedPreviewCard.answer}</p></article></div>}
+          <div className="tw-review-preview-tags">{selectedPreviewCard.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
+          <footer><button type="button" className="tw-secondary-button" onClick={() => { beginEdit(selectedPreviewCard); setPreviewLibraryCardId(null); }}>Edit card</button><button type="button" className="tw-primary-button" onClick={() => { void toggleSuspended(selectedPreviewCard); setPreviewLibraryCardId(null); }}>{selectedPreviewCard.state === "suspended" ? "Resume" : "Suspend"}</button></footer>
+        </section>
+      </div>}
+
+{tab === "insights" && <section className="tw-review-insights">
         <div className="tw-review-section-heading"><div><span>MEMORY PERFORMANCE</span><h2>Insights</h2></div><span className="tw-review-window">LAST 30 DAYS</span></div>
         <div className="tw-review-insight-grid"><div><span>RETENTION RATE</span><strong>{retention}%</strong><small>Hard, Good + Easy ratings</small></div><div><span>TOTAL REVIEWS</span><strong>{recentLogs.length}</strong><small>Recorded in the last 30 days</small></div><div><span>ACTIVE LIBRARY</span><strong>{cards.filter((card) => card.state !== "suspended").length}</strong><small>Cards not suspended</small></div></div>
         <div className="tw-review-history"><div className="tw-review-history-heading">RECENT ACTIVITY <span>{logs.length} records</span></div>{logs.slice(0, 12).map((log) => {
