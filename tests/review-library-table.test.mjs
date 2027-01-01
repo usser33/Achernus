@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildReviewLibraryDeckOptions, projectReviewLibrary } from "../src/domain/review/review-library-table.mjs";
+
+const decks = [
+  {
+    id: "anki-science",
+    name: "Science",
+    deckNames: ["Science", "Science::Biology", "Science::Chemistry"],
+    noteTypes: [
+      { id: "basic", name: "Basic", fields: ["Front", "Back"] },
+      { id: "cloze", name: "Cloze", fields: ["Text", "Extra"] }
+    ]
+  },
+  {
+    id: "anki-history",
+    name: "History",
+    deckNames: ["History"],
+    noteTypes: [{ id: "basic-history", name: "Basic", fields: ["Question", "Answer", "Source"] }]
+  }
+];
+
+const cards = [
+  {
+    id: "card-1", title: "Basic · Forward", sourceDeckId: "anki-science",
+    anki: { deckId: "anki-science", sourceDeckName: "Science::Biology", noteTypeId: "basic", fields: { Front: "Cell", Back: "Basic unit" } }
+  },
+  {
+    id: "card-2", title: "Cloze · Cloze", sourceDeckId: "anki-science",
+    anki: { deckId: "anki-science", sourceDeckName: "Science::Chemistry", noteTypeId: "cloze", fields: { Text: "Water {{c1::H2O}}", Extra: "Formula" } }
+  },
+  {
+    id: "card-3", title: "History · Forward", sourceDeckId: "anki-history",
+    anki: { deckId: "anki-history", sourceDeckName: "History", noteTypeId: "basic-history", fields: { Question: "When?", Answer: "1492", Source: "Archive" } }
+  },
+  {
+    id: "native-1", title: "Native card", prompt: "What is a project?", answer: "A coordinated effort", tags: []
+  }
+];
+
+test("builds one selectable option per imported Anki deck, including subdecks", () => {
+  const options = buildReviewLibraryDeckOptions(decks);
+  assert.deepEqual(options.map((option) => option.value), [
+    "anki-science::Science",
+    "anki-science::Science::Biology",
+    "anki-science::Science::Chemistry",
+    "anki-history::History"
+  ]);
+  assert.equal(options[1].label, "Science / Biology");
+});
+
+test("shows all cards and derives a union of fields for All decks", () => {
+  const result = projectReviewLibrary(cards, decks, "all");
+  assert.equal(result.cards.length, 4);
+  assert.deepEqual(result.fieldNames, ["Front", "Back", "Text", "Extra", "Question", "Answer", "Source"]);
+  assert.equal(result.hasNativeCards, true);
+});
+
+test("filters to one subdeck and only exposes its note fields", () => {
+  const result = projectReviewLibrary(cards, decks, "anki-science::Science::Biology");
+  assert.deepEqual(result.cards.map((card) => card.id), ["card-1"]);
+  assert.deepEqual(result.fieldNames, ["Front", "Back"]);
+  assert.equal(result.hasNativeCards, false);
+  assert.equal(result.selectedDeckName, "Science::Biology");
+});
+
+test("supports a native Achernus-only library view", () => {
+  const result = projectReviewLibrary(cards, decks, "native");
+  assert.deepEqual(result.cards.map((card) => card.id), ["native-1"]);
+  assert.deepEqual(result.fieldNames, []);
+  assert.equal(result.hasNativeCards, true);
+});
