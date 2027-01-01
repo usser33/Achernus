@@ -190,3 +190,130 @@
 .tw-object-graph-connection > i.is-crm-company { background: #b98ebf; }
 .tw-object-graph-connection > i.is-crm-deal { background: #d6a257; }
 .tw-object-graph-connection > i.is-crm-activity { background: #8ea0bd; }
+
+/* Smart Cluster Graph-inspired island presentation, adapted to Achernus.
+   Communities are a visual projection of existing edges; no relation is created. */
+.tw-object-graph-workspace {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(126, 105, 224, .055), transparent 62%),
+    var(--tw-panel, var(--background-secondary, rgba(255,255,255,.018)));
+}
+.tw-object-graph-canvas {
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(111, 126, 188, .075), transparent 68%),
+    radial-gradient(ellipse at 18% 16%, rgba(87, 176, 139, .035), transparent 42%);
+}
+.tw-object-graph-cluster-hull {
+  fill-opacity: .045;
+  stroke-opacity: .24;
+  stroke-width: 1.15;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+  filter: drop-shadow(0 0 9px currentColor);
+  transition: fill-opacity .2s ease, stroke-opacity .2s ease;
+}
+.tw-object-graph-cluster:hover .tw-object-graph-cluster-hull,
+.tw-object-graph-cluster:has(+ .tw-object-graph-edge.is-internal) .tw-object-graph-cluster-hull {
+  fill-opacity: .06;
+}
+.tw-object-graph-cluster-label {
+  fill: var(--tw-text-muted, var(--text-muted, #9295a3));
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  paint-order: stroke;
+  stroke: rgba(8, 9, 13, .78);
+  stroke-width: 3.2px;
+  stroke-linejoin: round;
+  pointer-events: none;
+  opacity: .88;
+}
+.tw-object-graph-edge {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity .18s ease, stroke-width .18s ease;
+}
+.tw-object-graph-edge.is-internal {
+  stroke-width: .72;
+  opacity: .18;
+}
+.tw-object-graph-edge.is-bridge {
+  stroke-width: 1.35;
+  opacity: .62;
+  stroke-dasharray: 5 7;
+  animation: tw-object-graph-bridge-flow 26s linear infinite;
+}
+.tw-object-graph-edge.is-bridge:hover {
+  opacity: .95;
+  stroke-width: 1.8;
+}
+.tw-object-graph-edge.is-vault.is-bridge {
+  stroke: rgba(137, 174, 229, .78);
+}
+.tw-object-graph-edge.is-explicit.is-bridge {
+  stroke: rgba(218, 174, 112, .82);
+}
+@keyframes tw-object-graph-bridge-flow {
+  to { stroke-dashoffset: -96; }
+}
+.tw-object-graph-node-aura {
+  opacity: .22;
+  filter: blur(5px);
+  pointer-events: none;
+}
+.tw-object-graph-node-core {
+  stroke: rgba(240, 239, 255, .64);
+  stroke-width: 1.1;
+  transition: r .15s ease, filter .15s ease;
+}
+.tw-object-graph-node-selection {
+  fill: none;
+  stroke: rgba(250, 248, 255, .96);
+  stroke-width: 1.35;
+  filter: drop-shadow(0 0 5px rgba(158, 140, 255, .9));
+  pointer-events: none;
+}
+.tw-object-graph-node:hover .tw-object-graph-node-core,
+.tw-object-graph-node:focus .tw-object-graph-node-core {
+  filter: drop-shadow(0 0 7px currentColor);
+  stroke: #ffffff;
+  stroke-width: 1.8;
+}
+.tw-object-graph-node text {
+  font-size: 9px;
+  font-weight: 560;
+  paint-order: stroke;
+  stroke-width: 3.5px;
+}
+[data-skin="white-amoled"] .tw-object-graph-cluster-hull {
+  fill-opacity: .035;
+  stroke-opacity: .28;
+  filter: drop-shadow(0 0 7px currentColor);
+}
+[data-skin="white-amoled"] .tw-object-graph-cluster-label {
+  fill: #686e79;
+  stroke: rgba(255,255,255,.92);
+}
+[data-skin="white-amoled"] .tw-object-graph-edge.is-internal {
+  opacity: .19;
+}
+[data-skin="white-amoled"] .tw-object-graph-edge.is-bridge {
+  opacity: .65;
+}
+[data-skin="white-amoled"] .tw-object-graph-node-aura {
+  opacity: .16;
+}
+[data-skin="white-amoled"] .tw-object-graph-node-core {
+  stroke: rgba(255,255,255,.92);
+}
+[data-skin="white-amoled"] .tw-object-graph-node-selection {
+  stroke: #30343c;
+  filter: drop-shadow(0 0 4px rgba(90,96,110,.35));
+}
+@media (prefers-reduced-motion: reduce) {
+  .tw-object-graph-edge.is-bridge { animation: none; }
+}
+
