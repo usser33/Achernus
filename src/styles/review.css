@@ -352,3 +352,31 @@
 .tw-review-composer > label small { display: block; margin-top: 5px; color: var(--tw-text-muted); font-size: 9px; font-weight: 500; }
 @media (max-width: 900px) { .tw-review-radar-layout { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .tw-review-radar-summary { grid-template-columns: repeat(2,minmax(0,1fr)); } .tw-review-radar-footer { grid-template-columns: 1fr; } .tw-review-radar-heading { align-items: stretch; flex-direction: column; } .tw-review-radar-scope { width: 100%; } }
+
+
+/* ===== Note Memory Map and Leech Clinic ===== */
+.tw-review-memory-map { padding: 15px 16px; background: var(--tw-surface); border: 1px solid var(--tw-border); border-radius: 10px; }
+.tw-review-memory-map-list { margin-top: 4px; }
+.tw-review-memory-note { display: grid; grid-template-columns: minmax(0,1fr) minmax(100px,.3fr) auto; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--tw-border); }
+.tw-review-memory-note:last-child { border-bottom: 0; }
+.tw-review-memory-note-main { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.tw-review-memory-note-main strong { overflow: hidden; color: var(--tw-text); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.tw-review-memory-note-main small { color: var(--tw-text-muted); font-size: 8px; }
+.tw-review-memory-note-score { display: flex; flex-direction: column; gap: 5px; }
+.tw-review-memory-note-score b { color: var(--tw-accent); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tw-review-memory-note-score span { display: block; height: 4px; overflow: hidden; background: var(--tw-surface-raised); border-radius: 8px; }
+.tw-review-memory-note-score i { display: block; height: 100%; background: var(--tw-accent); border-radius: inherit; }
+.tw-review-memory-note > button, .tw-review-leech-actions button { padding: 5px 8px; color: var(--tw-text-muted); background: transparent; border: 1px solid var(--tw-border); border-radius: 5px; font: inherit; font-size: 8px; cursor: pointer; }
+.tw-review-memory-note > button:hover, .tw-review-leech-actions button:hover { color: var(--tw-accent); border-color: var(--tw-accent); }
+.tw-review-memory-empty { padding: 18px 12px; text-align: center; }
+.tw-review-memory-empty strong { color: var(--tw-text); font-size: 10px; }
+.tw-review-memory-empty p { max-width: 560px; margin: 5px auto 0; color: var(--tw-text-muted); font-size: 9px; line-height: 1.55; }
+.tw-review-leech-clinic { margin-top: 16px; padding: 15px 16px; background: var(--tw-surface); border: 1px solid var(--tw-border); border-radius: 10px; }
+.tw-review-leech-intro { margin: 7px 0 3px; color: var(--tw-text-muted); font-size: 9px; line-height: 1.55; }
+.tw-review-leech-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--tw-border); }
+.tw-review-leech-row:last-child { border-bottom: 0; }
+.tw-review-leech-row > div:first-child { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.tw-review-leech-row strong { overflow: hidden; color: var(--tw-text); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.tw-review-leech-row small { color: var(--tw-text-muted); font-size: 8px; }
+.tw-review-leech-actions { display: flex; flex-shrink: 0; gap: 6px; }
+@media (max-width: 640px) { .tw-review-memory-note { grid-template-columns: minmax(0,1fr) 80px; } .tw-review-memory-note > button { grid-column: 1 / -1; justify-self: start; } .tw-review-leech-row { align-items: flex-start; flex-direction: column; } }
