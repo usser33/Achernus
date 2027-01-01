@@ -5,6 +5,7 @@ import { buildObjectGraphEdgePath, buildObjectGraphHullPath, buildObjectGraphLay
 import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
+import { filterObjectGraphEdges, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel } from "../domain/object-graph/object-graph-relationships.mjs";
 import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
 import type { ObjectGraphViewport } from "../domain/object-graph/object-graph-viewport.mjs";
 
@@ -58,6 +59,10 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const [vaultError, setVaultError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ObjectGraphNodeType | "all">("all");
+  const [relationshipCategoryFilter, setRelationshipCategoryFilter] = useState("all");
+  const [relationshipOriginFilter, setRelationshipOriginFilter] = useState("all");
+  const [relationshipTypeFilter, setRelationshipTypeFilter] = useState("all");
+  const [relationshipDirectionFilter, setRelationshipDirectionFilter] = useState<"both" | "incoming" | "outgoing">("both");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [folderChoices, setFolderChoices] = useState<string[]>([]);
@@ -137,9 +142,27 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     [filteredNodes, settings.visibleNodeLimit]
   );
   const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
+  const relationshipOptions = useMemo(
+    () => getObjectGraphRelationshipFilterOptions(combinedSnapshot?.edges ?? []),
+    [combinedSnapshot]
+  );
+  const filteredRelationshipEdges = useMemo(
+    () => filterObjectGraphEdges(combinedSnapshot?.edges ?? [], {
+      category: relationshipCategoryFilter,
+      origin: relationshipOriginFilter,
+      relation: relationshipTypeFilter,
+      direction: relationshipDirectionFilter,
+      selectedNodeId
+    }),
+    [combinedSnapshot, relationshipCategoryFilter, relationshipOriginFilter, relationshipTypeFilter, relationshipDirectionFilter, selectedNodeId]
+  );
+  const hasActiveRelationshipFilters = relationshipCategoryFilter !== "all"
+    || relationshipOriginFilter !== "all"
+    || relationshipTypeFilter !== "all"
+    || relationshipDirectionFilter !== "both";
   const visibleEdges = useMemo(
-    () => (combinedSnapshot?.edges ?? []).filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)),
-    [combinedSnapshot, visibleNodeIds]
+    () => filteredRelationshipEdges.filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)),
+    [filteredRelationshipEdges, visibleNodeIds]
   );
   const isClusterLayout = settings.layoutMode === "cluster";
   const graphLayout = useMemo(
@@ -173,8 +196,8 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const visibleLabelNodeIds = useMemo(() => getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId), [visibleNodes, selectedNodeId]);
   const selectedNode = combinedSnapshot?.nodes.find((node) => node.id === selectedNodeId) ?? null;
   const selectedConnections = useMemo(
-    () => getObjectGraphConnections(combinedSnapshot, selectedNodeId),
-    [combinedSnapshot, selectedNodeId]
+    () => getObjectGraphConnections({ nodes: visibleNodes, edges: visibleEdges }, selectedNodeId),
+    [visibleNodes, visibleEdges, selectedNodeId]
   );
   const visibleFolders = folderChoices.filter((folder) => folder.toLocaleLowerCase().includes(folderSearch.trim().toLocaleLowerCase()));
   const vaultScopeLabel = settings.vaultScope === "vault"
@@ -494,6 +517,58 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
         <label className="tw-object-graph-filter"><span>TYPE</span><select value={filter} onChange={(event) => setFilter(event.target.value as ObjectGraphNodeType | "all")}>{GRAPH_FILTERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <label className="tw-object-graph-toggle"><input type="checkbox" checked={settings.includeArchived} onChange={(event) => { void updateSettings({ includeArchived: event.target.checked }); }} /><span>Include archived</span></label>
       </div>
+
+      <section className="tw-object-graph-relationship-filters" aria-label="Advanced relationship filters">
+        <div className="tw-object-graph-relationship-filter-header">
+          <div className="tw-object-graph-relationship-filter-title">
+            <span>EDGE CONTROL / HYBRID RELATIONSHIP LAYER</span>
+            <strong>Advanced relationship filters</strong>
+          </div>
+          <div className="tw-object-graph-relationship-filter-meta">
+            <span>{visibleEdges.length.toLocaleString()} visible / {(combinedSnapshot?.edges.length ?? 0).toLocaleString()} total</span>
+            {hasActiveRelationshipFilters && (
+              <button type="button" className="tw-object-graph-relationship-reset" onClick={() => {
+                setRelationshipCategoryFilter("all");
+                setRelationshipOriginFilter("all");
+                setRelationshipTypeFilter("all");
+                setRelationshipDirectionFilter("both");
+              }}>Reset filters</button>
+            )}
+          </div>
+        </div>
+        <div className="tw-object-graph-relationship-filter-grid">
+          <label className="tw-object-graph-filter">
+            <span>RELATIONSHIP CATEGORY</span>
+            <select aria-label="Relationship category" value={relationshipCategoryFilter} onChange={(event) => setRelationshipCategoryFilter(event.target.value)}>
+              <option value="all">All categories</option>
+              {relationshipOptions.categories.map((category) => <option key={category} value={category}>{getObjectGraphRelationshipCategoryLabel(category)}</option>)}
+            </select>
+          </label>
+          <label className="tw-object-graph-filter">
+            <span>RELATIONSHIP ORIGIN</span>
+            <select aria-label="Relationship origin" value={relationshipOriginFilter} onChange={(event) => setRelationshipOriginFilter(event.target.value)}>
+              <option value="all">All origins</option>
+              {relationshipOptions.origins.map((origin) => <option key={origin} value={origin}>{getObjectGraphRelationshipOriginLabel(origin)}</option>)}
+            </select>
+          </label>
+          <label className="tw-object-graph-filter">
+            <span>RELATIONSHIP TYPE</span>
+            <select aria-label="Relationship type" value={relationshipTypeFilter} onChange={(event) => setRelationshipTypeFilter(event.target.value)}>
+              <option value="all">All relationship types</option>
+              {relationshipOptions.relations.map((relation) => <option key={relation} value={relation}>{getObjectGraphRelationshipLabel(relation)}</option>)}
+            </select>
+          </label>
+          <label className="tw-object-graph-filter">
+            <span>CONNECTION DIRECTION</span>
+            <select aria-label="Connection direction relative to selected object" value={relationshipDirectionFilter} disabled={!selectedNode} onChange={(event) => setRelationshipDirectionFilter(event.target.value as "both" | "incoming" | "outgoing")}>
+              <option value="both">Incoming + outgoing</option>
+              <option value="incoming">Incoming to selection</option>
+              <option value="outgoing">Outgoing from selection</option>
+            </select>
+          </label>
+        </div>
+        <p className="tw-object-graph-relationship-hint">Direction is relative to the selected object. Filters hide connections only; Objects remain visible when relationships are hidden.</p>
+      </section>
 
       <div className="tw-object-graph-metrics">
         <div><span>NODES</span><strong>{combinedSnapshot?.counts.nodes ?? "—"}</strong></div>
