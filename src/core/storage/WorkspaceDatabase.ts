@@ -351,7 +351,7 @@ export class WorkspaceDatabase extends Dexie {
       habitScheduleRevisions: "id, habitId, effectiveFrom",
       habitEntries: "id, habitId, localDate, trackingRevisionId, recordedAt, [habitId+localDate]",
       habitExceptions: "id, habitId, startDate, endDate, [habitId+startDate]"
-    }
+    });
 
     // v10 adds local-first Review cards and immutable review history.
     this.version(10).stores({tasks: "id, &issueKey, status, priority, projectId, parentId, dueAt, startAt, createdAt, updatedAt, archivedAt, [status+dueAt], [parentId+order]",
@@ -392,6 +392,6 @@ export class WorkspaceDatabase extends Dexie {
       habitExceptions: "id, habitId, startDate, endDate, [habitId+startDate]",
       reviewCards: "id, state, dueAt, sourcePath, projectId, createdAt, updatedAt",
       reviewLogs: "id, cardId, reviewedAt, rating"
-    }););
+    });
   }
 }
