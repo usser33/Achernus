@@ -40,6 +40,5 @@ export interface ParsedAnkiPackage {
   media: ParsedAnkiMedia[];
   noteCount: number;
 }
-export function configureAnkiSqlJs(config: { locateFile: (filename: string, prefix: string) => string } | null): void;
 export function readAnkiApkgData(bytes: Uint8Array, filename?: string): Promise<ParsedAnkiPackage>;
 export function readAnkiApkgFile(file: File): Promise<ParsedAnkiPackage>;
