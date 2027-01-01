@@ -18,8 +18,9 @@ export interface CreateReviewCardInput {
   sourcePath?: string | null;
   projectId?: string | null;
   tags?: string[];
+  skillArea?: string | null;
 }
-export type UpdateReviewCardInput = Partial<Pick<ReviewCard, "title" | "prompt" | "answer" | "sourcePath" | "projectId" | "tags">>;
+export type UpdateReviewCardInput = Partial<Pick<ReviewCard, "title" | "prompt" | "answer" | "sourcePath" | "projectId" | "tags" | "skillArea">>;
 
 export interface ReviewOverviewStats {
   total: number;
@@ -67,6 +68,7 @@ export class ReviewService {
       sourcePath: normalizeOptionalText(input.sourcePath, 1000),
       projectId: normalizeOptionalText(input.projectId, 128),
       tags: normalizeTags(input.tags),
+      skillArea: normalizeOptionalText(input.skillArea, 80),
       fsrs: createFsrsState(now),
       state: "new",
       dueAt: now,
@@ -94,6 +96,7 @@ export class ReviewService {
       ...(patch.sourcePath === undefined ? {} : { sourcePath: normalizeOptionalText(patch.sourcePath, 1000) }),
       ...(patch.projectId === undefined ? {} : { projectId: normalizeOptionalText(patch.projectId, 128) }),
       ...(patch.tags === undefined ? {} : { tags: normalizeTags(patch.tags) }),
+      ...(patch.skillArea === undefined ? {} : { skillArea: normalizeOptionalText(patch.skillArea, 80) }),
       updatedAt: Date.now()
     };
     await this.validateProject(next.projectId);
