@@ -100,3 +100,18 @@ test('project Fields, Metrics and Team tabs provide actionable operational dashb
     assert.ok(css.includes(selector), 'Missing premium project module style: ' + selector);
   }
 });
+
+
+test('project Overview renders the command center with live execution, risk, roadmap and ownership signals', async () => {
+  const [dashboard, css] = await Promise.all([
+    read('../src/app/ProjectDashboard.tsx'),
+    read('../src/styles/project-dashboard.css')
+  ]);
+  const start = dashboard.indexOf('function ProjectOverviewTab(');
+  const end = dashboard.indexOf('\\nfunction ', start + 20);
+  const overview = dashboard.slice(start, end);
+  for (const text of ['tw-pd-command-overview','PROJECT INTELLIGENCE','Delivery pulse','Delivery intelligence','Roadmap & checkpoints','Latest work','Goals & outcomes','Team pulse','CRM follow-ups','Recent notes','onSelectTask(task.id)','onSelectTab(signalDestination(signal.id))']) {
+    assert.ok(overview.includes(text), 'Missing project Overview feature: ' + text);
+  }
+  for (const selector of ['.tw-pd-command-hero {','.tw-pd-command-grid {','.tw-pd-command-ring-fill {','@media (max-width:600px)']) assert.ok(css.includes(selector));
+});
