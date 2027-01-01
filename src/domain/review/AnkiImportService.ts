@@ -4,7 +4,8 @@ import type {
 } from "../../core/models/entities";
 import type { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
-import { readAnkiApkgFile } from "./anki-apkg-reader.mjs";
+import { configureAnkiSqlJs, readAnkiApkgFile } from "./anki-apkg-reader.mjs";
+import sqlWasmUrl from "sql.js/dist/sql-wasm.wasm";
 import { extractAnkiPlainText } from "./anki-template-renderer.mjs";
 
 const MEDIA_ROOT = "Achernus/Review Media";
@@ -64,7 +65,10 @@ export class AnkiImportService {
     private readonly app: App,
     private readonly persistence: PersistenceAdapter,
     private readonly events: EventBus
-  ) {}
+  ) {
+    // esbuild embeds the WASM binary as a data URL for Obsidian browser and mobile runtimes.
+    configureAnkiSqlJs({ locateFile: () => sqlWasmUrl });
+  }
 
   async preview(file: File): Promise<{
     packageName: string; packageFormat: number; rootDeckName: string;
