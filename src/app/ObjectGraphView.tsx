@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ObjectGraphService } from "../domain/object-graph/ObjectGraphService";
 import type { VaultGraphService, VaultGraphProgress } from "../domain/object-graph/VaultGraphService";
-import { buildObjectGraphEdgePath, buildObjectGraphHullPath, buildObjectGraphLayout, getObjectGraphConnections, getObjectGraphLabelNodeIds, getObjectGraphTypeLabel } from "../domain/object-graph/object-graph.mjs";
+import { buildObjectGraphEdgePath, buildObjectGraphHullPath, buildObjectGraphLayout, getObjectGraphConnections, getObjectGraphLabelNodeIds, getObjectGraphTypeLabel, layoutGraphNodes } from "../domain/object-graph/object-graph.mjs";
 import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
@@ -115,11 +115,25 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     () => (combinedSnapshot?.edges ?? []).filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)),
     [combinedSnapshot, visibleNodeIds]
   );
+  const isClusterLayout = settings.layoutMode === "cluster";
   const graphLayout = useMemo(
-    () => buildObjectGraphLayout(visibleNodes, 1000, 800, visibleEdges),
-    [visibleNodes, visibleEdges]
+    () => isClusterLayout
+      ? buildObjectGraphLayout(visibleNodes, 1000, 800, visibleEdges)
+      : { positions: [], clusters: [] },
+    [isClusterLayout, visibleNodes, visibleEdges]
   );
-  const positions = graphLayout.positions;
+  const classicPositions = useMemo(
+    () => isClusterLayout
+      ? []
+      : layoutGraphNodes(visibleNodes, 1000, 800).map((point) => ({
+        ...point,
+        clusterId: "classic",
+        clusterName: "Classic Graph",
+        clusterColor: point.node.color || "#8b78e3"
+      })),
+    [isClusterLayout, visibleNodes]
+  );
+  const positions = isClusterLayout ? graphLayout.positions : classicPositions;
   const clusters = graphLayout.clusters;
   const positionById = useMemo(() => new Map(positions.map((point) => [point.node.id, point])), [positions]);
   const clusterById = useMemo(() => new Map(clusters.map((cluster) => [cluster.id, cluster])), [clusters]);
@@ -374,6 +388,27 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
       </section>
 
       <div className="tw-object-graph-controls">
+        <div className="tw-object-graph-layout-switch" role="group" aria-label="Graph layout">
+          <span className="tw-object-graph-layout-switch-label">LAYOUT</span>
+          <button
+            type="button"
+            className={`tw-object-graph-layout-option ${settings.layoutMode === "classic" ? "is-active" : ""}`}
+            aria-pressed={settings.layoutMode === "classic"}
+            onClick={() => { void updateSettings({ layoutMode: "classic" }).catch((cause) => setError(cause instanceof Error ? cause.message : "Could not save the graph layout.")); }}
+          >
+            <strong>Classic Graph</strong>
+            <span>Original radial view</span>
+          </button>
+          <button
+            type="button"
+            className={`tw-object-graph-layout-option ${settings.layoutMode === "cluster" ? "is-active" : ""}`}
+            aria-pressed={settings.layoutMode === "cluster"}
+            onClick={() => { void updateSettings({ layoutMode: "cluster" }).catch((cause) => setError(cause instanceof Error ? cause.message : "Could not save the graph layout.")); }}
+          >
+            <strong>Cluster Graph</strong>
+            <span>Relationship communities</span>
+          </button>
+        </div>
         <label className="tw-object-graph-search"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter objects..." aria-label="Filter graph objects" /></label>
         <label className="tw-object-graph-filter"><span>TYPE</span><select value={filter} onChange={(event) => setFilter(event.target.value as ObjectGraphNodeType | "all")}>{GRAPH_FILTERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <label className="tw-object-graph-toggle"><input type="checkbox" checked={settings.includeArchived} onChange={(event) => { void updateSettings({ includeArchived: event.target.checked }); }} /><span>Include archived</span></label>
@@ -390,15 +425,15 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
       {loading && <div className="tw-object-graph-loading"><span className="tw-object-graph-spinner" />Building native graph projection…</div>}
 
       {!loading && combinedSnapshot && (
-        <div className="tw-object-graph-workspace">
-          <div className="tw-object-graph-canvas">
+        <div className={`tw-object-graph-workspace is-${settings.layoutMode}`}>
+          <div className={`tw-object-graph-canvas is-${settings.layoutMode}`}>
             {visibleNodes.length === 0 ? (
               <div className="tw-object-graph-empty">{query || filter !== "all" ? "No objects match this filter." : "No native objects are available yet."}</div>
             ) : (
               <svg viewBox="0 0 1000 800" role="img" aria-label={`Graph with ${visibleNodes.length} visible objects and ${visibleEdges.length} relationships`}>
                 <defs><pattern id="tw-object-graph-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" className="tw-object-graph-grid-dot" /></pattern></defs>
                 <rect width="1000" height="800" fill="url(#tw-object-graph-grid)" />
-                {clusters.map((cluster) => (
+                {isClusterLayout && clusters.map((cluster) => (
                   <g key={cluster.id} className="tw-object-graph-cluster">
                     <path
                       d={clusterHullPaths.get(cluster.id) ?? ""}
@@ -417,6 +452,9 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                   const from = positionById.get(edge.source);
                   const to = positionById.get(edge.target);
                   if (!from || !to) return null;
+                  if (!isClusterLayout) {
+                    return <line key={edge.id} x1={from.x} y1={from.y} x2={to.x} y2={to.y} className={`tw-object-graph-edge is-${edge.type}`} />;
+                  }
                   const isInternal = from.clusterId === to.clusterId;
                   return (
                     <path
@@ -430,12 +468,18 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                   const nodeColor = node.color || clusterColor;
                   const selected = selectedNodeId === node.id;
                   return (
-                    <g key={node.id} style={{ color: nodeColor }} className={`tw-object-graph-node is-${node.type} ${selected ? "is-selected" : ""}`} role="button" tabIndex={0} aria-label={`${getObjectGraphTypeLabel(node.type)}: ${node.title}`} aria-pressed={selected} onClick={() => setSelectedNodeId(node.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedNodeId(node.id); } }}>
-                      <circle className="tw-object-graph-node-aura" cx={x} cy={y} r={selected ? 18 : 14} style={{ fill: nodeColor }} />
-                      <circle className="tw-object-graph-node-core" cx={x} cy={y} r={selected ? 10 : 7} style={{ fill: nodeColor }} />
-                      {selected && <circle className="tw-object-graph-node-selection" cx={x} cy={y} r="14" />}
+                    <g key={node.id} style={isClusterLayout ? { color: nodeColor } : undefined} className={`tw-object-graph-node is-${node.type} ${selected ? "is-selected" : ""}`} role="button" tabIndex={0} aria-label={`${getObjectGraphTypeLabel(node.type)}: ${node.title}`} aria-pressed={selected} onClick={() => setSelectedNodeId(node.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedNodeId(node.id); } }}>
+                      {isClusterLayout ? (
+                        <>
+                          <circle className="tw-object-graph-node-aura" cx={x} cy={y} r={selected ? 18 : 14} style={{ fill: nodeColor }} />
+                          <circle className="tw-object-graph-node-core" cx={x} cy={y} r={selected ? 10 : 7} style={{ fill: nodeColor }} />
+                          {selected && <circle className="tw-object-graph-node-selection" cx={x} cy={y} r="14" />}
+                        </>
+                      ) : (
+                        <circle cx={x} cy={y} r={selected ? 10 : 7} style={node.color ? { fill: node.color } : undefined} />
+                      )}
                       {visibleLabelNodeIds.has(node.id) && <text x={x} y={y + 23} textAnchor="middle">{node.title.length > 20 ? `${node.title.slice(0, 18)}…` : node.title}</text>}
-                      <title>{`${node.title} · ${node.subtitle} · ${node.status} · ${clusterName}`}</title>
+                      <title>{`${node.title} · ${node.subtitle} · ${node.status}${isClusterLayout ? ` · ${clusterName}` : ""}`}</title>
                     </g>
                   );
                 })}

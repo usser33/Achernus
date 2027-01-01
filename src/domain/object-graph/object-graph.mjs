@@ -343,9 +343,48 @@ export function buildObjectGraphLayout(nodes, width = 1000, height = 800, edges 
   return { positions, clusters: laidOutClusters };
 }
 
-/** Backwards-compatible position helper used by existing layout consumers. */
-export function layoutGraphNodes(nodes, width = 1000, height = 800, edges = []) {
-  return buildObjectGraphLayout(nodes, width, height, edges).positions;
+/**
+ * Classic Graph preserves the original Qubit Graph radial layout from before
+ * Cluster communities were introduced. Nodes stay on type-specific rings and
+ * every relationship remains a straight connection between its endpoints.
+ */
+export function layoutGraphNodes(nodes, width = 1000, height = 640) {
+  const safeNodes = list(nodes);
+  const safeWidth = Math.max(320, Number(width) || 1000);
+  const safeHeight = Math.max(280, Number(height) || 640);
+  const centerX = safeWidth / 2;
+  const centerY = safeHeight / 2;
+  const rings = {
+    project: 85, goal: 120, "project-goal": 155, milestone: 190,
+    habit: 225, board: 260, "crm-company": 295, "crm-contact": 325,
+    "crm-deal": 355, "crm-activity": 380, task: 390, note: 390
+  };
+  const offsets = {
+    project: -Math.PI / 2, goal: -Math.PI / 3, "project-goal": -Math.PI / 5,
+    milestone: Math.PI / 4, habit: Math.PI / 6, board: Math.PI,
+    "crm-company": Math.PI / 2, "crm-contact": -Math.PI / 2,
+    "crm-deal": 0, "crm-activity": Math.PI, task: Math.PI / 6,
+    note: Math.PI / 2
+  };
+  const groups = new Map(NODE_TYPES.map((type) => [type, []]));
+  for (const node of safeNodes) {
+    if (!groups.has(node.type)) groups.set(node.type, []);
+    groups.get(node.type).push(node);
+  }
+
+  const positions = [];
+  for (const [type, group] of groups) {
+    group.forEach((node, index) => {
+      const angle = (offsets[type] ?? 0) + (Math.PI * 2 * index) / Math.max(group.length, 1);
+      const radius = rings[type] ?? 250;
+      positions.push({
+        node,
+        x: centerX + Math.cos(angle) * radius,
+        y: centerY + Math.sin(angle) * radius
+      });
+    });
+  }
+  return positions;
 }
 
 function convexHull(points) {

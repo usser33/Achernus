@@ -11726,3 +11726,95 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 @media (prefers-reduced-motion: reduce) {
   .tw-object-graph-edge.is-bridge { animation: none; }
 }
+
+/* Layout selector and the restored pre-cluster presentation. */
+.tw-object-graph-layout-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--tw-border, var(--background-modifier-border, rgba(255,255,255,.1)));
+  border-radius: 9px;
+  background: var(--tw-panel, var(--background-secondary, rgba(255,255,255,.025)));
+}
+.tw-object-graph-layout-switch-label {
+  padding: 0 7px;
+  color: var(--tw-text-muted, var(--text-muted, #9295a3));
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.tw-object-graph-layout-option {
+  display: flex;
+  min-height: 34px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tw-text-muted, var(--text-muted, #a0a2af));
+  cursor: pointer;
+  text-align: left;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.tw-object-graph-layout-option strong {
+  color: inherit;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.tw-object-graph-layout-option span {
+  color: var(--tw-text-muted, var(--text-faint, #858997));
+  font-size: 8px;
+  line-height: 1.2;
+}
+.tw-object-graph-layout-option:hover {
+  color: var(--tw-text-primary, var(--text-normal, #ececf2));
+  background: rgba(137, 120, 231, .07);
+}
+.tw-object-graph-layout-option.is-active {
+  border-color: rgba(146, 125, 255, .28);
+  background: rgba(131, 107, 255, .12);
+  color: var(--tw-text-primary, var(--text-normal, #f0edff));
+  box-shadow: inset 0 0 0 1px rgba(146, 125, 255, .045);
+}
+.tw-object-graph-layout-option.is-active span {
+  color: var(--tw-text-muted, var(--text-muted, #aaa5c2));
+}
+
+/* Classic Graph intentionally restores the original radial canvas, straight
+   edges and category-colored nodes without Cluster's islands or glow layers. */
+.tw-object-graph-workspace.is-classic {
+  background: var(--tw-panel, var(--background-secondary, rgba(255,255,255,.018)));
+}
+.tw-object-graph-canvas.is-classic {
+  background: radial-gradient(ellipse at center, rgba(125,103,218,.055), transparent 64%);
+}
+.tw-object-graph-workspace.is-classic .tw-object-graph-edge {
+  stroke: rgba(149,143,183,.34);
+  stroke-width: 1.15;
+  opacity: 1;
+  stroke-dasharray: none;
+  animation: none;
+}
+.tw-object-graph-workspace.is-classic .tw-object-graph-node text {
+  font-size: 10px;
+  font-weight: 400;
+  stroke-width: 3px;
+}
+[data-skin="white-amoled"] .tw-object-graph-canvas.is-classic {
+  background: radial-gradient(ellipse at center, rgba(125,103,218,.035), transparent 64%);
+}
+[data-skin="white-amoled"] .tw-object-graph-workspace.is-classic .tw-object-graph-edge {
+  stroke: rgba(91,95,114,.34);
+}
+@media (max-width: 620px) {
+  .tw-object-graph-layout-switch {
+    width: 100%;
+  }
+  .tw-object-graph-layout-option {
+    flex: 1 1 0;
+  }
+}

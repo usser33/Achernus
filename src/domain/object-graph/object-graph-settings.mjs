@@ -2,6 +2,7 @@ export const DEFAULT_OBJECT_GRAPH_SETTINGS = Object.freeze({
   enabled: false,
   includeArchived: false,
   visibleNodeLimit: 180,
+  layoutMode: "cluster",
   vaultEnabled: false,
   vaultScope: "none",
   vaultFolders: []
@@ -13,6 +14,7 @@ export function normalizeObjectGraphSettings(value) {
   const visibleNodeLimit = Number.isFinite(requestedLimit)
     ? Math.max(60, Math.min(300, Math.round(requestedLimit / 20) * 20))
     : DEFAULT_OBJECT_GRAPH_SETTINGS.visibleNodeLimit;
+  const layoutMode = source.layoutMode === "classic" ? "classic" : "cluster";
   const requestedScope = source.vaultScope;
   const vaultScope = requestedScope === "folders" || requestedScope === "vault" ? requestedScope : "none";
   const vaultFolders = Array.isArray(source.vaultFolders)
@@ -26,6 +28,7 @@ export function normalizeObjectGraphSettings(value) {
     enabled: source.enabled === true,
     includeArchived: source.includeArchived === true,
     visibleNodeLimit,
+    layoutMode,
     vaultEnabled,
     vaultScope,
     vaultFolders
