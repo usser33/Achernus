@@ -7,16 +7,17 @@ export class ObjectGraphService {
   constructor(private readonly persistence: PersistenceAdapter) {}
 
   async buildNativeGraph(options: { includeArchived?: boolean } = {}): Promise<ObjectGraphSnapshot> {
-    const [tasks, projects, habits, goals, boards, dependencies] = await Promise.all([
+    const [tasks, projects, habits, goals, boards, dependencies, taskTags] = await Promise.all([
       this.persistence.listTasks(),
       this.persistence.listProjects(),
       this.persistence.listHabits(),
       this.persistence.listGlobalGoals(),
       this.persistence.listBoards(),
-      this.persistence.listAllDependencies()
+      this.persistence.listAllDependencies(),
+      this.persistence.listAllTaskTags()
     ]);
     return buildNativeObjectGraph(
-      { tasks, projects, habits, goals, boards, dependencies },
+      { tasks, projects, habits, goals, boards, dependencies, taskTags },
       { includeArchived: options.includeArchived === true }
     );
   }
