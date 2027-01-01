@@ -55,11 +55,12 @@ export function getObjectGraphRelationshipFilterOptions(edges) {
  * selected object it intentionally has no effect, so nodes are never removed.
  */
 export function filterObjectGraphEdges(edges, filters = {}) {
-  const category = text(filters.category, "all");
-  const origin = text(filters.origin, "all");
-  const relation = text(filters.relation, "all");
-  const direction = text(filters.direction, "both");
-  const selectedNodeId = text(filters.selectedNodeId);
+  const options = filters && typeof filters === "object" ? filters : {};
+  const category = text(options.category, "all");
+  const origin = text(options.origin, "all");
+  const relation = text(options.relation, "all");
+  const direction = text(options.direction, "both");
+  const selectedNodeId = text(options.selectedNodeId);
 
   return list(edges).filter((edge) => {
     if (category !== "all" && getObjectGraphRelationshipCategory(edge) !== category) return false;
