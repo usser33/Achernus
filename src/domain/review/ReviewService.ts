@@ -142,7 +142,7 @@ export class ReviewService {
     todayStart.setHours(0, 0, 0, 0);
     const todayLogs = logs.filter((log) => log.reviewedAt >= todayStart.getTime() && log.reviewedAt <= now);
     const recentLogs = logs.filter((log) => log.reviewedAt >= now - 30 * 86_400_000);
-    const successful = recentLogs.filter((log) => log.rating === "good" || log.rating === "easy").length;
+    const successful = recentLogs.filter((log) => log.rating !== "again").length;
     return {
       total: cards.length,
       newCount: cards.filter((card) => card.state === "new").length,
