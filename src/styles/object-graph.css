@@ -779,3 +779,70 @@
 .tw-object-graph-scenario-change-item small { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; }
 @media(max-width:1000px) { .tw-object-graph-scenario-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); } .tw-object-graph-scenario-controls { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:620px) { .tw-object-graph-scenario-header { align-items:flex-start; flex-direction:column; } .tw-object-graph-scenario-comparison,.tw-object-graph-scenario-changes { grid-template-columns:1fr; } .tw-object-graph-scenario-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Integrated Qubit Graph visual analytics: flow, structural heat and centrality. */
+.tw-object-graph-visual-analytics { display:flex; flex-direction:column; gap:11px; padding:13px 14px; border:1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.1))); border-radius:9px; background:var(--tw-panel,var(--background-secondary,rgba(255,255,255,.018))); }
+.tw-object-graph-visual-header,.tw-object-graph-visual-card-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.tw-object-graph-visual-header > div,.tw-object-graph-visual-card-header > div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.tw-object-graph-visual-header strong { color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:11px; }
+.tw-object-graph-visual-header span,.tw-object-graph-visual-card-header span { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; font-weight:800; letter-spacing:.1em; }
+.tw-object-graph-visual-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.tw-object-graph-visual-card { display:flex; flex-direction:column; gap:9px; min-width:0; padding:10px; border:1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.08))); border-radius:7px; background:rgba(127,127,127,.018); }
+.tw-object-graph-flow-card { grid-column:1/-1; }
+.tw-object-graph-visual-card-header strong { color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:9px; }
+.tw-object-graph-visual-card-header span { letter-spacing:0; font-size:7px; font-weight:600; }
+.tw-object-graph-visual-controls { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(130px,.8fr) minmax(80px,.45fr) auto; align-items:end; gap:7px; }
+.tw-object-graph-visual-controls label,.tw-object-graph-centrality-sort { display:flex; flex-direction:column; gap:4px; min-width:0; color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; font-weight:800; letter-spacing:.1em; }
+.tw-object-graph-visual-controls select,.tw-object-graph-centrality-sort select { min-width:0; min-height:29px; padding:0 7px; border:1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.12))); border-radius:5px; background:var(--tw-panel,var(--background-secondary,#202129)); color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:8px; }
+.tw-object-graph-flow-scroll { max-width:100%; overflow-x:auto; overflow-y:hidden; padding:3px 0 7px; }
+.tw-object-graph-flow-svg { display:block; max-width:none; overflow:visible; }
+.tw-object-graph-flow-layer-label { fill:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; font-weight:800; letter-spacing:.12em; }
+.tw-object-graph-flow-link { fill:none; stroke:var(--tw-accent,var(--interactive-accent,#8876dc)); stroke-width:1.5; opacity:.58; }
+.tw-object-graph-flow-arrowhead { fill:var(--tw-accent,var(--interactive-accent,#8876dc)); }
+.tw-object-graph-flow-node { cursor:pointer; outline:none; }
+.tw-object-graph-flow-node rect { fill:var(--tw-panel,var(--background-secondary,#202129)); stroke:var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.18))); stroke-width:1; transition:stroke .15s,fill .15s; }
+.tw-object-graph-flow-node text { fill:var(--tw-text-primary,var(--text-normal,#eee)); font-size:9px; pointer-events:none; }
+.tw-object-graph-flow-node:hover rect,.tw-object-graph-flow-node:focus rect { stroke:var(--tw-accent,var(--interactive-accent,#8876dc)); stroke-width:1.7; }
+.tw-object-graph-flow-node.is-root rect { fill:var(--background-primary-alt,rgba(137,120,231,.13)); stroke:var(--tw-accent,var(--interactive-accent,#8876dc)); }
+.tw-object-graph-visual-footnote,.tw-object-graph-visual-empty { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; line-height:1.5; }
+.tw-object-graph-heat-legend { display:flex; align-items:center; gap:5px; color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; font-weight:800; letter-spacing:.1em; }
+.tw-object-graph-heat-legend i { display:block; width:17px; height:7px; border-radius:2px; background:var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.1))); }
+.tw-object-graph-heat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+.tw-object-graph-heat-tile { display:flex; flex-direction:column; gap:3px; min-width:0; padding:7px; border:1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.08))); border-radius:5px; color:var(--tw-text-primary,var(--text-normal,#eee)); text-align:left; cursor:pointer; transition:filter .15s,border-color .15s; }
+.tw-object-graph-heat-tile:hover { filter:brightness(1.2); border-color:var(--tw-accent,var(--interactive-accent,#8876dc)); }
+.tw-object-graph-heat-tile > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:8px; }
+.tw-object-graph-heat-tile small { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; }
+.tw-object-graph-heat-tile.is-heat-0,.tw-object-graph-heat-legend i.is-heat-0 { background:rgba(127,127,127,.035); }
+.tw-object-graph-heat-tile.is-heat-1,.tw-object-graph-heat-legend i.is-heat-1 { background:rgba(112,151,185,.10); }
+.tw-object-graph-heat-tile.is-heat-2,.tw-object-graph-heat-legend i.is-heat-2 { background:rgba(112,151,185,.19); }
+.tw-object-graph-heat-tile.is-heat-3,.tw-object-graph-heat-legend i.is-heat-3 { background:rgba(174,129,93,.21); }
+.tw-object-graph-heat-tile.is-heat-4,.tw-object-graph-heat-legend i.is-heat-4 { background:rgba(190,108,105,.28); }
+.tw-object-graph-centrality-sort { flex:0 0 130px; letter-spacing:.08em; }
+.tw-object-graph-centrality-list { display:flex; flex-direction:column; gap:6px; max-height:310px; overflow:auto; }
+.tw-object-graph-centrality-row { display:grid; grid-template-columns:22px minmax(90px,1.4fr) minmax(50px,1fr) 45px; align-items:center; gap:7px; min-width:0; }
+.tw-object-graph-centrality-rank { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; font-variant-numeric:tabular-nums; }
+.tw-object-graph-centrality-name { overflow:hidden; padding:3px 0; border:0; background:transparent; color:var(--tw-text-primary,var(--text-normal,#eee)); text-align:left; text-overflow:ellipsis; white-space:nowrap; font-size:8px; cursor:pointer; }
+.tw-object-graph-centrality-name:hover { color:var(--tw-accent,var(--interactive-accent,#8876dc)); }
+.tw-object-graph-centrality-track { height:5px; overflow:hidden; border-radius:5px; background:rgba(127,127,127,.12); }
+.tw-object-graph-centrality-track i { display:block; height:100%; border-radius:inherit; background:var(--tw-accent,var(--interactive-accent,#8876dc)); opacity:.78; }
+.tw-object-graph-centrality-row > strong { color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:8px; text-align:right; font-variant-numeric:tabular-nums; }
+.tw-object-graph-scenario-delta { display:flex; flex-direction:column; gap:8px; padding:10px; border:1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.08))); border-radius:7px; }
+.tw-object-graph-scenario-delta-header,.tw-object-graph-scenario-delta-row > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.tw-object-graph-scenario-delta-header strong { color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:9px; }
+.tw-object-graph-scenario-delta-header span { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; font-weight:800; letter-spacing:.1em; }
+.tw-object-graph-scenario-delta-row { display:flex; flex-direction:column; gap:4px; }
+.tw-object-graph-scenario-delta-row > div:first-child { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; }
+.tw-object-graph-scenario-delta-row small { font-size:7px; font-variant-numeric:tabular-nums; }
+.tw-object-graph-scenario-delta-row small b { padding-left:4px; color:var(--tw-text-muted,var(--text-muted,#9699a7)); }
+.tw-object-graph-scenario-delta-row small b.is-up { color:var(--text-success,#77b88c); }
+.tw-object-graph-scenario-delta-row small b.is-down { color:var(--text-error,#d88989); }
+.tw-object-graph-scenario-delta-bars { display:flex; flex-direction:column; gap:2px; }
+.tw-object-graph-scenario-delta-bars i { display:block; height:5px; min-width:1px; border-radius:4px; }
+.tw-object-graph-scenario-delta-bars i.is-before,.tw-object-graph-scenario-delta-legend i.is-before { background:rgba(127,127,127,.42); }
+.tw-object-graph-scenario-delta-bars i.is-after,.tw-object-graph-scenario-delta-legend i.is-after { background:var(--tw-accent,var(--interactive-accent,#8876dc)); }
+.tw-object-graph-scenario-delta-legend { display:flex; justify-content:flex-end; gap:12px; color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; }
+.tw-object-graph-scenario-delta-legend span { display:flex; align-items:center; gap:4px; }
+.tw-object-graph-scenario-delta-legend i { display:inline-block; width:10px; height:5px; border-radius:3px; }
+@media(max-width:1000px) { .tw-object-graph-visual-grid { grid-template-columns:1fr; } .tw-object-graph-flow-card { grid-column:auto; } }
+@media(max-width:850px) { .tw-object-graph-visual-controls { grid-template-columns:repeat(2,minmax(0,1fr)); } .tw-object-graph-heat-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:620px) { .tw-object-graph-visual-header,.tw-object-graph-visual-card-header { align-items:flex-start; flex-direction:column; } .tw-object-graph-heat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .tw-object-graph-centrality-row { grid-template-columns:20px minmax(70px,1fr) 50px; } .tw-object-graph-centrality-track { display:none; } .tw-object-graph-centrality-sort { flex:0 0 auto; width:100%; } }
