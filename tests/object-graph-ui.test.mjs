@@ -20,6 +20,9 @@ test("Qubit Graph is reachable from navigation and starts disabled", () => {
   assert.match(view, /if \(!settings\.enabled\)/);
   assert.ok(view.includes("Open source object"));
   assert.ok(view.includes("onOpenNode(selectedNode)"));
+  assert.ok(view.includes("getObjectGraphConnections(combinedSnapshot, selectedNodeId)"));
+  assert.ok(view.includes("CONNECTED OBJECTS"));
+  assert.ok(view.includes("selectedConnections.map"));
   assert.ok(app.includes("onOpenNode={openGraphNode}"));
   assert.ok(app.includes("onOpenWritingFile(node.recordId)"));
   assert.ok(app.includes("initialGoalId={graphFocusGoalId}"));
@@ -40,5 +43,7 @@ test("Vault Graph needs its own explicit scope, enable action and manual scan", 
   assert.doesNotMatch(vaultIndex, /cachedRead\(|vault\.read\(|vault\.modify\(|processFrontMatter/);
   assert.doesNotMatch(vaultService, /cachedRead\(|vault\.read\(|vault\.modify\(|processFrontMatter/);
   assert.doesNotMatch(graphService, /getMarkdownFiles|vault\.getFiles|cachedRead/);
+  assert.match(graphService, /listAllTaskTags\(\)/);
+  assert.match(graphService, /taskTags/);
   assert.match(cssBuild, /src\/styles\/object-graph\.css/);
 });
