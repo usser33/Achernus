@@ -331,20 +331,22 @@ function stableDeckId(deckName: string, noteTypes: ReviewAnkiNoteType[]): string
   return "anki-" + (hash >>> 0).toString(36);
 }
 
-async function fingerprintFile(file: File): Promise<string> {
-  const bytes = await file.arrayBuffer();
-  if (globalThis.crypto?.subtle) {
-    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-    return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  }
-  return file.name + ":" + file.size + ":" + file.lastModified;
+function fingerprintFile(file: File): string {
+  return [file.name, file.size, file.lastModified].join(":");
 }
 
 function safeFilename(name: string, index: number): string {
-  const basename = String(name).normalize("NFC").split(/[\/]/).pop() ?? "";
-  const safe = basename.replace(/[^\p{L}\p{N}._ -]/gu, "_").replace(/^\.+/, "").trim();
-  if (!safe || safe === "." || safe === "..") return "media-" + index;
-  return safe.slice(0, 180);
+  const basename = String(name).normalize("NFC").split(/[\\\\/]/).pop() ?? "";
+  const safe = basename.replace(/[^\\p{L}\\p{N}._ -]/gu, "_").replace(/^\\.+/, "").trim();
+  const source = basename || "media-" + index;
+  let hash = 2166136261;
+  for (let position = 0; position < source.length; position += 1) {
+    hash ^= source.charCodeAt(position);
+    hash = Math.imul(hash, 16777619);
+  }
+  const suffix = (hash >>> 0).toString(36);
+  const stem = !safe || safe === "." || safe === ".." ? "media" : safe;
+  return stem.slice(0, 150) + "-" + suffix;
 }
 
 function isSafeBackupMediaPath(path: string, deckId: string): boolean {
