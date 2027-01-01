@@ -107,6 +107,13 @@ export function ProjectDashboard(props: Props) {
   const [noteSearch, setNoteSearch] = useState("");
   const [noteCategoryFilter, setNoteCategoryFilter] = useState("all");
   const [loggingMetric, setLoggingMetric] = useState<ProjectMetric | null>(null);
+  const [fieldSearch, setFieldSearch] = useState("");
+  const [fieldTypeFilter, setFieldTypeFilter] = useState("all");
+  const [showFieldCreate, setShowFieldCreate] = useState(false);
+  const [metricSearch, setMetricSearch] = useState("");
+  const [showMetricCreate, setShowMetricCreate] = useState(false);
+  const [teamSearch, setTeamSearch] = useState("");
+  const [showTeamCreate, setShowTeamCreate] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -221,6 +228,48 @@ export function ProjectDashboard(props: Props) {
   const crmFollowUpRows = [...data.crmRecords].filter((record) => record.nextFollowUpAt != null).sort((a, b) => (a.nextFollowUpAt ?? Infinity) - (b.nextFollowUpAt ?? Infinity));
   const crmActivityRows = data.crmActivities.filter((activity) => (crmActivityTypeFilter === "all" || activity.type === crmActivityTypeFilter) && (!crmActivitySearch.trim() || `${activity.title} ${activity.description}`.toLowerCase().includes(crmActivitySearch.trim().toLowerCase()))).sort((a, b) => b.occurredAt - a.occurredAt);
   const noteRows = [...notes].filter((note) => (noteCategoryFilter === "all" || note.category === noteCategoryFilter) && (!noteSearch.trim() || `${note.title} ${note.content} ${note.tags.join(" ")}`.toLowerCase().includes(noteSearch.trim().toLowerCase()))).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt - a.updatedAt);
+
+  const projectFieldRows = data.fields
+    .map((field) => ({ field, value: project.customFields?.[field.key], populated: !isProjectFieldValueEmpty(field.type, project.customFields?.[field.key]) }))
+    .sort((a, b) => a.field.order - b.field.order || a.field.name.localeCompare(b.field.name));
+  const filteredProjectFieldRows = projectFieldRows.filter(({ field }) =>
+    (fieldTypeFilter === "all" || field.type === fieldTypeFilter) &&
+    (!fieldSearch.trim() || `${field.name} ${field.type} ${field.description ?? ""}`.toLowerCase().includes(fieldSearch.trim().toLowerCase()))
+  );
+  const populatedFieldCount = projectFieldRows.filter((item) => item.populated).length;
+  const requiredFieldCount = projectFieldRows.filter((item) => Boolean(item.field.required)).length;
+  const requiredFieldCompletion = requiredFieldCount ? Math.round(projectFieldRows.filter((item) => item.field.required && item.populated).length / requiredFieldCount * 100) : 100;
+
+  const metricRows = data.metrics.map((metric) => {
+    const progress = getMetricProgress(metric);
+    const trend = getMetricTrend(metric.history ?? []);
+    const history = trend.points.slice(-8);
+    const max = Math.max(1, ...history.map((point) => Math.abs(point.value)));
+    return { metric, progress, trend, history, max };
+  });
+  const filteredMetricRows = metricRows.filter(({ metric }) => !metricSearch.trim() || `${metric.name} ${metric.description} ${metric.unit}`.toLowerCase().includes(metricSearch.trim().toLowerCase()));
+  const targetMetricRows = metricRows.filter((item) => item.progress !== null);
+  const averageMetricProgress = targetMetricRows.length ? Math.round(targetMetricRows.reduce((sum, item) => sum + (item.progress ?? 0), 0) / targetMetricRows.length) : null;
+  const metricReadingCount = metricRows.reduce((sum, item) => sum + item.history.length, 0);
+  const metricMovementCount = metricRows.filter((item) => item.trend.direction !== "neutral").length;
+
+  const teamMemberRows = data.teamMembers.map((member) => {
+    const workload = getMemberWorkload(member, projectTasks, statuses);
+    const assignedTasks = projectTasks.filter((task) => (task.assigneeIds ?? []).includes(member.id));
+    const activeTasks = assignedTasks.filter((task) => !completedStatusIds.has(task.status) && task.status !== "cancelled");
+    return { member, workload, assignedTasks, activeTasks };
+  });
+  const filteredTeamMemberRows = teamMemberRows.filter(({ member }) => !teamSearch.trim() || `${member.name} ${member.role} ${member.email}`.toLowerCase().includes(teamSearch.trim().toLowerCase()));
+  const knownTeamMemberIds = new Set(data.teamMembers.map((member) => member.id));
+  const unassignedTeamTasks = projectTasks.filter((task) => !(task.assigneeIds ?? []).some((id) => knownTeamMemberIds.has(id)));
+  const assignedProjectTaskCount = projectTasks.length - unassignedTeamTasks.length;
+  const activeTeamAssignments = teamMemberRows.reduce((sum, item) => sum + item.workload.activeCount, 0);
+  const teamLeadsCount = data.teamMembers.filter((member) => member.isLead).length;
+  const capacityMembers = teamMemberRows.filter((item) => item.workload.capacityMinutes !== null);
+  const totalTeamCapacityMinutes = capacityMembers.reduce((sum, item) => sum + (item.workload.capacityMinutes ?? 0), 0);
+  const totalTeamScheduledMinutes = capacityMembers.reduce((sum, item) => sum + item.workload.weeklyEstimatedMinutes, 0);
+  const teamCapacityPercent = totalTeamCapacityMinutes > 0 ? Math.round(totalTeamScheduledMinutes / totalTeamCapacityMinutes * 100) : null;
+
   const daysRemaining = project.dueAt === null ? null : getCalendarDayDifference(project.dueAt, Date.now());
 
   const filteredProjectTasks = useMemo(() => {
@@ -453,7 +502,8 @@ export function ProjectDashboard(props: Props) {
       return;
     }
     const field: ProjectFieldDefinition = { id: createId(), projectId: project.id, key, name, type, order: data.fields.length, createdAt: Date.now(), description: String(form.get("description") ?? ""), required: form.get("required") === "on", options };
-    await persistData({ ...data, fields: [...data.fields, field] });
+    const formElement = event.currentTarget;
+    if (await persistData({ ...data, fields: [...data.fields, field] })) { formElement.reset(); setShowFieldCreate(false); }
   };
 
   const addMetric = async (event: FormEvent<HTMLFormElement>) => {
@@ -463,7 +513,8 @@ export function ProjectDashboard(props: Props) {
     const targetValue = toNullableNumber(form.get("target"));
     if (form.get("target") !== null && String(form.get("target")).trim() !== "" && targetValue === null) { setLoadError("Metric target must be a finite number."); return; }
     const metric: ProjectMetric = { id: createId(), projectId: project.id, name, value: initialValue, unit: String(form.get("unit") ?? ""), description: String(form.get("description") ?? ""), targetValue, history: [{ id: createId(), value: initialValue, recordedAt: now, note: "Initial value" }], createdAt: now, updatedAt: now };
-    await persistData({ ...data, metrics: [...data.metrics, metric] });
+    const formElement = event.currentTarget;
+    if (await persistData({ ...data, metrics: [...data.metrics, metric] })) { formElement.reset(); setShowMetricCreate(false); }
   };
 
   const saveMetricHistory = async (event: FormEvent<HTMLFormElement>) => {
@@ -481,7 +532,8 @@ export function ProjectDashboard(props: Props) {
     const capacity = parseOptionalNonNegativeNumber(form.get("capacity"), "Weekly capacity");
     if (!capacity.ok) { setLoadError(capacity.error); return; }
     const member: ProjectTeamMember = { id: createId(), projectId: project.id, name, role: String(form.get("role") ?? "Member"), email: String(form.get("email") ?? ""), color: chooseAvatarColor(name), isLead: data.teamMembers.length === 0 || form.get("isLead") === "on" || !data.teamMembers.some((item) => item.isLead), weeklyCapacityHours: capacity.value ?? undefined, createdAt: Date.now() };
-    await persistData({ ...data, teamMembers: [...data.teamMembers.map((item) => member.isLead ? { ...item, isLead: false } : item), member] });
+    const formElement = event.currentTarget;
+    if (await persistData({ ...data, teamMembers: [...data.teamMembers.map((item) => member.isLead ? { ...item, isLead: false } : item), member] })) { formElement.reset(); setShowTeamCreate(false); }
   };
 
   const addNote = async (event: FormEvent<HTMLFormElement>) => {
@@ -881,19 +933,101 @@ export function ProjectDashboard(props: Props) {
             <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Contacts</h2><p>{crmRows.filter((record) => record.type === "contact").length} shown · {contacts.length} total</p></div><button className="tw-text-button" onClick={() => { setCrmCreateDefaultType("contact"); setShowCrmCreate(true); }}>＋ Add</button></div>{crmRows.filter((record) => record.type === "contact").length ? crmRows.filter((record) => record.type === "contact").map((record) => <CrmRecordRow key={record.id} record={record} linkedCompanyName={record.companyId ? data.crmRecords.find((item) => item.id === record.companyId)?.name ?? record.companyName : record.companyName} ownerName={data.teamMembers.find((member) => member.id === record.ownerMemberId)?.name ?? ""} onEdit={() => setEditingCrmRecord(record)} onDelete={() => void deleteCrmRecord(record)} />) : <div className="tw-muted-small">No contacts match this view.</div>}</div></div>
           <div className="tw-panel tw-crm-activity-panel"><div className="tw-panel-heading"><div><h2>CRM Activity</h2><p>{crmActivityRows.length} visible · {data.crmActivities.length} logged interactions</p></div><div className="tw-project-tab-actions"><input className="tw-small-search" value={crmActivitySearch} onChange={(event) => setCrmActivitySearch(event.target.value)} placeholder="Search activity…"/><select value={crmActivityTypeFilter} onChange={(event) => setCrmActivityTypeFilter(event.target.value)}><option value="all">All activity</option><option value="call">Calls</option><option value="meeting">Meetings</option><option value="email">Emails</option><option value="note">Notes</option><option value="task">Tasks</option></select></div></div>{crmActivityRows.length ? crmActivityRows.map((activity) => <div className="tw-crm-activity-row" key={activity.id}><span className="tw-crm-activity-icon">{activityGlyph(activity.type)}</span><div><strong>{activity.title}</strong><p>{activity.description || activity.type}</p><small>{formatDateTime(activity.occurredAt)}{activity.recordId ? ` · ${data.crmRecords.find((item) => item.id === activity.recordId)?.name ?? "Linked record"}` : " · Unlinked activity"}</small></div><button className="tw-record-edit" onClick={() => setEditingCrmActivity(activity)}>Edit</button><button className="tw-remove-record" onClick={() => void persistData({ ...data, crmActivities: data.crmActivities.filter((item) => item.id !== activity.id) })}>×</button></div>) : <div className="tw-muted-small">No CRM activities match this filter. Log a call, meeting, email or note.</div>}</div>
         </div>}
-        {activeTab === "fields" && <div className="tw-project-generic-tab">
-          <div className="tw-project-tab-heading"><div><h2>Project Fields</h2><p>Define structured custom properties for this project.</p></div><form className="tw-inline-field-form tw-project-field-create" onSubmit={(event) => { void addField(event); }}><input name="name" placeholder="New field name" aria-label="New field name" required/><select name="type" aria-label="Field type"><option value="text">Text</option><option value="number">Number</option><option value="currency">Currency</option><option value="date">Date</option><option value="checkbox">Checkbox</option><option value="url">URL</option><option value="email">Email</option><option value="phone">Phone</option><option value="select">Select</option><option value="multi-select">Multi-select</option><option value="rating">Rating</option></select><input name="options" placeholder="Options (comma separated)" aria-label="Field options"/><input name="description" placeholder="Field description" aria-label="Field description"/><label className="tw-subtask-toggle"><input name="required" type="checkbox"/> Required</label><button className="tw-primary-button" type="submit">＋ Add field</button></form></div>
-          {data.fields.length ? <div className="tw-project-fields-list">{data.fields.map((field) => <div className="tw-project-field-row" key={field.id}><label>{field.name}<small>{field.type}{field.required ? " · Required" : ""}</small>{field.description && <small>{field.description}</small>}</label><ProjectCustomField field={field} value={project.customFields?.[field.key]} onChange={(value) => void updateProjectField(field, value)}/><button className="tw-record-edit" onClick={() => setEditingField(field)}>Edit</button><button className="tw-remove-record" onClick={() => void deleteProjectField(field)} aria-label={`Remove ${field.name}`}>×</button></div>)}</div> : <ProjectEmptyState title="No custom fields" description="Add project-specific properties such as budget, client, URL, health rating or select options." action="Add a field above" onAction={() => document.querySelector<HTMLInputElement>(".tw-inline-field-form input")?.focus()} />}
+        {activeTab === "fields" && <div className="tw-project-generic-tab tw-project-module-page tw-project-fields-page">
+          <div className="tw-project-module-heading">
+            <div><span className="tw-project-module-kicker">PROJECT DATA MODEL</span><h2>Fields & Properties</h2><p>Build a structured profile for this project and keep important information editable in one place.</p></div>
+            <button type="button" className="tw-primary-button" onClick={() => setShowFieldCreate((value) => !value)} aria-expanded={showFieldCreate}>{showFieldCreate ? "Close composer" : "＋ New property"}</button>
+          </div>
+          <div className="tw-project-insight-grid tw-project-fields-summary">
+            <div className="tw-project-insight-card"><span>PROPERTIES</span><strong>{data.fields.length}</strong><small>Defined for this project</small></div>
+            <div className="tw-project-insight-card"><span>POPULATED</span><strong>{populatedFieldCount}<i> / {data.fields.length}</i></strong><small>Properties with a saved value</small></div>
+            <div className="tw-project-insight-card"><span>REQUIRED</span><strong>{requiredFieldCount}</strong><small>Required project details</small></div>
+            <div className="tw-project-insight-card"><span>REQUIRED COVERAGE</span><strong>{requiredFieldCompletion}%</strong><small>{requiredFieldCount ? "Required values completed" : "No required properties"}</small><div className="tw-project-insight-track"><span style={{ width: `${requiredFieldCompletion}%` }}/></div></div>
+          </div>
+          {showFieldCreate && <section className="tw-project-composer">
+            <div className="tw-project-composer-heading"><div><strong>Create a property</strong><small>Choose a field type and define how the project information should be stored.</small></div><button type="button" className="tw-record-edit" onClick={() => setShowFieldCreate(false)} aria-label="Close property composer">×</button></div>
+            <form className="tw-inline-field-form tw-project-field-create" onSubmit={(event) => { void addField(event); }}>
+              <input name="name" placeholder="Property name" aria-label="Property name" required/>
+              <select name="type" aria-label="Property type"><option value="text">Text</option><option value="number">Number</option><option value="currency">Currency</option><option value="date">Date</option><option value="checkbox">Checkbox</option><option value="url">URL</option><option value="email">Email</option><option value="phone">Phone</option><option value="select">Select</option><option value="multi-select">Multi-select</option><option value="rating">Rating</option></select>
+              <input name="options" placeholder="Options for select fields" aria-label="Field options"/>
+              <input name="description" placeholder="Short description (optional)" aria-label="Field description"/>
+              <label className="tw-subtask-toggle"><input name="required" type="checkbox"/> Required</label>
+              <button className="tw-primary-button" type="submit" disabled={busy}>Create property</button>
+            </form>
+          </section>}
+          <div className="tw-project-module-toolbar">
+            <label className="tw-project-module-search"><span>⌕</span><input value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} placeholder="Search properties…" aria-label="Search project properties"/></label>
+            <select value={fieldTypeFilter} onChange={(event) => setFieldTypeFilter(event.target.value)} aria-label="Filter properties by type"><option value="all">All types</option>{Array.from(new Set(data.fields.map((field) => field.type))).sort().map((type) => <option key={type} value={type}>{type}</option>)}</select>
+            <span className="tw-project-module-result-count">{filteredProjectFieldRows.length} of {data.fields.length} properties</span>
+          </div>
+          {filteredProjectFieldRows.length ? <div className="tw-project-fields-list">{filteredProjectFieldRows.map(({ field, value, populated }) => <article className="tw-project-field-row" key={field.id}>
+            <div className="tw-project-field-identity">
+              <span className="tw-project-field-icon">{field.type === "date" ? "◷" : field.type === "checkbox" ? "☑" : ["number","currency","rating"].includes(field.type) ? "∑" : ["url","email","phone"].includes(field.type) ? "↗" : ["select","multi-select"].includes(field.type) ? "▤" : "T"}</span>
+              <div><strong>{field.name}</strong><span className="tw-project-field-meta">{field.type}{field.required ? " · Required" : " · Optional"}</span>{field.description && <small>{field.description}</small>}</div>
+            </div>
+            <div className="tw-project-field-value"><ProjectCustomField field={field} value={value} onChange={(nextValue) => void updateProjectField(field, nextValue)}/><small className={populated ? "is-populated" : ""}>{populated ? "Value saved" : "Awaiting value"}</small></div>
+            <div className="tw-project-field-actions"><button type="button" className="tw-record-edit" onClick={() => setEditingField(field)}>Edit definition</button><button type="button" className="tw-remove-record" onClick={() => void deleteProjectField(field)} aria-label={`Remove ${field.name}`}>×</button></div>
+          </article>)}</div> : data.fields.length ? <ProjectEmptyState title="No matching properties" description="Try another name or field type. Clear the filters to see every property." action="Clear filters" onAction={() => { setFieldSearch(""); setFieldTypeFilter("all"); }}/> : <ProjectEmptyState title="No project properties yet" description="Add structured details such as budget, client, contract date, health rating or reference links." action="Create first property" onAction={() => setShowFieldCreate(true)}/>}
         </div>}
-        {activeTab === "metrics" && <div className="tw-project-generic-tab">
-          <div className="tw-project-tab-heading"><div><h2>Project Metrics</h2><p>Track KPIs over time, set targets and record historical values.</p></div></div>
-          <form className="tw-project-create-inline tw-project-metric-create" onSubmit={(event) => { void addMetric(event); }}><input name="name" placeholder="Metric name" required/><input name="value" type="number" step="any" placeholder="Current value" required/><input name="target" type="number" step="any" placeholder="Target (optional)"/><input name="unit" placeholder="Unit (%, $, users)"/><input name="description" placeholder="What does this measure?"/><button className="tw-primary-button" type="submit">＋ Add metric</button></form>
-          {data.metrics.length ? <div className="tw-project-metric-cards">{data.metrics.map((metric) => { const progress = getMetricProgress(metric); const trend = getMetricTrend(metric.history ?? []); const history = trend.points.slice(-8); const max = Math.max(1, ...history.map((point) => Math.abs(point.value))); return <div className="tw-project-metric-card" key={metric.id}><div className="tw-project-metric-card-head"><span>{metric.name}</span><span className={`tw-metric-trend is-${trend.direction}`}>{trend.percent === null ? "—" : `${trend.direction === "up" ? "+" : ""}${trend.percent}%`}</span></div><strong>{metric.value.toLocaleString()}{metric.unit ? ` ${metric.unit}` : ""}</strong>{metric.description && <p>{metric.description}</p>}{progress !== null && <div className="tw-metric-target"><div><span>Target progress</span><b>{progress}%</b></div><div className="tw-progress-track"><span style={{ width: `${progress}%` }}/></div></div>}{history.length > 1 && <div className="tw-metric-sparkline" aria-label="Metric history">{history.map((point) => <span key={point.id} title={`${point.value} · ${formatDate(point.recordedAt)}`} style={{ height: `${Math.max(10, Math.abs(point.value) / max * 100)}%` }}/>)}</div>}<small>{history.length} recorded values · Updated {formatDate(metric.updatedAt)}</small><div className="tw-project-metric-actions"><button className="tw-secondary-button" onClick={() => setLoggingMetric(metric)}>＋ Log value</button><button className="tw-record-edit" onClick={() => setEditingMetric(metric)}>Edit</button><button className="tw-remove-record" onClick={() => void persistData({ ...data, metrics: data.metrics.filter((item) => item.id !== metric.id) })}>Remove</button></div></div>; })}</div> : <ProjectEmptyState title="No metrics yet" description="Add KPIs with targets and record new measurements over time." action="Use the form above" onAction={() => document.querySelector<HTMLInputElement>(".tw-project-create-inline input")?.focus()} />}
+        {activeTab === "metrics" && <div className="tw-project-generic-tab tw-project-module-page tw-project-metrics-page">
+          <div className="tw-project-module-heading">
+            <div><span className="tw-project-module-kicker">PERFORMANCE INTELLIGENCE</span><h2>Metrics & KPIs</h2><p>Measure outcomes over time, compare current values with targets and retain a history of every update.</p></div>
+            <button type="button" className="tw-primary-button" onClick={() => setShowMetricCreate((value) => !value)} aria-expanded={showMetricCreate}>{showMetricCreate ? "Close composer" : "＋ Add metric"}</button>
+          </div>
+          <div className="tw-project-insight-grid tw-project-metrics-summary">
+            <div className="tw-project-insight-card"><span>TRACKED METRICS</span><strong>{data.metrics.length}</strong><small>Project KPIs</small></div>
+            <div className="tw-project-insight-card"><span>TARGETS SET</span><strong>{targetMetricRows.length}</strong><small>Metrics with measurable targets</small></div>
+            <div className="tw-project-insight-card"><span>AVERAGE TARGET PROGRESS</span><strong>{averageMetricProgress === null ? "—" : `${averageMetricProgress}%`}</strong><small>{averageMetricProgress === null ? "No target-based metrics" : "Average across metrics with targets"}</small><div className="tw-project-insight-track"><span style={{ width: `${averageMetricProgress ?? 0}%` }}/></div></div>
+            <div className="tw-project-insight-card"><span>RECORDED VALUES</span><strong>{metricReadingCount}</strong><small>{metricMovementCount} metrics have historical movement</small></div>
+          </div>
+          {showMetricCreate && <section className="tw-project-composer">
+            <div className="tw-project-composer-heading"><div><strong>Add a project KPI</strong><small>Start with a baseline value. You can log new measurements as the project evolves.</small></div><button type="button" className="tw-record-edit" onClick={() => setShowMetricCreate(false)} aria-label="Close metric composer">×</button></div>
+            <form className="tw-project-create-inline tw-project-metric-create" onSubmit={(event) => { void addMetric(event); }}>
+              <input name="name" placeholder="Metric name" aria-label="Metric name" required/><input name="value" type="number" step="any" placeholder="Current value" aria-label="Current value" required/><input name="target" type="number" step="any" placeholder="Target (optional)" aria-label="Target"/><input name="unit" placeholder="Unit (%, $, users)" aria-label="Unit"/><input name="description" placeholder="What does this measure?" aria-label="Metric description"/><button className="tw-primary-button" type="submit" disabled={busy}>Create KPI</button>
+            </form>
+          </section>}
+          <div className="tw-project-module-toolbar">
+            <label className="tw-project-module-search"><span>⌕</span><input value={metricSearch} onChange={(event) => setMetricSearch(event.target.value)} placeholder="Search metrics…" aria-label="Search project metrics"/></label>
+            <span className="tw-project-module-result-count">{filteredMetricRows.length} of {data.metrics.length} metrics</span>
+          </div>
+          {filteredMetricRows.length ? <div className="tw-project-metric-cards">{filteredMetricRows.map(({ metric, progress, trend, history, max }) => <article className="tw-project-metric-card" key={metric.id}>
+            <div className="tw-project-metric-card-head"><div><span className="tw-project-module-kicker">PROJECT KPI</span><strong>{metric.name}</strong></div><span className={`tw-metric-trend is-${trend.direction}`}>{trend.percent === null ? (trend.direction === "neutral" ? "Stable" : trend.direction === "up" ? "Rising" : "Falling") : `${trend.direction === "up" ? "+" : ""}${trend.percent}%`}</span></div>
+            <div className="tw-project-metric-current"><strong>{metric.value.toLocaleString()}{metric.unit ? ` ${metric.unit}` : ""}</strong><span>Current value</span></div>
+            {metric.description && <p>{metric.description}</p>}
+            {progress !== null && <div className="tw-metric-target"><div><span>Target attainment</span><b>{progress}%</b></div><div className="tw-progress-track"><span style={{ width: `${progress}%` }}/></div><small>{metric.value.toLocaleString()}{metric.unit ? ` ${metric.unit}` : ""} of {metric.targetValue?.toLocaleString()}{metric.unit ? ` ${metric.unit}` : ""}</small></div>}
+            {history.length > 1 && <div className="tw-metric-sparkline" aria-label={`${metric.name} history trend`}>{history.map((point) => <span key={point.id} title={`${point.value} · ${formatDate(point.recordedAt)}`} style={{ height: `${Math.max(12, Math.abs(point.value) / max * 100)}%` }}/>)}</div>}
+            <div className="tw-project-metric-history-meta"><span>{history.length} readings</span><span>Updated {formatDate(metric.updatedAt)}</span></div>
+            <div className="tw-project-metric-actions"><button type="button" className="tw-secondary-button" onClick={() => setLoggingMetric(metric)}>＋ Log value</button><button type="button" className="tw-record-edit" onClick={() => setEditingMetric(metric)}>Edit</button><button type="button" className="tw-remove-record" onClick={() => void persistData({ ...data, metrics: data.metrics.filter((item) => item.id !== metric.id) })} aria-label={`Remove metric ${metric.name}`}>×</button></div>
+          </article>)}</div> : data.metrics.length ? <ProjectEmptyState title="No matching metrics" description="Try a different metric name." action="Clear search" onAction={() => setMetricSearch("")}/> : <ProjectEmptyState title="No project metrics yet" description="Create your first KPI to track a measurable outcome and build a timeline of progress." action="Add first metric" onAction={() => setShowMetricCreate(true)}/>}
         </div>}
-        {activeTab === "team" && <div className="tw-project-generic-tab">
-          <div className="tw-project-tab-heading"><div><h2>Project Team</h2><p>People involved in delivery, ownership and workload planning.</p></div></div>
-          <form className="tw-project-create-inline tw-project-team-create" onSubmit={(event) => { void addTeamMember(event); }}><input name="name" placeholder="Full name" required/><input name="role" placeholder="Role"/><input name="email" type="email" placeholder="Email (optional)"/><input name="capacity" type="number" min="0" step="0.5" placeholder="Weekly capacity (hours)"/><label className="tw-subtask-toggle"><input name="isLead" type="checkbox"/> Project lead</label><button className="tw-primary-button" type="submit">＋ Add member</button></form>
-          {data.teamMembers.length ? <div className="tw-team-grid">{data.teamMembers.map((member) => { const workload = getMemberWorkload(member, projectTasks, statuses); return <div className="tw-team-card tw-team-card-detailed" key={member.id}><div className="tw-team-card-main"><span className="tw-team-avatar" style={{ background: member.color }}>{initials(member.name)}</span><div><strong>{member.name}</strong><p>{member.role || "Team member"}{member.isLead ? " · Lead" : ""}</p>{member.email && <small>{member.email}</small>}</div><button className="tw-record-edit" onClick={() => setEditingTeamMember(member)}>Edit</button><button className="tw-remove-record" onClick={() => void removeTeamMember(member)} title="Remove member and unassign their project tasks">×</button></div><div className="tw-team-workload-stats"><span><b>{workload.assignedCount}</b> assigned</span><span><b>{workload.activeCount}</b> active</span><span><b>{workload.completedCount}</b> complete</span><span><b>{formatMinutes(workload.actualMinutes)}</b> tracked</span></div>{workload.capacityMinutes !== null && workload.capacityPercent !== null && <div className="tw-team-capacity"><div><span>Estimated workload</span><b>{workload.capacityPercent}% of weekly capacity</b></div><div className="tw-progress-track"><span style={{ width: `${Math.min(100, Math.max(0, workload.capacityPercent))}%`, background: workload.capacityPercent > 100 ? "#e47782" : undefined }}/></div><small>{formatMinutes(workload.weeklyEstimatedMinutes)} scheduled this week / {member.weeklyCapacityHours}h capacity</small></div>}</div>; })}</div> : <ProjectEmptyState title="No team members" description="Add the people responsible for this project." action="Use the form above" onAction={() => document.querySelector<HTMLInputElement>(".tw-project-create-inline input")?.focus()} />}
+        {activeTab === "team" && <div className="tw-project-generic-tab tw-project-module-page tw-project-team-page">
+          <div className="tw-project-module-heading">
+            <div><span className="tw-project-module-kicker">DELIVERY & OWNERSHIP</span><h2>Project Team</h2><p>Understand who owns the work, how much is in progress and where assignments are still missing.</p></div>
+            <button type="button" className="tw-primary-button" onClick={() => setShowTeamCreate((value) => !value)} aria-expanded={showTeamCreate}>{showTeamCreate ? "Close composer" : "＋ Add member"}</button>
+          </div>
+          <div className="tw-project-insight-grid tw-project-team-summary">
+            <div className="tw-project-insight-card"><span>TEAM MEMBERS</span><strong>{data.teamMembers.length}</strong><small>{teamLeadsCount} project lead{teamLeadsCount === 1 ? "" : "s"}</small></div>
+            <div className="tw-project-insight-card"><span>OWNED TASKS</span><strong>{assignedProjectTaskCount}</strong><small>Of {projectTasks.length} active project tasks</small></div>
+            <div className="tw-project-insight-card"><span>ACTIVE ASSIGNMENTS</span><strong>{activeTeamAssignments}</strong><small>Active task-to-member links</small></div>
+            <div className="tw-project-insight-card"><span>WEEKLY CAPACITY</span><strong>{teamCapacityPercent === null ? "—" : `${teamCapacityPercent}%`}</strong><small>{capacityMembers.length ? `${capacityMembers.length} members with capacity set` : "Set weekly capacity on members"}</small><div className="tw-project-insight-track"><span style={{ width: `${Math.min(100, Math.max(0, teamCapacityPercent ?? 0))}%` }}/></div></div>
+          </div>
+          {showTeamCreate && <section className="tw-project-composer">
+            <div className="tw-project-composer-heading"><div><strong>Add a project member</strong><small>Set a role and optional weekly capacity to make workload planning more useful.</small></div><button type="button" className="tw-record-edit" onClick={() => setShowTeamCreate(false)} aria-label="Close team composer">×</button></div>
+            <form className="tw-project-create-inline tw-project-team-create" onSubmit={(event) => { void addTeamMember(event); }}>
+              <input name="name" placeholder="Full name" aria-label="Full name" required/><input name="role" placeholder="Role" aria-label="Role"/><input name="email" type="email" placeholder="Email (optional)" aria-label="Email"/><input name="capacity" type="number" min="0" step="0.5" placeholder="Weekly capacity (hours)" aria-label="Weekly capacity"/><label className="tw-subtask-toggle"><input name="isLead" type="checkbox"/> Project lead</label><button className="tw-primary-button" type="submit" disabled={busy}>Add member</button>
+            </form>
+          </section>}
+          <div className="tw-project-module-toolbar">
+            <label className="tw-project-module-search"><span>⌕</span><input value={teamSearch} onChange={(event) => setTeamSearch(event.target.value)} placeholder="Search team members…" aria-label="Search team members"/></label>
+            <span className="tw-project-module-result-count">{filteredTeamMemberRows.length} of {data.teamMembers.length} members</span>
+          </div>
+          {filteredTeamMemberRows.length ? <div className="tw-team-grid">{filteredTeamMemberRows.map(({ member, workload, activeTasks }) => <article className="tw-team-card tw-team-card-detailed" key={member.id}>
+            <div className="tw-team-card-main"><span className="tw-team-avatar" style={{ background: member.color }}>{initials(member.name)}</span><div className="tw-team-member-identity"><strong>{member.name}</strong><p>{member.role || "Team member"}</p>{member.email && <small>{member.email}</small>}</div><div className="tw-team-member-badges">{member.isLead && <span className="is-lead">PROJECT LEAD</span>}<span>{workload.capacityMinutes === null ? "CAPACITY NOT SET" : `${workload.capacityPercent}% LOAD`}</span></div><div className="tw-team-member-actions"><button type="button" className="tw-record-edit" onClick={() => setEditingTeamMember(member)}>Edit</button><button type="button" className="tw-remove-record" onClick={() => void removeTeamMember(member)} title="Remove member and unassign their project tasks" aria-label={`Remove ${member.name}`}>×</button></div></div>
+            <div className="tw-team-workload-stats"><div><strong>{workload.assignedCount}</strong><span>Assigned</span></div><div><strong>{workload.activeCount}</strong><span>Active</span></div><div><strong>{workload.completedCount}</strong><span>Complete</span></div><div><strong>{formatMinutes(workload.actualMinutes)}</strong><span>Tracked</span></div></div>
+            <div className="tw-team-capacity"><div className="tw-team-capacity-head"><span>Estimated this week</span><b>{workload.capacityPercent === null ? "No capacity limit" : `${workload.capacityPercent}% of capacity`}</b></div>{workload.capacityMinutes !== null && <div className="tw-progress-track"><span style={{ width: `${Math.min(100, Math.max(0, workload.capacityPercent ?? 0))}%`, background: (workload.capacityPercent ?? 0) > 100 ? "var(--tw-red, #e47782)" : undefined }}/></div>}<small>{formatMinutes(workload.weeklyEstimatedMinutes)} scheduled{member.weeklyCapacityHours ? ` / ${member.weeklyCapacityHours}h capacity` : " · Add a weekly capacity in Edit"}</small></div>
+            <div className="tw-team-assigned-tasks"><div className="tw-team-assigned-heading"><strong>Current work</strong><span>{activeTasks.length} active</span></div>{activeTasks.length ? activeTasks.slice(0, 3).map((task) => <button type="button" key={task.id} onClick={() => onSelectTask(task.id)}><span>{task.issueKey ?? "TASK"}</span>{task.title}</button>) : <small>No active tasks assigned.</small>}</div>
+          </article>)}</div> : data.teamMembers.length ? <ProjectEmptyState title="No matching team members" description="Try another name, role or email." action="Clear search" onAction={() => setTeamSearch("")}/> : <ProjectEmptyState title="No project team yet" description="Add people to track ownership, workload, capacity and task execution." action="Add first member" onAction={() => setShowTeamCreate(true)}/>}
+          {unassignedTeamTasks.length > 0 && <section className="tw-project-unassigned-panel"><div><strong>Unassigned work</strong><span>{unassignedTeamTasks.length} task{unassignedTeamTasks.length === 1 ? "" : "s"} without a project team owner</span></div><div className="tw-project-unassigned-list">{unassignedTeamTasks.slice(0, 5).map((task) => <button type="button" key={task.id} onClick={() => onSelectTask(task.id)}><span>{task.issueKey ?? "TASK"}</span>{task.title}</button>)}</div></section>}
         </div>}
         {activeTab === "notes" && <div className="tw-project-generic-tab">
           <div className="tw-project-tab-heading"><div><h2>Project Notes</h2><p>Keep project-specific context, decisions and meeting summaries close to the work.</p></div></div>

@@ -67,3 +67,37 @@ test('project goal cards render a prominent accessible semicircular progress arc
   assert.match(css, /\.tw-goal-progress-fill \{/);
   assert.match(css, /\.tw-goal-progress-value \{/);
 });
+
+
+test('project Fields, Metrics and Team tabs provide actionable operational dashboards', async () => {
+  const [dashboard, css] = await Promise.all([
+    read('../src/app/ProjectDashboard.tsx'),
+    read('../src/styles/project-dashboard.css')
+  ]);
+
+  assert.ok(dashboard.includes('const [fieldSearch, setFieldSearch]'));
+  assert.ok(dashboard.includes('const [fieldTypeFilter, setFieldTypeFilter]'));
+  assert.ok(dashboard.includes('REQUIRED COVERAGE'));
+  assert.ok(dashboard.includes('Search project properties'));
+  assert.ok(dashboard.includes('Value saved'));
+  assert.ok(dashboard.includes('Create property'));
+  assert.ok(dashboard.includes('updateProjectField(field, nextValue)'));
+
+  assert.ok(dashboard.includes('AVERAGE TARGET PROGRESS'));
+  assert.ok(dashboard.includes('RECORDED VALUES'));
+  assert.ok(dashboard.includes('Search project metrics'));
+  assert.ok(dashboard.includes('Target attainment'));
+  assert.ok(dashboard.includes('setLoggingMetric(metric)'));
+  assert.ok(dashboard.includes('saveMetricHistory'));
+
+  assert.ok(dashboard.includes('ACTIVE ASSIGNMENTS'));
+  assert.ok(dashboard.includes('WEEKLY CAPACITY'));
+  assert.ok(dashboard.includes('Unassigned work'));
+  assert.ok(dashboard.includes('Search team members'));
+  assert.ok(dashboard.includes('onSelectTask(task.id)'));
+  assert.ok(dashboard.includes('removeTeamMember(member)'));
+
+  for (const selector of ['.tw-project-insight-grid', '.tw-project-field-row', '.tw-project-metric-card', '.tw-team-card-detailed', '.tw-project-unassigned-panel']) {
+    assert.ok(css.includes(selector), 'Missing premium project module style: ' + selector);
+  }
+});
