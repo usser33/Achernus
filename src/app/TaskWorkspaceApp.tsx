@@ -124,6 +124,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   const [graphFocusBoardId, setGraphFocusBoardId] = useState<string | null>(null);
   const [graphFocusProjectGoalId, setGraphFocusProjectGoalId] = useState<string | null>(null);
   const [graphFocusMilestoneId, setGraphFocusMilestoneId] = useState<string | null>(null);
+  const [graphFocusCrmObject, setGraphFocusCrmObject] = useState<{ type: "contact" | "company" | "deal" | "activity"; id: string } | null>(null);
   const [projectInitialTab, setProjectInitialTab] = useState<"overview" | "tasks" | "goals" | "milestones" | "crm" | "fields" | "metrics" | "team" | "notes">("tasks");
   const [projectInitialCrmAction, setProjectInitialCrmAction] = useState<"contact" | "company" | "activity" | null>(null);
   const [search, setSearch] = useState("");
@@ -348,6 +349,12 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
     if (node.type === "goal") { setGraphFocusGoalId(node.recordId); setActiveModule("goals"); return; }
     if (node.type === "habit") { setGraphFocusHabitId(node.recordId); setActiveModule("habits"); return; }
     if (node.type === "board") { setGraphFocusBoardId(node.recordId); setActiveModule("boards"); return; }
+    if (node.type === "crm-contact" || node.type === "crm-company" || node.type === "crm-deal" || node.type === "crm-activity") {
+      const type = node.type === "crm-contact" ? "contact" : node.type === "crm-company" ? "company" : node.type === "crm-deal" ? "deal" : "activity";
+      setGraphFocusCrmObject({ type, id: node.recordId });
+      setActiveModule("crm");
+      return;
+    }
     if (node.type === "project-goal" || node.type === "milestone") {
       const projectId = node.contextId;
       if (!projectId || !projects.some((project) => project.id === projectId)) { setError("The parent project for this object is no longer available."); return; }
@@ -669,7 +676,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             {activeModule === "activity" && <ActivityHistoryView service={activityHistoryService} />}
             {activeModule === "health" && <DataHealthView service={dataHealthService} />}
             {activeModule === "object-graph" && <ObjectGraphView service={objectGraphService} vaultService={vaultGraphService} settings={objectGraphSettings} onChangeSettings={persistObjectGraphSettings} onOpenNode={openGraphNode} />}
-            {activeModule === "crm" && <CrmView service={crmService} projects={projects.filter((project) => project.archivedAt === null)} tasks={tasks} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} />}
+            {activeModule === "crm" && <CrmView service={crmService} projects={projects.filter((project) => project.archivedAt === null)} tasks={tasks} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} initialObject={graphFocusCrmObject} onInitialObjectHandled={() => setGraphFocusCrmObject(null)} />}
             {activeModule === "notes" && <GeneralNotesView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "notes-dashboard" && <NotesDashboardView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "appearance" && <AppearanceView value={appearanceDraft} savedValue={savedAppearanceSettings} activeSkin={workspaceSkin} onSelectSkin={saveWorkspaceSkin} backgroundImageUrl={customBackgroundUrl} savedBackgroundImageUrl={savedCustomBackgroundUrl} onBackgroundPreviewChange={updateCustomBackgroundPreview} onUploadBackground={onUploadAppearanceBackground} onDeleteBackground={onDeleteAppearanceBackground} onChange={setAppearanceDraft} onSave={saveAppearance} />}
