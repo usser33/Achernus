@@ -70,7 +70,7 @@ export const WIDGET_CATALOG: WidgetDefinition[] = [
   { type: "company-deals", name: "Company opportunities", description: "Deals linked to this CRM company.", defaultTitle: "Opportunities", defaultSpan: 6, defaultHeight: "regular" },
   { type: "company-projects", name: "Company projects", description: "Projects associated with this company.", defaultTitle: "Projects", defaultSpan: 6, defaultHeight: "regular" },
   { type: "company-activity", name: "Company activity", description: "CRM interactions linked to this company.", defaultTitle: "Recent activity", defaultSpan: 6, defaultHeight: "regular" },
-  { type: "company-notes", name: "Company notes", description: "The notes stored on the original CRM company record.", defaultTitle: "Account notes", defaultSpan: 12, defaultHeight: "regular" }
+  { type: "company-notes", name: "Company notes", description: "The notes stored on the original CRM company record.", defaultTitle: "Account notes", defaultSpan: 12, defaultHeight: "regular" } },
   { type: "team-overview", name: "Team overview", description: "Project team roster, leadership and weekly capacity.", defaultTitle: "Team overview", defaultSpan: 12, defaultHeight: "regular" },
   { type: "team-members", name: "Team members", description: "People and roles from the original project team.", defaultTitle: "Team members", defaultSpan: 6, defaultHeight: "tall" },
   { type: "team-capacity", name: "Team capacity", description: "Weekly capacity by existing team member.", defaultTitle: "Weekly capacity", defaultSpan: 6, defaultHeight: "regular" },
