@@ -34,7 +34,8 @@ const sources = [
   "src/styles/skins/emerald-citadel-architecture.css",
   "src/styles/skins/emerald-citadel-modules.css",
   "src/styles/skins/emerald-citadel-detailing.css",
-  "src/styles/skins/black-amoled.css"
+  "src/styles/skins/black-amoled.css",
+  "src/styles/skins/white-amoled.css"
 ];
 
 const sections = [];

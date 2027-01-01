@@ -20,7 +20,7 @@ test("saved skin preferences are preserved and Emerald is no longer experimental
   assert.equal(getInitialWorkspaceSkin("achernus", true), "achernus");
   assert.equal(getInitialWorkspaceSkin("emerald-citadel", false), "emerald-citadel");
   assert.equal(getInitialWorkspaceSkin("removed-skin", true), "black-amoled");
-  assert.deepEqual(WORKSPACE_SKINS.map((skin) => skin.id), ["emerald-citadel", "achernus", "black-amoled"]);
+  assert.deepEqual(WORKSPACE_SKINS.map((skin) => skin.id), ["emerald-citadel", "achernus", "black-amoled", "white-amoled"]);
   assert.equal(getWorkspaceSkin("emerald-citadel").experimental, false);
   assert.equal(getWorkspaceSkin("emerald-citadel").edition, "STANDARD");
   assert.equal(getWorkspaceSkin("achernus").experimental, false);
@@ -90,4 +90,31 @@ test("Black AMOLED styles the fullscreen Pomodoro portal outside the workspace r
   assert.match(view, /className="tw-pomodoro-fullscreen" data-skin=\{workspaceSkin\}/);
   assert.match(css, /\.tw-pomodoro-fullscreen\[data-skin="black-amoled"\] \{[\s\S]*?background: #000000 !important/);
   assert.match(css, /\.tw-pomodoro-fullscreen\[data-skin="black-amoled"\] \.tw-pomodoro-fullscreen-time-unit/);
+});
+
+
+test("White AMOLED is selectable, persisted, and exposes a complete light preview palette", () => {
+  const whiteAmoled = SKIN_SELECTOR_ENTRIES.find((skin) => skin.id === "white-amoled");
+  assert.ok(whiteAmoled, "White AMOLED should appear in the skin selector");
+  assert.equal(whiteAmoled.locked, undefined);
+  assert.equal(whiteAmoled.name, "White AMOLED");
+  assert.equal(whiteAmoled.edition, "STANDARD");
+  assert.deepEqual(whiteAmoled.preview, ["#ffffff", "#f5f5f6", "#62666e", "#17191e"]);
+  assert.equal(normalizeWorkspaceSkin("white-amoled"), "white-amoled");
+  assert.equal(getInitialWorkspaceSkin("white-amoled", false), "white-amoled");
+  assert.equal(getWorkspaceSkin("white-amoled").id, "white-amoled");
+  assert.equal(DEFAULT_WORKSPACE_SKIN, "black-amoled");
+});
+
+
+test("White AMOLED owns a scoped bright palette and is included in the standalone stylesheet build", async () => {
+  const css = await readFile(new URL("../src/styles/skins/white-amoled.css", import.meta.url), "utf8");
+  const selector = await readFile(new URL("../src/styles/skin-selector.css", import.meta.url), "utf8");
+  const build = await readFile(new URL("../scripts/build-css.mjs", import.meta.url), "utf8");
+  assert.match(css, /\.tw-root\[data-skin="white-amoled"\]/);
+  assert.match(css, /--tw-bg:\s*#ffffff !important/);
+  assert.match(css, /--tw-surface:\s*#f7f7f8 !important/);
+  assert.match(css, /--tw-text:\s*#17191e !important/);
+  assert.match(selector, /data-skin-preview="white-amoled"/);
+  assert.match(build, /src\/styles\/skins\/white-amoled\.css/);
 });
