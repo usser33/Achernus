@@ -1,4 +1,4 @@
-const NODE_TYPES = ["task", "project", "habit", "goal", "board", "note"];
+const NODE_TYPES = ["task", "project", "goal", "project-goal", "milestone", "habit", "board", "note"];
 
 function list(value) { return Array.isArray(value) ? value : []; }
 function text(value, fallback = "") { return typeof value === "string" && value.trim() ? value.trim() : fallback; }
@@ -14,18 +14,20 @@ export function buildNativeObjectGraph(input = {}, options = {}) {
   const boards = list(input.boards);
   const dependencies = list(input.dependencies);
   const taskTags = list(input.taskTags);
+  const projectGoals = list(input.projectGoals);
+  const milestones = list(input.milestones);
   const nodes = [];
   const nodeIds = new Set();
   const edges = [];
   const edgeIds = new Set();
 
-  const addNode = (type, record, title, subtitle, status, color = null) => {
+  const addNode = (type, record, title, subtitle, status, color = null, contextId = null) => {
     if (!record || typeof record.id !== "string" || !record.id.trim()) return null;
     const id = `achernus:${type}:${record.id}`;
     if (nodeIds.has(id)) return id;
     nodeIds.add(id);
     nodes.push({
-      id, recordId: record.id, type, source: "native",
+      id, recordId: record.id, type, source: "native", contextId: typeof contextId === "string" ? contextId : null,
       title: text(title, type), subtitle: text(subtitle), status: text(status),
       color: typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) ? color : null,
       updatedAt: Number.isFinite(record.updatedAt) ? record.updatedAt : null
@@ -37,6 +39,8 @@ export function buildNativeObjectGraph(input = {}, options = {}) {
   for (const project of projects) addNode("project", project, project.name, "Project", project.status, project.color);
   for (const habit of habits) addNode("habit", habit, habit.name, habit.category || "Habit", habit.status, habit.color);
   for (const goal of goals) addNode("goal", goal, goal.title, goal.category || "Global goal", goal.status);
+  for (const goal of projectGoals) addNode("project-goal", goal, goal.title, "Project goal", goal.status, null, goal.projectId);
+  for (const milestone of milestones) addNode("milestone", milestone, milestone.title, "Project milestone", milestone.status, null, milestone.projectId);
   for (const board of boards) addNode("board", board, board.name, "Board", "active");
 
   const addEdge = (fromType, fromId, toType, toId, relation) => {
@@ -59,7 +63,17 @@ export function buildNativeObjectGraph(input = {}, options = {}) {
   }
   for (const goal of goals) {
     for (const projectId of list(goal.linkedProjectIds)) addEdge("goal", goal.id, "project", projectId, "supports-project");
+    for (const projectGoalId of list(goal.linkedProjectGoalIds)) addEdge("goal", goal.id, "project-goal", projectGoalId, "supports-project-goal");
     for (const taskId of list(goal.linkedTaskIds)) addEdge("goal", goal.id, "task", taskId, "supports-task");
+  }
+  for (const goal of projectGoals) {
+    addEdge("project-goal", goal.id, "project", goal.projectId, "belongs-to");
+    for (const taskId of list(goal.linkedTaskIds)) addEdge("project-goal", goal.id, "task", taskId, "supports-task");
+  }
+  for (const milestone of milestones) {
+    addEdge("milestone", milestone.id, "project", milestone.projectId, "belongs-to");
+    for (const taskId of list(milestone.linkedTaskIds)) addEdge("milestone", milestone.id, "task", taskId, "tracks-task");
+    for (const prerequisiteId of list(milestone.dependsOnMilestoneIds)) addEdge("milestone", milestone.id, "milestone", prerequisiteId, "depends-on-milestone");
   }
   for (const habit of habits) {
     for (const projectId of list(habit.linkedProjectIds)) addEdge("habit", habit.id, "project", projectId, "contributes-to");
@@ -94,8 +108,8 @@ export function layoutGraphNodes(nodes, width = 1000, height = 640) {
   const safeNodes = list(nodes);
   const centerX = width / 2;
   const centerY = height / 2;
-  const rings = { project: 105, goal: 175, habit: 235, board: 285, task: 335, note: 390 };
-  const offsets = { project: -Math.PI / 2, goal: -Math.PI / 3, habit: Math.PI / 6, board: Math.PI, task: 0, note: Math.PI / 2 };
+  const rings = { project: 95, goal: 150, "project-goal": 205, milestone: 255, habit: 300, board: 340, task: 380, note: 420 };
+  const offsets = { project: -Math.PI / 2, goal: -Math.PI / 3, "project-goal": -Math.PI / 5, milestone: Math.PI / 4, habit: Math.PI / 6, board: Math.PI, task: 0, note: Math.PI / 2 };
   const groups = new Map(NODE_TYPES.map((type) => [type, []]));
   for (const node of safeNodes) {
     if (!groups.has(node.type)) groups.set(node.type, []);
@@ -135,5 +149,5 @@ export function getObjectGraphConnections(snapshot, nodeId) {
 }
 
 export function getObjectGraphTypeLabel(type) {
-  return ({ task: "Tasks", project: "Projects", habit: "Habits", goal: "Goals", board: "Boards", note: "Notes" })[type] ?? "Objects";
+  return ({ task: "Tasks", project: "Projects", habit: "Habits", goal: "Global goals", "project-goal": "Project goals", milestone: "Milestones", board: "Boards", note: "Notes" })[type] ?? "Objects";
 }
