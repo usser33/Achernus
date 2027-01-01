@@ -366,6 +366,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
         : Math.min(60_000, Math.max(0, reviewedAt - reviewStartedAtRef.current));
       await service.gradeCard(activeCard.id, rating, reviewedAt, recallConfidence, timeSpentMs);
       setSessionReviewed((count) => count + 1);
+      reviewStartedAtRef.current = Date.now();
       setRevealed(false);
       setRecallConfidence("unsure");
       await refresh();
@@ -812,7 +813,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
             <div className="tw-review-leech-actions"><button type="button" onClick={() => beginEdit(item.card)}>Edit card</button>{item.card.sourcePath && <button type="button" onClick={() => onOpenNote(item.card.sourcePath!)}>Open note</button>}</div>
           </article>) : <div className="tw-review-memory-empty"><strong>No recurring problem cards</strong><p>Cards that accumulate four or more lapses without two consecutive successful reviews will appear here.</p></div>}
         </div>
-      </section>}}
+      </section>}
     </div>
   );
 }
