@@ -1,5 +1,5 @@
 import type { ReviewCard, ReviewLog, ReviewRating, ReviewCardState } from "../../core/models/entities";
-import { EventBus } from "../../core/events/EventBus";
+import type { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
 import { buildReviewQueue, DEFAULT_NEW_CARDS_PER_DAY, scheduleReviewCard } from "./spaced-repetition.mjs";
 
