@@ -28,6 +28,9 @@ interface Props {
   initialTab?: "overview" | "tasks" | "goals" | "milestones" | "crm" | "fields" | "metrics" | "team" | "notes";
   initialCrmAction?: "contact" | "company" | "activity";
   onInitialActionHandled?: () => void;
+  initialProjectGoalId?: string | null;
+  initialMilestoneId?: string | null;
+  onInitialObjectHandled?: () => void;
 }
 
 type TabId = "overview" | "tasks" | "goals" | "milestones" | "crm" | "fields" | "metrics" | "team" | "notes";
@@ -46,7 +49,7 @@ const TABS: Array<{ id: TabId; label: string }> = [
 ];
 
 export function ProjectDashboard(props: Props) {
-  const { project, tasks, statuses, priorities, projectService, projectWorkspaceService, notesService, taskService, onBack, onRefresh, onSelectTask, onDelete, initialTab = "tasks", initialCrmAction, onInitialActionHandled } = props;
+  const { project, tasks, statuses, priorities, projectService, projectWorkspaceService, notesService, taskService, onBack, onRefresh, onSelectTask, onDelete, initialTab = "tasks", initialCrmAction, onInitialActionHandled, initialProjectGoalId, initialMilestoneId, onInitialObjectHandled } = props;
   const [data, setData] = useState<ProjectWorkspaceData>(emptyData());
   const [notes, setNotes] = useState<VaultNote[]>([]);
   const [loadingData, setLoadingData] = useState(true);
@@ -133,6 +136,21 @@ export function ProjectDashboard(props: Props) {
   }, [project.id, projectWorkspaceService, notesService, initialTab, initialCrmAction]);
 
   useEffect(() => {
+    if (loadingData) return;
+    if (initialProjectGoalId) {
+      const target = data.goals.find((goal) => goal.id === initialProjectGoalId);
+      if (target) { setActiveTab("goals"); setEditingGoal(target); }
+      else setLoadError("The selected project goal is no longer available.");
+      onInitialObjectHandled?.();
+    } else if (initialMilestoneId) {
+      const target = data.milestones.find((milestone) => milestone.id === initialMilestoneId);
+      if (target) { setActiveTab("milestones"); setEditingMilestone(target); }
+      else setLoadError("The selected milestone is no longer available.");
+      onInitialObjectHandled?.();
+    }
+  }, [data.goals, data.milestones, initialProjectGoalId, initialMilestoneId, loadingData, onInitialObjectHandled]);
+
+  useEffect(() => {
     let active = true;
     const refreshNotes = () => { void notesService.listProjectNotes(project.id).then((rows) => { if (active) setNotes(mergeVaultAndLegacyNotes(rows, data.notes)); }).catch((error: unknown) => { if (active) setLoadError(error instanceof Error ? error.message : "Could not refresh project notes."); }); };
     const unsubscribe = notesService.subscribe(refreshNotes);
@@ -210,6 +228,7 @@ export function ProjectDashboard(props: Props) {
   const crmFollowUpRows = [...data.crmRecords].filter((record) => record.nextFollowUpAt != null).sort((a, b) => (a.nextFollowUpAt ?? Infinity) - (b.nextFollowUpAt ?? Infinity));
   const crmActivityRows = data.crmActivities.filter((activity) => (crmActivityTypeFilter === "all" || activity.type === crmActivityTypeFilter) && (!crmActivitySearch.trim() || `${activity.title} ${activity.description}`.toLowerCase().includes(crmActivitySearch.trim().toLowerCase()))).sort((a, b) => b.occurredAt - a.occurredAt);
   const noteRows = [...notes].filter((note) => (noteCategoryFilter === "all" || note.category === noteCategoryFilter) && (!noteSearch.trim() || `${note.title} ${note.content} ${note.tags.join(" ")}`.toLowerCase().includes(noteSearch.trim().toLowerCase()))).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt - a.updatedAt);
+
   const projectFieldRows = data.fields
     .map((field) => ({ field, value: project.customFields?.[field.key], populated: !isProjectFieldValueEmpty(field.type, project.customFields?.[field.key]) }))
     .sort((a, b) => a.field.order - b.field.order || a.field.name.localeCompare(b.field.name));

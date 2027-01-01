@@ -68,6 +68,7 @@ test('project goal cards render a prominent accessible semicircular progress arc
   assert.match(css, /\.tw-goal-progress-value \{/);
 });
 
+
 test('project Fields, Metrics and Team tabs provide actionable operational dashboards', async () => {
   const [dashboard, css] = await Promise.all([
     read('../src/app/ProjectDashboard.tsx'),

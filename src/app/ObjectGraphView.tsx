@@ -1,0 +1,480 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { ObjectGraphService } from "../domain/object-graph/ObjectGraphService";
+import type { VaultGraphService, VaultGraphProgress } from "../domain/object-graph/VaultGraphService";
+import { buildObjectGraphEdgePath, buildObjectGraphHullPath, buildObjectGraphLayout, getObjectGraphConnections, getObjectGraphLabelNodeIds, getObjectGraphTypeLabel } from "../domain/object-graph/object-graph.mjs";
+import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
+import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
+import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
+
+interface Props {
+  service: ObjectGraphService;
+  vaultService: VaultGraphService;
+  settings: ObjectGraphSettings;
+  onChangeSettings: (settings: ObjectGraphSettings) => Promise<void>;
+  onOpenNode: (node: ObjectGraphNode) => void;
+}
+
+const GRAPH_FILTERS: Array<{ value: ObjectGraphNodeType | "all"; label: string }> = [
+  { value: "all", label: "All objects" },
+  { value: "task", label: "Tasks" },
+  { value: "project", label: "Projects" },
+  { value: "goal", label: "Global goals" },
+  { value: "project-goal", label: "Project goals" },
+  { value: "milestone", label: "Milestones" },
+  { value: "crm-contact", label: "CRM contacts" },
+  { value: "crm-company", label: "CRM companies" },
+  { value: "crm-deal", label: "Opportunities" },
+  { value: "crm-activity", label: "CRM activities" },
+  { value: "habit", label: "Habits" },
+  { value: "board", label: "Boards" },
+  { value: "note", label: "Vault notes" }
+];
+
+const EMPTY_PROGRESS: VaultGraphProgress = { scannedFiles: 0, totalFiles: 0, indexedNodes: 0 };
+
+export function ObjectGraphView({ service, vaultService, settings, onChangeSettings, onOpenNode }: Props) {
+  const [nativeSnapshot, setNativeSnapshot] = useState<ObjectGraphSnapshot | null>(null);
+  const [vaultSnapshot, setVaultSnapshot] = useState<ObjectGraphSnapshot | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [vaultError, setVaultError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ObjectGraphNodeType | "all">("all");
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [folderChoices, setFolderChoices] = useState<string[]>([]);
+  const [folderLoading, setFolderLoading] = useState(false);
+  const [folderSearch, setFolderSearch] = useState("");
+  const [vaultIndexing, setVaultIndexing] = useState(false);
+  const [vaultProgress, setVaultProgress] = useState<VaultGraphProgress>(EMPTY_PROGRESS);
+  const [vaultCompletedFiles, setVaultCompletedFiles] = useState<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!settings.enabled) {
+      setNativeSnapshot(null);
+      setSelectedNodeId(null);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void service.buildNativeGraph({ includeArchived: settings.includeArchived })
+      .then((result) => {
+        if (!active) return;
+        setNativeSnapshot(result);
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Qubit Graph could not read native workspace objects.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [service, settings.enabled, settings.includeArchived, reloadToken]);
+
+  useEffect(() => {
+    if (!settings.enabled || !settings.vaultEnabled) {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      setVaultIndexing(false);
+      setVaultSnapshot(null);
+      setVaultProgress(EMPTY_PROGRESS);
+      setVaultCompletedFiles(null);
+    }
+  }, [settings.enabled, settings.vaultEnabled]);
+
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    const availableIds = new Set([...(nativeSnapshot?.nodes ?? []), ...(vaultSnapshot?.nodes ?? [])].map((node) => node.id));
+    setSelectedNodeId((current) => current && availableIds.has(current) ? current : null);
+  }, [nativeSnapshot, vaultSnapshot]);
+
+  const combinedSnapshot = useMemo(
+    () => nativeSnapshot ? mergeObjectGraphSnapshots(nativeSnapshot, vaultSnapshot) : null,
+    [nativeSnapshot, vaultSnapshot]
+  );
+  const filteredNodes = useMemo(() => {
+    if (!combinedSnapshot) return [];
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    return combinedSnapshot.nodes.filter((node) => {
+      if (filter !== "all" && node.type !== filter) return false;
+      if (!normalizedQuery) return true;
+      return `${node.title} ${node.subtitle} ${node.status} ${node.recordId}`.toLocaleLowerCase().includes(normalizedQuery);
+    });
+  }, [combinedSnapshot, filter, query]);
+
+  const visibleNodes = useMemo(
+    () => filteredNodes.slice(0, settings.visibleNodeLimit),
+    [filteredNodes, settings.visibleNodeLimit]
+  );
+  const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
+  const visibleEdges = useMemo(
+    () => (combinedSnapshot?.edges ?? []).filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)),
+    [combinedSnapshot, visibleNodeIds]
+  );
+  const graphLayout = useMemo(
+    () => buildObjectGraphLayout(visibleNodes, 1000, 800, visibleEdges),
+    [visibleNodes, visibleEdges]
+  );
+  const positions = graphLayout.positions;
+  const clusters = graphLayout.clusters;
+  const positionById = useMemo(() => new Map(positions.map((point) => [point.node.id, point])), [positions]);
+  const clusterById = useMemo(() => new Map(clusters.map((cluster) => [cluster.id, cluster])), [clusters]);
+  const clusterHullPaths = useMemo(
+    () => new Map(clusters.map((cluster) => [cluster.id, buildObjectGraphHullPath(cluster.positions, 24)])),
+    [clusters]
+  );
+  const visibleLabelNodeIds = useMemo(() => getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId), [visibleNodes, selectedNodeId]);
+  const selectedNode = combinedSnapshot?.nodes.find((node) => node.id === selectedNodeId) ?? null;
+  const selectedConnections = useMemo(
+    () => getObjectGraphConnections(combinedSnapshot, selectedNodeId),
+    [combinedSnapshot, selectedNodeId]
+  );
+  const visibleFolders = folderChoices.filter((folder) => folder.toLocaleLowerCase().includes(folderSearch.trim().toLocaleLowerCase()));
+  const vaultScopeLabel = settings.vaultScope === "vault"
+    ? "Entire Vault"
+    : settings.vaultScope === "folders"
+      ? `${settings.vaultFolders.length} selected folder(s)`
+      : "No scope selected";
+  const progressPercent = vaultProgress.totalFiles > 0
+    ? Math.min(100, Math.round((vaultProgress.scannedFiles / vaultProgress.totalFiles) * 100))
+    : vaultIndexing ? 0 : 100;
+
+  const updateSettings = async (patch: Partial<ObjectGraphSettings>): Promise<void> => {
+    await onChangeSettings({ ...settings, ...patch });
+  };
+
+  const loadFolders = async (): Promise<void> => {
+    setFolderLoading(true);
+    setVaultError(null);
+    try {
+      setFolderChoices(await vaultService.listFolders());
+    } catch (cause) {
+      setVaultError(cause instanceof Error ? cause.message : "Could not list Vault folders.");
+    } finally {
+      setFolderLoading(false);
+    }
+  };
+
+  const chooseVaultScope = async (scope: "none" | "folders" | "vault"): Promise<void> => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setVaultSnapshot(null);
+    setVaultCompletedFiles(null);
+    setVaultIndexing(false);
+    setVaultError(null);
+    try {
+      await updateSettings({
+        vaultScope: scope,
+        vaultEnabled: false,
+        vaultFolders: scope === "folders" ? settings.vaultFolders : []
+      });
+      if (scope === "folders") await loadFolders();
+    } catch (cause) {
+      setVaultError(cause instanceof Error ? cause.message : "Could not save the Vault Graph scope.");
+    }
+  };
+
+  const toggleVaultFolder = async (folder: string, checked: boolean): Promise<void> => {
+    const folders = checked
+      ? [...new Set([...settings.vaultFolders, folder])]
+      : settings.vaultFolders.filter((item) => item !== folder);
+    setVaultSnapshot(null);
+    try {
+      await updateSettings({ vaultFolders: folders, vaultEnabled: false });
+    } catch (cause) {
+      setVaultError(cause instanceof Error ? cause.message : "Could not save the selected folders.");
+    }
+  };
+
+  const startVaultIndexing = async (): Promise<void> => {
+    if (!settings.vaultEnabled || settings.vaultScope === "none") return;
+    if (settings.vaultScope === "folders" && settings.vaultFolders.length === 0) {
+      setVaultError("Select at least one folder before indexing.");
+      return;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setVaultSnapshot(null);
+    setVaultError(null);
+    setVaultProgress(EMPTY_PROGRESS);
+    setVaultCompletedFiles(null);
+    setVaultIndexing(true);
+
+    try {
+      const scope = settings.vaultScope === "vault"
+        ? { mode: "vault" as const }
+        : { mode: "folders" as const, folders: settings.vaultFolders };
+      const result = await vaultService.scan({
+        scope,
+        batchSize: 32,
+        signal: controller.signal,
+        onProgress: setVaultProgress
+      });
+      if (result.cancelled) {
+        setVaultError("Indexing cancelled. The incomplete projection was discarded.");
+      } else {
+        setVaultSnapshot(result.snapshot);
+        setVaultCompletedFiles(result.scannedFiles);
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setVaultError(cause instanceof Error ? cause.message : "Vault Graph indexing failed.");
+      }
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      setVaultIndexing(false);
+    }
+  };
+
+  const cancelVaultIndexing = (): void => {
+    abortRef.current?.abort();
+  };
+
+  const disableVaultGraph = async (): Promise<void> => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setVaultIndexing(false);
+    setVaultSnapshot(null);
+    setVaultCompletedFiles(null);
+    setVaultError(null);
+    try {
+      await updateSettings({ vaultEnabled: false });
+    } catch (cause) {
+      setVaultError(cause instanceof Error ? cause.message : "Could not disable Vault Graph.");
+    }
+  };
+
+  if (!settings.enabled) {
+    return (
+      <section className="tw-object-graph tw-object-graph-setup">
+        <div className="tw-object-graph-setup-mark" aria-hidden="true">Q</div>
+        <div className="tw-object-graph-eyebrow">ACHERNUS / RELATIONSHIP ENGINE</div>
+        <h1>Qubit Graph</h1>
+        <p className="tw-object-graph-lead">A unified relationship layer for structured Achernus objects and the Obsidian Vault.</p>
+        <div className="tw-object-graph-setup-grid">
+          <div><strong>Native Graph</strong><span>Tasks, projects, goals, habits and boards.</span></div>
+          <div><strong>Vault Graph</strong><span>Markdown notes and Obsidian links, indexed only after separate opt-in.</span></div>
+          <div><strong>Hybrid projection</strong><span>Connect both sources without moving or rewriting the original records.</span></div>
+        </div>
+        <div className="tw-object-graph-setup-footer">
+          <div><span className="tw-object-graph-status-dot" /> OFF BY DEFAULT · NO GRAPH INDEX RUNNING</div>
+          <button type="button" className="tw-object-graph-primary" onClick={() => { void updateSettings({ enabled: true }).catch((cause) => setError(cause instanceof Error ? cause.message : "Could not enable Native Graph.")); }}>Enable Native Graph <span aria-hidden="true">↗</span></button>
+        </div>
+        <p className="tw-object-graph-footnote">Native Graph and Vault Graph have independent opt-ins. Enabling Native Graph never scans Markdown files.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="tw-object-graph">
+      <header className="tw-object-graph-header">
+        <div>
+          <div className="tw-object-graph-eyebrow">ACHERNUS / HYBRID KNOWLEDGE GRAPH</div>
+          <h1>Qubit Graph</h1>
+          <p>Connect structured workspace objects with Obsidian's note graph.</p>
+        </div>
+        <div className="tw-object-graph-header-actions">
+          <span className="tw-object-graph-layer-pill">{vaultSnapshot ? "HYBRID GRAPH" : "NATIVE LAYER"}</span>
+          <button type="button" className="tw-object-graph-secondary" onClick={() => { abortRef.current?.abort(); void updateSettings({ enabled: false, vaultEnabled: false }).catch((cause) => setError(cause instanceof Error ? cause.message : "Could not disable Qubit Graph.")); }}>Disable Graph</button>
+          <button type="button" className="tw-object-graph-secondary" onClick={() => setReloadToken((value) => value + 1)} disabled={loading}>↻ Refresh Native</button>
+        </div>
+      </header>
+
+      <section className="tw-object-graph-vault-panel" aria-label="Vault Graph indexing controls">
+        <div className="tw-object-graph-vault-panel-header">
+          <div>
+            <div className="tw-object-graph-eyebrow">SECOND SOURCE / OBSIDIAN VAULT</div>
+            <h2>Vault Graph</h2>
+            <p>Index cached note links without reading or editing Markdown contents.</p>
+          </div>
+          <span className={`tw-object-graph-vault-state ${vaultSnapshot ? "is-ready" : settings.vaultEnabled ? "is-enabled" : ""}`}>
+            {vaultSnapshot ? "INDEX READY" : settings.vaultEnabled ? "ENABLED · NOT INDEXED" : "OPT-IN REQUIRED"}
+          </span>
+        </div>
+
+        <div className="tw-object-graph-vault-configuration">
+          <label className="tw-object-graph-filter">
+            <span>INDEX SCOPE</span>
+            <select value={settings.vaultScope} disabled={vaultIndexing} onChange={(event) => { void chooseVaultScope(event.target.value as "none" | "folders" | "vault"); }}>
+              <option value="none">Choose an index scope…</option>
+              <option value="folders">Selected folders only</option>
+              <option value="vault">Entire Vault</option>
+            </select>
+          </label>
+          <div className="tw-object-graph-vault-scope-copy">
+            <strong>{vaultScopeLabel}</strong>
+            <span>{settings.vaultScope === "vault" ? "Every Markdown file in the Vault will be considered." : settings.vaultScope === "folders" ? "Only Markdown files inside the selected folders and their subfolders are considered. Links to notes outside this scope are kept out of the graph." : "Choose a scope before enabling the Vault layer."}</span>
+          </div>
+        </div>
+
+        {settings.vaultScope === "folders" && (
+          <div className="tw-object-graph-folder-picker">
+            <div className="tw-object-graph-folder-picker-header">
+              <strong>FOLDER SCOPE</strong>
+              <span>{settings.vaultFolders.length} selected</span>
+            </div>
+            <label className="tw-object-graph-search">
+              <span aria-hidden="true">⌕</span>
+              <input value={folderSearch} onChange={(event) => setFolderSearch(event.target.value)} placeholder="Find a folder…" aria-label="Find Vault folder" />
+              <button type="button" onClick={() => { void loadFolders(); }} disabled={folderLoading}>{folderLoading ? "…" : "↻"}</button>
+            </label>
+            <div className="tw-object-graph-folder-list">
+              {folderLoading ? <span className="tw-object-graph-folder-empty">Loading folder names…</span> :
+                visibleFolders.length ? visibleFolders.map((folder) => (
+                  <label key={folder} className="tw-object-graph-folder-option">
+                    <input type="checkbox" checked={settings.vaultFolders.includes(folder)} disabled={vaultIndexing} onChange={(event) => { void toggleVaultFolder(folder, event.target.checked); }} />
+                    <span>{folder}</span>
+                  </label>
+                )) : <span className="tw-object-graph-folder-empty">{folderChoices.length ? "No folders match the search." : "No folders loaded. Refresh to list available folders."}</span>}
+            </div>
+            <p className="tw-object-graph-footnote">Folder listing reads the vault file-tree structure only. Markdown contents are not read until indexing starts.</p>
+          </div>
+        )}
+
+        <div className="tw-object-graph-vault-actions">
+          {!settings.vaultEnabled ? (
+            <button type="button" className="tw-object-graph-primary" disabled={settings.vaultScope === "none" || (settings.vaultScope === "folders" && settings.vaultFolders.length === 0) || vaultIndexing} onClick={() => { void updateSettings({ vaultEnabled: true }).then(() => setVaultError(null)).catch((cause) => setVaultError(cause instanceof Error ? cause.message : "Could not enable Vault Graph.")); }}>
+              Enable Vault Graph for this scope
+            </button>
+          ) : (
+            <>
+              <button type="button" className="tw-object-graph-primary" onClick={() => { void startVaultIndexing(); }} disabled={vaultIndexing || loading || !nativeSnapshot}>
+                {vaultSnapshot ? "Rebuild Vault Index" : "Start Vault Indexing"}
+              </button>
+              <button type="button" className="tw-object-graph-secondary" onClick={() => { void disableVaultGraph(); }} disabled={vaultIndexing}>Disable Vault Graph</button>
+            </>
+          )}
+          {vaultIndexing && <button type="button" className="tw-object-graph-secondary" onClick={cancelVaultIndexing}>Cancel indexing</button>}
+        </div>
+
+        {vaultIndexing && (
+          <div className="tw-object-graph-vault-progress" role="status" aria-live="polite">
+            <div className="tw-object-graph-vault-progress-label">
+              <strong>Indexing Vault metadata</strong>
+              <span>{vaultProgress.scannedFiles.toLocaleString()} / {vaultProgress.totalFiles.toLocaleString()} files</span>
+            </div>
+            <div className="tw-object-graph-progress-track"><span style={{ width: `${progressPercent}%` }} /></div>
+            <span className="tw-object-graph-vault-progress-detail">{vaultProgress.indexedNodes.toLocaleString()} note nodes collected · batches of 32 · no Markdown body reads</span>
+          </div>
+        )}
+
+        {vaultSnapshot && !vaultIndexing && (
+          <div className="tw-object-graph-vault-complete">
+            <span className="tw-object-graph-status-dot is-ready" />
+            <span>Indexed {vaultCompletedFiles?.toLocaleString() ?? vaultSnapshot.counts.nodes.toLocaleString()} files · {vaultSnapshot.counts.nodes.toLocaleString()} note nodes · {vaultSnapshot.counts.edges.toLocaleString()} relationships.</span>
+          </div>
+        )}
+        {vaultError && <div className="tw-object-graph-error" role="alert">{vaultError}</div>}
+      </section>
+
+      <div className="tw-object-graph-controls">
+        <label className="tw-object-graph-search"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter objects..." aria-label="Filter graph objects" /></label>
+        <label className="tw-object-graph-filter"><span>TYPE</span><select value={filter} onChange={(event) => setFilter(event.target.value as ObjectGraphNodeType | "all")}>{GRAPH_FILTERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+        <label className="tw-object-graph-toggle"><input type="checkbox" checked={settings.includeArchived} onChange={(event) => { void updateSettings({ includeArchived: event.target.checked }); }} /><span>Include archived</span></label>
+      </div>
+
+      <div className="tw-object-graph-metrics">
+        <div><span>NODES</span><strong>{combinedSnapshot?.counts.nodes ?? "—"}</strong></div>
+        <div><span>RELATIONSHIPS</span><strong>{combinedSnapshot?.counts.edges ?? "—"}</strong></div>
+        <div><span>VISIBLE</span><strong>{visibleNodes.length}{filteredNodes.length > visibleNodes.length ? ` / ${filteredNodes.length}` : ""}</strong></div>
+        <div className="tw-object-graph-limit"><label htmlFor="tw-object-graph-limit">VISIBLE NODE LIMIT <strong>{settings.visibleNodeLimit}</strong></label><input id="tw-object-graph-limit" type="range" min="60" max="300" step="20" value={settings.visibleNodeLimit} onChange={(event) => { void updateSettings({ visibleNodeLimit: Number(event.target.value) }); }} /></div>
+      </div>
+
+      {error && <div className="tw-object-graph-error" role="alert">{error}</div>}
+      {loading && <div className="tw-object-graph-loading"><span className="tw-object-graph-spinner" />Building native graph projection…</div>}
+
+      {!loading && combinedSnapshot && (
+        <div className="tw-object-graph-workspace">
+          <div className="tw-object-graph-canvas">
+            {visibleNodes.length === 0 ? (
+              <div className="tw-object-graph-empty">{query || filter !== "all" ? "No objects match this filter." : "No native objects are available yet."}</div>
+            ) : (
+              <svg viewBox="0 0 1000 800" role="img" aria-label={`Graph with ${visibleNodes.length} visible objects and ${visibleEdges.length} relationships`}>
+                <defs><pattern id="tw-object-graph-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" className="tw-object-graph-grid-dot" /></pattern></defs>
+                <rect width="1000" height="800" fill="url(#tw-object-graph-grid)" />
+                {clusters.map((cluster) => (
+                  <g key={cluster.id} className="tw-object-graph-cluster">
+                    <path
+                      d={clusterHullPaths.get(cluster.id) ?? ""}
+                      className="tw-object-graph-cluster-hull"
+                      style={{ color: cluster.color, fill: cluster.color, stroke: cluster.color }}
+                    />
+                    <text
+                      x={cluster.centerX}
+                      y={cluster.centerY - cluster.radius - 11}
+                      textAnchor="middle"
+                      className="tw-object-graph-cluster-label"
+                    >{cluster.name}</text>
+                  </g>
+                ))}
+                {visibleEdges.map((edge) => {
+                  const from = positionById.get(edge.source);
+                  const to = positionById.get(edge.target);
+                  if (!from || !to) return null;
+                  const isInternal = from.clusterId === to.clusterId;
+                  return (
+                    <path
+                      key={edge.id}
+                      d={buildObjectGraphEdgePath(edge, positionById, clusterById)}
+                      className={`tw-object-graph-edge is-${edge.type} ${isInternal ? "is-internal" : "is-bridge"}`}
+                    />
+                  );
+                })}
+                {positions.map(({ node, x, y, clusterColor, clusterName }) => {
+                  const nodeColor = node.color || clusterColor;
+                  const selected = selectedNodeId === node.id;
+                  return (
+                    <g key={node.id} style={{ color: nodeColor }} className={`tw-object-graph-node is-${node.type} ${selected ? "is-selected" : ""}`} role="button" tabIndex={0} aria-label={`${getObjectGraphTypeLabel(node.type)}: ${node.title}`} aria-pressed={selected} onClick={() => setSelectedNodeId(node.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedNodeId(node.id); } }}>
+                      <circle className="tw-object-graph-node-aura" cx={x} cy={y} r={selected ? 18 : 14} style={{ fill: nodeColor }} />
+                      <circle className="tw-object-graph-node-core" cx={x} cy={y} r={selected ? 10 : 7} style={{ fill: nodeColor }} />
+                      {selected && <circle className="tw-object-graph-node-selection" cx={x} cy={y} r="14" />}
+                      {visibleLabelNodeIds.has(node.id) && <text x={x} y={y + 23} textAnchor="middle">{node.title.length > 20 ? `${node.title.slice(0, 18)}…` : node.title}</text>}
+                      <title>{`${node.title} · ${node.subtitle} · ${node.status} · ${clusterName}`}</title>
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
+          </div>
+          <aside className="tw-object-graph-inspector">
+            <div className="tw-object-graph-inspector-title">OBJECT INSPECTOR</div>
+            {selectedNode ? (
+              <>
+                <span className={`tw-object-graph-type is-${selectedNode.type}`}>{selectedNode.type.toUpperCase()}</span>
+                <h2>{selectedNode.title}</h2><p>{selectedNode.subtitle}</p>
+                <div className="tw-object-graph-inspector-row"><span>SOURCE</span><strong>{selectedNode.source === "vault" ? "OBSIDIAN VAULT" : "ACHERNUS NATIVE"}</strong></div>
+                <div className="tw-object-graph-inspector-row"><span>STATUS</span><strong>{selectedNode.status || "—"}</strong></div>
+                <div className="tw-object-graph-inspector-row"><span>RECORD / PATH</span><code>{selectedNode.recordId}</code></div>
+                <div className="tw-object-graph-inspector-row"><span>NAMESPACE</span><code>{selectedNode.id.split(":").slice(0, 2).join(":")}</code></div>
+                <section className="tw-object-graph-connections" aria-label="Connected objects">
+                  <div className="tw-object-graph-connections-heading"><span>CONNECTED OBJECTS</span><strong>{selectedConnections.length}</strong></div>
+                  {selectedConnections.length ? (
+                    <div className="tw-object-graph-connections-list">
+                      {selectedConnections.map(({ edge, node, direction }) => (
+                        <button type="button" className="tw-object-graph-connection" key={edge.id} onClick={() => setSelectedNodeId(node.id)}>
+                          <i className={`is-${node.type}`} aria-hidden="true" />
+                          <span><strong>{node.title}</strong><small>{direction.toUpperCase()} · {edge.relation.replace(/-/g, " ")}</small></span>
+                          <b aria-hidden="true">↗</b>
+                        </button>
+                      ))}
+                    </div>
+                  ) : <p className="tw-object-graph-connections-empty">No connected objects in the current projection.</p>}
+                </section>
+                <button type="button" className="tw-object-graph-secondary tw-object-graph-open-source" onClick={() => onOpenNode(selectedNode)}>Open source object <span aria-hidden="true">↗</span></button>
+              </>
+            ) : <div className="tw-object-graph-inspector-empty">Select a node to inspect its source object.</div>}
+            <div className="tw-object-graph-legend">{GRAPH_FILTERS.filter((item) => item.value !== "all").map((item) => <div key={item.value}><i className={`is-${item.value}`} /><span>{item.label}</span></div>)}</div>
+          </aside>
+        </div>
+      )}
+
+      <footer className="tw-object-graph-footer">READ-ONLY PROJECTION <span>·</span> ORIGINAL FILES ARE NEVER MODIFIED <span>·</span> BATCHED INDEXING · NO FORCE SIMULATION</footer>
+    </section>
+  );
+}

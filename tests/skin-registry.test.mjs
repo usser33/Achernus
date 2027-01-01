@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { DEFAULT_WORKSPACE_SKIN, LEGACY_DEFAULT_WORKSPACE_SKIN, WORKSPACE_SKINS, SKIN_SELECTOR_ENTRIES, getInitialWorkspaceSkin, getWorkspaceSkin, normalizeWorkspaceSkin } from "../src/domain/skins/skin-registry.mjs";
 
 test("new installs default to Black AMOLED", () => {
