@@ -1,18 +1,12 @@
 import { unzipSync } from "fflate";
 import { Decompress as ZstdDecompress } from "fzstd";
-import initSqlJs from "sql.js";
+import initSqlJs from "sql.js/dist/sql-wasm-inline.js";
 
 const ZIP_LIMITS = Object.freeze({ maxArchiveBytes: 250 * 1024 * 1024, maxEntries: 10_000, maxEntryBytes: 100 * 1024 * 1024, maxTotalBytes: 300 * 1024 * 1024 });
 const SQLITE_MAGIC = "SQLite format 3\0";
 const ZSTD_MAGIC = [0x28, 0xb5, 0x2f, 0xfd];
 const UTF8 = new TextDecoder("utf-8", { fatal: false });
 let sqlPromise;
-let sqlJsConfig = null;
-
-export function configureAnkiSqlJs(config) {
-  sqlJsConfig = config && typeof config === "object" ? config : null;
-  sqlPromise = null;
-}
 
 function isZstd(bytes) {
   return bytes?.length >= 4 && ZSTD_MAGIC.every((value, index) => bytes[index] === value);
@@ -342,7 +336,7 @@ export async function readAnkiApkgData(bytes, filename = "shared-deck.apkg") {
   if (!isSqlite(collectionBytes)) throw new Error("The Anki collection entry is not a valid SQLite database.");
   if (collectionBytes.length > 128 * 1024 * 1024) throw new Error("The Anki collection database exceeds the 128 MB safety limit.");
 
-  const SQL = await (sqlPromise ??= initSqlJs(sqlJsConfig ?? undefined));
+  const SQL = await (sqlPromise ??= initSqlJs());
   let database;
   try {
     database = new SQL.Database(collectionBytes);
