@@ -1,92 +1,266 @@
-export const DEFAULT_NEW_CARDS_PER_DAY = 20;
-export const MIN_EASE_FACTOR = 1.3;
-export const MAX_EASE_FACTOR = 3.5;
+import { createEmptyCard, fsrs, generatorParameters, Rating, State } from "ts-fsrs";
 
-const MINUTE = 60_000;
+export const DEFAULT_NEW_CARDS_PER_DAY = 20;
+export const FSRS_MODEL = "FSRS-6";
+export const FSRS_SCHEMA_VERSION = 1;
 const DAY = 86_400_000;
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const roundInterval = (value) => Math.max(1, Math.round(value * 10) / 10);
+const RATING_TO_FSRS = {
+  again: Rating.Again,
+  hard: Rating.Hard,
+  good: Rating.Good,
+  easy: Rating.Easy
+};
 
-/**
- * Simplified SM-2 scheduler for Review.
- * New/learning cards use a short learning step on Again; successful grades
- * graduate them into day-based intervals. All times are absolute timestamps.
- */
-export function scheduleReviewCard(card, rating, reviewedAt = Date.now()) {
-  if (!card || typeof card !== "object") throw new TypeError("A review card is required.");
-  if (!["again", "hard", "good", "easy"].includes(rating)) throw new TypeError("Unsupported review rating.");
-  if (!Number.isFinite(reviewedAt) || reviewedAt < 0) throw new RangeError("reviewedAt must be a non-negative timestamp.");
+const scheduler = fsrs(generatorParameters({
+  request_retention: 0.9,
+  maximum_interval: 36_500,
+  enable_fuzz: true,
+  enable_short_term: true,
+  learning_steps: ["1m", "10m"],
+  relearning_steps: ["10m"]
+}));
 
-  const previousEase = clamp(Number(card.easeFactor) || 2.5, MIN_EASE_FACTOR, MAX_EASE_FACTOR);
-  const previousInterval = Math.max(0, Number(card.intervalDays) || 0);
-  const previousRepetitions = Math.max(0, Math.floor(Number(card.repetitions) || 0));
-  let easeFactor = previousEase;
-  let repetitions = previousRepetitions;
-  let lapses = Math.max(0, Math.floor(Number(card.lapses) || 0));
-  let intervalDays = previousInterval;
-  let state = "review";
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
 
-  if (rating === "again") {
-    state = "learning";
-    repetitions = 0;
-    lapses += 1;
-    easeFactor = clamp(previousEase - 0.2, MIN_EASE_FACTOR, MAX_EASE_FACTOR);
-    intervalDays = 0;
-    return {
-      ...card,
-      state,
-      dueAt: reviewedAt + 10 * MINUTE,
-      intervalDays,
-      easeFactor,
-      repetitions,
-      lapses,
-      lastReviewedAt: reviewedAt,
-      updatedAt: reviewedAt
-    };
+function isFsrsState(value) {
+  return value === State.New || value === State.Learning ||
+    value === State.Review || value === State.Relearning;
+}
+
+function stateForLegacyCard(card) {
+  if (card.state === "new") return State.New;
+  if (card.state === "learning") {
+    return Number(card.repetitions) > 0 ? State.Relearning : State.Learning;
   }
+  return Number(card.repetitions) > 0 ? State.Review : State.New;
+}
 
-  if (rating === "hard") {
-    easeFactor = clamp(previousEase - 0.15, MIN_EASE_FACTOR, MAX_EASE_FACTOR);
-    intervalDays = previousInterval > 0 ? roundInterval(previousInterval * 1.2) : 1;
-    repetitions += 1;
-  } else if (rating === "good") {
-    intervalDays = previousRepetitions === 0
-      ? 1
-      : previousRepetitions === 1
-        ? 6
-        : roundInterval(previousInterval * previousEase);
-    repetitions += 1;
-  } else {
-    easeFactor = clamp(previousEase + 0.15, MIN_EASE_FACTOR, MAX_EASE_FACTOR);
-    intervalDays = previousRepetitions === 0
-      ? 4
-      : previousRepetitions === 1
-        ? 7
-        : roundInterval(previousInterval * previousEase * 1.3);
-    repetitions += 1;
+function toFsrsCard(card) {
+  const stored = card.fsrs;
+  if (!stored || stored.model !== FSRS_MODEL) {
+    return migrateLegacyReviewCard(card, []).fsrsCard;
   }
+  return {
+    due: new Date(stored.dueAt),
+    stability: stored.stability,
+    difficulty: stored.difficulty,
+    elapsed_days: stored.elapsedDays,
+    scheduled_days: stored.scheduledDays,
+    learning_steps: stored.learningSteps,
+    reps: stored.repetitions,
+    lapses: stored.lapses,
+    state: isFsrsState(stored.state) ? stored.state : stateForLegacyCard(card),
+    last_review: stored.lastReviewedAt === null ? undefined : new Date(stored.lastReviewedAt)
+  };
+}
 
-  intervalDays = clamp(intervalDays, 1, 36_500);
+function snapshotFsrsCard(card, migration) {
+  return {
+    version: FSRS_SCHEMA_VERSION,
+    model: FSRS_MODEL,
+    state: card.state,
+    dueAt: card.due.getTime(),
+    stability: Number(card.stability) || 0,
+    difficulty: Number(card.difficulty) || 0,
+    elapsedDays: Number(card.elapsed_days) || 0,
+    scheduledDays: Number(card.scheduled_days) || 0,
+    learningSteps: Number(card.learning_steps) || 0,
+    repetitions: Number(card.reps) || 0,
+    lapses: Number(card.lapses) || 0,
+    lastReviewedAt: card.last_review ? card.last_review.getTime() : null,
+    migration
+  };
+}
+
+function legacyUiState(card, fsrsCard) {
+  if (card.state === "suspended") return "suspended";
+  if (fsrsCard.state === State.New) return "new";
+  if (fsrsCard.state === State.Learning || fsrsCard.state === State.Relearning) return "learning";
+  return "review";
+}
+
+function applyFsrsCard(card, fsrsCard, reviewedAt, migration) {
   return {
     ...card,
-    state,
-    dueAt: reviewedAt + intervalDays * DAY,
-    intervalDays,
-    easeFactor,
-    repetitions,
-    lapses,
-    lastReviewedAt: reviewedAt,
+    fsrs: snapshotFsrsCard(fsrsCard, migration),
+    state: legacyUiState(card, fsrsCard),
+    dueAt: fsrsCard.due.getTime(),
+    intervalDays: Number(fsrsCard.scheduled_days) || 0,
+    repetitions: Number(fsrsCard.reps) || 0,
+    lapses: Number(fsrsCard.lapses) || 0,
+    lastReviewedAt: fsrsCard.last_review ? fsrsCard.last_review.getTime() : null,
     updatedAt: reviewedAt
   };
 }
 
+function reviewLogSnapshot(log, before, after) {
+  return {
+    model: FSRS_MODEL,
+    before: snapshotFsrsCard(before, "replayed"),
+    after: snapshotFsrsCard(after, "replayed"),
+    schedulerLog: {
+      state: log.state,
+      dueAt: log.due.getTime(),
+      stability: Number(log.stability) || 0,
+      difficulty: Number(log.difficulty) || 0,
+      elapsedDays: Number(log.elapsed_days) || 0,
+      lastElapsedDays: Number(log.last_elapsed_days) || 0,
+      scheduledDays: Number(log.scheduled_days) || 0,
+      learningSteps: Number(log.learning_steps) || 0,
+      reviewedAt: log.review.getTime()
+    }
+  };
+}
+
+export function createFsrsState(createdAt = Date.now()) {
+  const card = createEmptyCard(new Date(createdAt));
+  return snapshotFsrsCard(card, "fresh");
+}
+
+/**
+ * Convert an existing SM-2 record without moving its current due date.
+ * When review logs exist, replay their original ratings/timestamps; older
+ * cards without logs receive a conservative stability/difficulty estimate.
+ */
+export function migrateLegacyReviewCard(card, reviewLogs = []) {
+  if (card.fsrs && card.fsrs.model === FSRS_MODEL) {
+    return { card, fsrsCard: toFsrsCard(card), migrated: false };
+  }
+
+  const orderedLogs = [...reviewLogs]
+    .filter((log) => log && log.cardId === card.id && RATING_TO_FSRS[log.rating])
+    .sort((a, b) => a.reviewedAt - b.reviewedAt || String(a.id).localeCompare(String(b.id)));
+
+  let engineCard;
+  let migration;
+  if (orderedLogs.length) {
+    engineCard = createEmptyCard(new Date(card.createdAt || orderedLogs[0].reviewedAt));
+    for (const log of orderedLogs) {
+      engineCard = scheduler.next(
+        engineCard,
+        new Date(log.reviewedAt),
+        RATING_TO_FSRS[log.rating]
+      ).card;
+    }
+    // Keep the current workload intact on the first launch after migration.
+    engineCard = {
+      ...engineCard,
+      due: new Date(card.dueAt),
+      scheduled_days: Math.max(0, Number(card.intervalDays) || engineCard.scheduled_days),
+      last_review: card.lastReviewedAt === null
+        ? engineCard.last_review
+        : new Date(card.lastReviewedAt)
+    };
+    migration = "replayed";
+  } else if (
+    Number(card.repetitions) > 0 ||
+    Number(card.lapses) > 0 ||
+    card.state === "learning" ||
+    card.state === "review" ||
+    card.state === "suspended"
+  ) {
+    const ease = clamp(Number(card.easeFactor) || 2.5, 1.3, 3.5);
+    const difficulty = clamp(10 - ((ease - 1.3) / 2.2) * 9, 1, 10);
+    const lastReview = card.lastReviewedAt === null ? undefined : new Date(card.lastReviewedAt);
+    engineCard = {
+      ...createEmptyCard(new Date(card.createdAt || card.dueAt)),
+      due: new Date(card.dueAt),
+      stability: Math.max(0.1, Number(card.intervalDays) || 1),
+      difficulty,
+      elapsed_days: lastReview ? Math.max(0, Math.floor((Date.now() - lastReview.getTime()) / DAY)) : 0,
+      scheduled_days: Math.max(0, Number(card.intervalDays) || 0),
+      learning_steps: 0,
+      reps: Math.max(0, Math.floor(Number(card.repetitions) || 0)),
+      lapses: Math.max(0, Math.floor(Number(card.lapses) || 0)),
+      state: stateForLegacyCard(card),
+      last_review: lastReview
+    };
+    migration = "estimated";
+  } else {
+    engineCard = createEmptyCard(new Date(card.createdAt || card.dueAt));
+    engineCard = { ...engineCard, due: new Date(card.dueAt) };
+    migration = "fresh";
+  }
+
+  const migrated = {
+    ...card,
+    fsrs: snapshotFsrsCard(engineCard, migration),
+    state: card.state === "suspended" ? "suspended" : legacyUiState(card, engineCard),
+    dueAt: Number(card.dueAt) || engineCard.due.getTime(),
+    intervalDays: Math.max(0, Number(card.intervalDays) || engineCard.scheduled_days || 0),
+    repetitions: orderedLogs.length ? engineCard.reps : Math.max(0, Number(card.repetitions) || engineCard.reps),
+    lapses: orderedLogs.length ? engineCard.lapses : Math.max(0, Number(card.lapses) || engineCard.lapses),
+    lastReviewedAt: card.lastReviewedAt ?? engineCard.last_review?.getTime() ?? null
+  };
+  return { card: migrated, fsrsCard: engineCard, migrated: true };
+}
+
+export function scheduleReview(card, rating, reviewedAt = Date.now()) {
+  if (!card || typeof card !== "object") throw new TypeError("A review card is required.");
+  if (!RATING_TO_FSRS[rating]) throw new TypeError("Unsupported review rating.");
+  if (!Number.isFinite(reviewedAt) || reviewedAt < 0) {
+    throw new RangeError("reviewedAt must be a non-negative timestamp.");
+  }
+  if (!card.fsrs) card = migrateLegacyReviewCard(card, []).card;
+  const before = toFsrsCard(card);
+  const result = scheduler.next(before, new Date(reviewedAt), RATING_TO_FSRS[rating]);
+  const nextCard = applyFsrsCard(card, result.card, reviewedAt, card.fsrs.migration);
+  return {
+    card: nextCard,
+    fsrsLog: reviewLogSnapshot(result.log, before, result.card)
+  };
+}
+
+export function scheduleReviewCard(card, rating, reviewedAt = Date.now()) {
+  return scheduleReview(card, rating, reviewedAt).card;
+}
+
+export function getSchedulingPreview(card, now = Date.now()) {
+  const engineCard = toFsrsCard(card);
+  const preview = scheduler.repeat(engineCard, new Date(now));
+  const names = {
+    again: Rating.Again,
+    hard: Rating.Hard,
+    good: Rating.Good,
+    easy: Rating.Easy
+  };
+  return Object.fromEntries(Object.entries(names).map(([name, grade]) => {
+    const dueAt = preview[grade].card.due.getTime();
+    return [name, formatFsrsDue(dueAt - now)];
+  }));
+}
+
+export function getMemoryStats(card, now = Date.now()) {
+  const engineCard = toFsrsCard(card);
+  const retrievability = engineCard.state === State.New
+    ? 0
+    : scheduler.get_retrievability(engineCard, new Date(now), false);
+  return {
+    stability: engineCard.stability,
+    difficulty: engineCard.difficulty,
+    retrievability: Number.isFinite(retrievability) ? retrievability : 0,
+    fsrsState: engineCard.state,
+    model: FSRS_MODEL,
+    migration: card.fsrs && card.fsrs.migration ? card.fsrs.migration : "fresh"
+  };
+}
+
 export function isReviewCardDue(card, now = Date.now()) {
-  return Boolean(card && card.state !== "suspended" && card.state !== "new" && Number(card.dueAt) <= now);
+  return Boolean(
+    card &&
+    card.state !== "suspended" &&
+    card.state !== "new" &&
+    Number(card.dueAt) <= now
+  );
 }
 
 export function buildReviewQueue(cards, now = Date.now(), newLimit = DEFAULT_NEW_CARDS_PER_DAY) {
-  const safeNewLimit = Number.isFinite(newLimit) ? clamp(Math.floor(newLimit), 0, 500) : DEFAULT_NEW_CARDS_PER_DAY;
+  const safeNewLimit = Number.isFinite(newLimit)
+    ? clamp(Math.floor(newLimit), 0, 500)
+    : DEFAULT_NEW_CARDS_PER_DAY;
   const rows = Array.isArray(cards) ? cards : [];
   const learning = rows
     .filter((card) => card.state === "learning" && Number(card.dueAt) <= now)
@@ -101,10 +275,21 @@ export function buildReviewQueue(cards, now = Date.now(), newLimit = DEFAULT_NEW
   return [...learning, ...due, ...fresh];
 }
 
+export function formatFsrsDue(delayMs) {
+  const safeMinutes = Math.max(1, Math.round(Number(delayMs) / 60_000));
+  if (safeMinutes < 60) return safeMinutes + " min";
+  if (safeMinutes < 24 * 60) {
+    const hours = Math.floor(safeMinutes / 60);
+    const minutes = safeMinutes % 60;
+    return minutes ? hours + " h " + minutes + " min" : hours + " h";
+  }
+  const days = safeMinutes / (24 * 60);
+  if (days < 30) return (days < 10 ? days.toFixed(1) : String(Math.round(days))) + " d";
+  const months = days / 30;
+  return (months < 10 ? months.toFixed(1) : String(Math.round(months))) + " mo";
+}
+
 export function formatReviewInterval(intervalDays, state = "review") {
-  if (state === "learning" || intervalDays <= 0) return "10 min";
-  if (intervalDays < 1) return `${Math.max(1, Math.round(intervalDays * 24))} h`;
-  if (intervalDays < 30) return `${Number.isInteger(intervalDays) ? intervalDays : intervalDays.toFixed(1)} d`;
-  const months = intervalDays / 30;
-  return `${months.toFixed(months < 10 ? 1 : 0)} mo`;
+  if (state === "learning" || intervalDays <= 0) return "1 min";
+  return formatFsrsDue(Number(intervalDays) * DAY);
 }
