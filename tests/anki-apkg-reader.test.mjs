@@ -39,10 +39,10 @@ function makeLegacyApkg({ media = true } = {}) {
   };
   db.run("INSERT INTO col (id, models, decks) VALUES (?, ?, ?)", [1, JSON.stringify(models), JSON.stringify(decks)]);
   db.run("INSERT INTO notes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
-    1000, "guid-basic", 100, 1_700_000_000, -1, " biology audio ", "Question\\x1fAnswer", 0, 0, 0, ""
+    1000, "guid-basic", 100, 1_700_000_000, -1, " biology audio ", "Question" + String.fromCharCode(31) + "Answer", 0, 0, 0, ""
   ]);
   db.run("INSERT INTO notes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
-    2000, "guid-cloze", 200, 1_700_000_000, -1, " anatomy ", "The {{c1::heart::organ}} pumps blood.\\x1f", 0, 0, 0, ""
+    2000, "guid-cloze", 200, 1_700_000_000, -1, " anatomy ", "The {{c1::heart::organ}} pumps blood." + String.fromCharCode(31), 0, 0, 0, ""
   ]);
   const cardValues = (id, nid, did, ord, flags = 0) => [
     id, nid, did, ord, 1_700_000_000, -1, 0, 0, 0, 0, 2500, 0, 0, 0, 0, 0, flags, ""
@@ -89,4 +89,74 @@ test("rejects non-ZIP input and unsafe archive entry paths", async () => {
     "../escape.txt": strToU8("bad")
   });
   await assert.rejects(() => readAnkiApkgData(evil), /unsafe file path/);
+});
+
+function concatBytes(...parts) {
+  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  const output = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) { output.set(part, offset); offset += part.length; }
+  return output;
+}
+function encodeVarint(value) {
+  let current = BigInt(value);
+  const bytes = [];
+  while (current > 0x7fn) { bytes.push(Number(current & 0x7fn) | 0x80); current >>= 7n; }
+  bytes.push(Number(current));
+  return new Uint8Array(bytes);
+}
+function protoVarintField(number, value) {
+  return concatBytes(encodeVarint((number << 3) | 0), encodeVarint(value));
+}
+function protoBytesField(number, bytes) {
+  return concatBytes(encodeVarint((number << 3) | 2), encodeVarint(bytes.length), bytes);
+}
+
+function makeModernApkg() {
+  const db = new SQL.Database();
+  db.run(`CREATE TABLE col (id INTEGER PRIMARY KEY)`);
+  db.run(`CREATE TABLE notes (
+    id INTEGER PRIMARY KEY, guid TEXT NOT NULL, mid INTEGER NOT NULL, mod INTEGER NOT NULL,
+    usn INTEGER NOT NULL, tags TEXT NOT NULL, flds TEXT NOT NULL, sfld INTEGER NOT NULL,
+    csum INTEGER NOT NULL, flags INTEGER NOT NULL, data TEXT NOT NULL
+  )`);
+  db.run(`CREATE TABLE cards (
+    id INTEGER PRIMARY KEY, nid INTEGER NOT NULL, did INTEGER NOT NULL, ord INTEGER NOT NULL,
+    mod INTEGER NOT NULL, usn INTEGER NOT NULL, type INTEGER NOT NULL, queue INTEGER NOT NULL,
+    due INTEGER NOT NULL, ivl INTEGER NOT NULL, factor INTEGER NOT NULL, reps INTEGER NOT NULL,
+    lapses INTEGER NOT NULL, left INTEGER NOT NULL, odue INTEGER NOT NULL, odid INTEGER NOT NULL,
+    flags INTEGER NOT NULL, data TEXT NOT NULL
+  )`);
+  db.run("CREATE TABLE notetypes (id INTEGER PRIMARY KEY, name TEXT, config BLOB)");
+  db.run("CREATE TABLE fields (ntid INTEGER, ord INTEGER, name TEXT, config BLOB, PRIMARY KEY(ntid, ord))");
+  db.run("CREATE TABLE templates (ntid INTEGER, ord INTEGER, name TEXT, config BLOB, PRIMARY KEY(ntid, ord))");
+  db.run("CREATE TABLE decks (id INTEGER PRIMARY KEY, name TEXT, common BLOB, kind BLOB)");
+  const config = concatBytes(protoVarintField(1, 0), protoBytesField(3, strToU8(".card { color: white; }")), protoVarintField(9, 6));
+  const template = concatBytes(protoBytesField(1, strToU8("{{Image}}")), protoBytesField(2, strToU8("{{Image}}<hr>{{Back Extra}}")));
+  db.run("INSERT INTO notetypes (id, name, config) VALUES (?, ?, ?)", [30, "Image Occlusion", config]);
+  db.run("INSERT INTO fields (ntid, ord, name, config) VALUES (?, ?, ?, ?)", [30, 0, "Image", new Uint8Array()]);
+  db.run("INSERT INTO fields (ntid, ord, name, config) VALUES (?, ?, ?, ?)", [30, 1, "Back Extra", new Uint8Array()]);
+  db.run("INSERT INTO templates (ntid, ord, name, config) VALUES (?, ?, ?, ?)", [30, 0, "Occlusion", template]);
+  db.run("INSERT INTO decks (id, name, common, kind) VALUES (?, ?, ?, ?)", [1, "Shared::Anatomy", new Uint8Array(), new Uint8Array()]);
+  db.run("INSERT INTO notes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+    3000, "guid-image", 30, 1_700_000_000, -1, " anatomy ", '<img src="atlas.png">', 0, 0, 0, ""
+  ]);
+  db.run("INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+    30, 3000, 1, 0, 1_700_000_000, -1, 0, 0, 0, 0, 2500, 0, 0, 0, 0, 0, 0, ""
+  ]);
+  const collection = db.export();
+  db.close();
+  return zipSync({
+    meta: protoVarintField(1, 3),
+    "collection.anki21b": collection
+  });
+}
+
+test("reads schema-18-style Anki package layouts and detects Image Occlusion stock notetypes", async () => {
+  const parsed = await readAnkiApkgData(makeModernApkg(), "modern.apkg");
+  assert.equal(parsed.packageFormat, 3);
+  assert.equal(parsed.cards.length, 1);
+  assert.equal(parsed.cards[0].noteTypeKind, "image-occlusion");
+  assert.equal(parsed.cards[0].fields.Image, '<img src="atlas.png">');
+  assert.equal(parsed.cards[0].deckName, "Shared::Anatomy");
 });
