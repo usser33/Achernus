@@ -717,6 +717,8 @@
 .tw-object-graph-intelligence-empty { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; line-height:1.5; }
 .tw-object-graph-intelligence-groups { display:flex; flex-direction:column; gap:4px; }
 .tw-object-graph-intelligence-group { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 5px; color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; }
+.tw-object-graph-intelligence-group > div { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.tw-object-graph-intelligence-group small { max-width:180px; overflow:hidden; color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; text-overflow:ellipsis; white-space:nowrap; }
 .tw-object-graph-intelligence-group strong { color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:8px; }
 @media(max-width:1000px) { .tw-object-graph-intelligence-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .tw-object-graph-intelligence-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:620px) { .tw-object-graph-intelligence-grid { grid-template-columns:1fr; } .tw-object-graph-intelligence-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .tw-object-graph-intelligence-header { align-items:flex-start; flex-direction:column; } }
