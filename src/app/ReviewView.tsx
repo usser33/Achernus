@@ -1,0 +1,262 @@
+import React, { useEffect, useMemo, useState, type FormEvent } from "react";
+import type { Project, ReviewCard, ReviewLog, ReviewRating } from "../core/models/entities";
+import type { VaultNote } from "../domain/notes/VaultNotesService";
+import type { ReviewService } from "../domain/review/ReviewService";
+import { formatReviewInterval } from "../domain/review/spaced-repetition.mjs";
+
+type ReviewTab = "today" | "library" | "insights";
+interface Props {
+  service: ReviewService;
+  notes: VaultNote[];
+  projects: Project[];
+  onOpenNote: (path: string) => void;
+}
+
+const RATING_OPTIONS: Array<{ value: ReviewRating; label: string; hint: string }> = [
+  { value: "again", label: "Again", hint: "10 min" },
+  { value: "hard", label: "Hard", hint: "Difficult" },
+  { value: "good", label: "Good", hint: "Remembered" },
+  { value: "easy", label: "Easy", hint: "Effortless" }
+];
+
+export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
+  const [cards, setCards] = useState<ReviewCard[]>([]);
+  const [logs, setLogs] = useState<ReviewLog[]>([]);
+  const [tab, setTab] = useState<ReviewTab>("today");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [studyMode, setStudyMode] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [sourcePath, setSourcePath] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [tagsText, setTagsText] = useState("");
+  const [now, setNow] = useState(Date.now());
+  const [sessionTotal, setSessionTotal] = useState(0);
+  const [sessionReviewed, setSessionReviewed] = useState(0);
+
+  const refresh = async () => {
+    try {
+      const [nextCards, nextLogs] = await Promise.all([service.listCards(), service.listLogs(20000)]);
+      setCards(nextCards);
+      setLogs(nextLogs);
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Review could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refresh();
+    return service.subscribe(() => { void refresh(); });
+  }, [service]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const introducedToday = logs.filter((log) => {
+    const date = new Date(log.reviewedAt);
+    return log.previousState === "new" && date.getFullYear() === new Date(now).getFullYear()
+      && date.getMonth() === new Date(now).getMonth() && date.getDate() === new Date(now).getDate();
+  }).length;
+  const queue = useMemo(
+    () => service.getQueue(cards, now, Math.max(0, 20 - introducedToday)),
+    [service, cards, now, introducedToday]
+  );
+  const startSession = () => {
+    setSessionReviewed(0);
+    setSessionTotal(queue.length);
+    setStudyMode(true);
+    setRevealed(false);
+    setTab("today");
+  };
+  const activeCard = queue[0] ?? null;
+  const dueCount = cards.filter((card) => (card.state === "learning" || card.state === "review") && card.dueAt <= now).length;
+  const newCount = cards.filter((card) => card.state === "new").length;
+  const learningCount = cards.filter((card) => card.state === "learning").length;
+  const reviewedToday = useMemo(() => {
+    const date = new Date(now);
+    date.setHours(0, 0, 0, 0);
+    return logs.filter((log) => log.reviewedAt >= date.getTime() && log.reviewedAt <= now).length;
+  }, [logs, now]);
+  const recentLogs = logs.filter((log) => log.reviewedAt >= now - 30 * 86_400_000);
+  const retention = recentLogs.length
+    ? Math.round(recentLogs.filter((log) => log.rating !== "again").length / recentLogs.length * 100)
+    : 0;
+
+  const resetComposer = () => {
+    setComposerOpen(false);
+    setEditingId(null);
+    setTitle(""); setPrompt(""); setAnswer(""); setSourcePath(""); setProjectId(""); setTagsText("");
+  };
+
+  const beginCreate = () => {
+    resetComposer();
+    setComposerOpen(true);
+  };
+
+  const beginEdit = (card: ReviewCard) => {
+    setEditingId(card.id);
+    setTitle(card.title);
+    setPrompt(card.prompt);
+    setAnswer(card.answer);
+    setSourcePath(card.sourcePath ?? "");
+    setProjectId(card.projectId ?? "");
+    setTagsText(card.tags.join(", "));
+    setComposerOpen(true);
+    setTab("library");
+  };
+
+  const saveCard = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      const payload = {
+        title: title.trim() || prompt.trim().slice(0, 72),
+        prompt: prompt.trim(),
+        answer: answer.trim(),
+        sourcePath: sourcePath || null,
+        projectId: projectId || null,
+        tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean)
+      };
+      if (editingId) await service.updateCard(editingId, payload);
+      else await service.createCard(payload);
+      resetComposer();
+      await refresh();
+      setTab("library");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The card could not be saved.");
+    }
+  };
+
+  const rate = async (rating: ReviewRating) => {
+    if (!activeCard) return;
+    try {
+      await service.gradeCard(activeCard.id, rating);
+      setSessionReviewed((count) => count + 1);
+      setRevealed(false);
+      await refresh();
+      // Keep the session surface open so the completion state is visible when the queue is empty.
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The review could not be saved.");
+    }
+  };
+
+  const toggleSuspended = async (card: ReviewCard) => {
+    try { await service.setSuspended(card.id, card.state !== "suspended"); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "The card could not be updated."); }
+  };
+
+  const deleteCard = async (card: ReviewCard) => {
+    if (!window.confirm(`Delete “${card.title}” and its review history?`)) return;
+    try { await service.deleteCard(card.id); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "The card could not be deleted."); }
+  };
+
+  const stateLabel = (state: ReviewCard["state"]) => ({
+    new: "NEW", learning: "LEARNING", review: "REVIEW", suspended: "SUSPENDED"
+  }[state]);
+
+  return (
+    <div className="tw-review-page">
+      <header className="tw-review-header">
+        <div>
+          <div className="tw-review-kicker"><span className="tw-review-pulse" /> KNOWLEDGE RETENTION SYSTEM</div>
+          <h1>Review</h1>
+          <p>Build durable knowledge, one session at a time.</p>
+        </div>
+        <div className="tw-review-header-actions">
+          <button type="button" className="tw-secondary-button" onClick={beginCreate}>＋ New card</button>
+          <button type="button" className="tw-primary-button" onClick={startSession} disabled={!queue.length}>Start review <span>→</span></button>
+        </div>
+      </header>
+
+      {error && <div className="tw-review-error" role="alert">{error}<button type="button" onClick={() => setError(null)}>Dismiss</button></div>}
+
+      <section className="tw-review-stats">
+        <div className="tw-review-stat tw-review-stat-featured"><span>READY TO REVIEW</span><strong>{loading ? "—" : dueCount}</strong><small>Due now</small></div>
+        <div className="tw-review-stat"><span>NEW CARDS</span><strong>{loading ? "—" : newCount}</strong><small>Waiting to learn</small></div>
+        <div className="tw-review-stat"><span>IN LEARNING</span><strong>{loading ? "—" : learningCount}</strong><small>Short intervals</small></div>
+        <div className="tw-review-stat"><span>COMPLETED TODAY</span><strong>{loading ? "—" : reviewedToday}</strong><small>Cards reviewed</small></div>
+      </section>
+
+      <nav className="tw-review-tabs" aria-label="Review sections">
+        <button type="button" className={tab === "today" ? "is-active" : ""} onClick={() => { setTab("today"); setStudyMode(false); }}>TODAY</button>
+        <button type="button" className={tab === "library" ? "is-active" : ""} onClick={() => { setTab("library"); setStudyMode(false); }}>LIBRARY <span>{cards.length}</span></button>
+        <button type="button" className={tab === "insights" ? "is-active" : ""} onClick={() => { setTab("insights"); setStudyMode(false); }}>INSIGHTS</button>
+      </nav>
+
+      {composerOpen && <form className="tw-review-composer" onSubmit={(event) => { void saveCard(event); }}>
+        <div className="tw-review-composer-heading"><div><span>FLASHCARD EDITOR</span><h2>{editingId ? "Edit card" : "Create a card"}</h2></div><button type="button" className="tw-review-close" onClick={resetComposer}>×</button></div>
+        <label>Title <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} placeholder="Short card title" /></label>
+        <label>Question <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={3} maxLength={1200} required placeholder="What do you want to remember?" /></label>
+        <label>Answer <textarea value={answer} onChange={(event) => setAnswer(event.target.value)} rows={4} maxLength={2400} required placeholder="Write the concise answer..." /></label>
+        <div className="tw-review-form-row">
+          <label>Linked note <select value={sourcePath} onChange={(event) => setSourcePath(event.target.value)}><option value="">No linked note</option>{notes.map((note) => <option key={note.filePath} value={note.filePath}>{note.title}</option>)}</select></label>
+          <label>Project <select value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">No project</option>{projects.filter((project) => project.archivedAt === null).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+        </div>
+        <label>Tags <input value={tagsText} onChange={(event) => setTagsText(event.target.value)} placeholder="e.g. biology, definitions, chapter 2" /></label>
+        <div className="tw-review-composer-actions"><button type="button" className="tw-secondary-button" onClick={resetComposer}>Cancel</button><button type="submit" className="tw-primary-button">{editingId ? "Save changes" : "Create card"}</button></div>
+      </form>}
+
+      {tab === "today" && !studyMode && <div className="tw-review-today-layout">
+        <section className="tw-review-welcome">
+          <div className="tw-review-welcome-top"><span>DAILY SESSION</span><span>{new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(new Date(now)).toUpperCase()}</span></div>
+          <h2>{dueCount + Math.min(newCount, 20) === 0 ? "You're all caught up." : "Make today count."}</h2>
+          <p>{dueCount + Math.min(newCount, 20) === 0 ? "Your knowledge queue is clear. Add a card or come back when the next review is due." : `You have ${dueCount} due cards and up to ${Math.min(newCount, 20)} new cards ready for this session.`}</p>
+          <div className="tw-review-session-progress"><span style={{ width: `${cards.length ? reviewedToday / Math.max(cards.length, reviewedToday, 1) * 100 : 0}%` }} /></div>
+          <div className="tw-review-welcome-footer"><span>{reviewedToday} reviewed today</span><button type="button" onClick={startSession} disabled={!queue.length}>Begin session <b>→</b></button></div>
+        </section>
+        <aside className="tw-review-side-panel">
+          <div className="tw-review-side-heading">YOUR QUEUE <span>LIVE</span></div>
+          <div className="tw-review-queue-row"><span className="tw-review-queue-icon is-due">◷</span><div><strong>Due now</strong><small>Scheduled repetitions</small></div><b>{dueCount}</b></div>
+          <div className="tw-review-queue-row"><span className="tw-review-queue-icon is-new">✧</span><div><strong>New cards</strong><small>Daily limit: 20</small></div><b>{Math.min(newCount, 20)}</b></div>
+          <div className="tw-review-queue-row"><span className="tw-review-queue-icon is-learning">⌁</span><div><strong>Learning</strong><small>Short-term steps</small></div><b>{learningCount}</b></div>
+          <div className="tw-review-note"><strong>SM-2 SCHEDULER</strong><p>Each answer updates the next interval. Difficult cards return sooner; easy cards move further into the future.</p></div>
+        </aside>
+      </div>}
+
+      {tab === "today" && studyMode && <section className="tw-review-study">
+        <div className="tw-review-study-top"><button type="button" onClick={() => { setStudyMode(false); setRevealed(false); }}>← Exit session</button><span>REVIEW SESSION</span><b>{activeCard ? Math.min(sessionReviewed + 1, sessionTotal) : sessionTotal} / {sessionTotal}</b></div>
+        {activeCard ? <div className="tw-review-flashcard">
+          <div className="tw-review-card-meta"><span>{activeCard.state === "new" ? "NEW CARD" : "SCHEDULED REVIEW"}</span><span>{activeCard.tags.slice(0, 3).join(" · ")}</span></div>
+          <div className="tw-review-card-content"><span className="tw-review-card-label">{revealed ? "ANSWER" : "QUESTION"}</span><h2>{revealed ? activeCard.answer : activeCard.prompt}</h2></div>
+          {activeCard.sourcePath && <button type="button" className="tw-review-source-link" onClick={() => onOpenNote(activeCard.sourcePath!)}>↗ Open linked note</button>}
+          {!revealed ? <button type="button" className="tw-review-reveal" onClick={() => setRevealed(true)}>Reveal answer <span>↵</span></button> : <div className="tw-review-rating">
+            <div className="tw-review-rating-caption">HOW WELL DID YOU REMEMBER?</div>
+            {RATING_OPTIONS.map((option) => <button type="button" key={option.value} className={`tw-review-rating-${option.value}`} onClick={() => { void rate(option.value); }}><strong>{option.label}</strong><small>{option.hint}</small></button>)}
+          </div>}
+        </div> : <div className="tw-review-session-complete"><span>✦</span><h2>Session complete</h2><p>You have cleared your current review queue.</p><button type="button" className="tw-primary-button" onClick={() => setStudyMode(false)}>Back to Review</button></div>}
+      </section>}
+
+      {tab === "library" && <section className="tw-review-library">
+        <div className="tw-review-section-heading"><div><span>YOUR KNOWLEDGE BASE</span><h2>Card library</h2></div><button type="button" className="tw-secondary-button" onClick={beginCreate}>＋ Add card</button></div>
+        {cards.length ? <div className="tw-review-card-list">{cards.map((card) => {
+          const linkedNote = notes.find((note) => note.filePath === card.sourcePath);
+          const linkedProject = projects.find((project) => project.id === card.projectId);
+          return <article className="tw-review-library-card" key={card.id}>
+            <div className="tw-review-library-main"><span className={`tw-review-state state-${card.state}`}>{stateLabel(card.state)}</span><h3>{card.title}</h3><p>{card.prompt}</p><div className="tw-review-tags">{card.tags.map((tag) => <span key={tag}>{tag}</span>)}{linkedProject && <span className="is-project">{linkedProject.name}</span>}</div></div>
+            <div className="tw-review-library-meta"><span>{card.state === "new" ? "Not reviewed" : card.state === "suspended" ? "Paused" : `Next · ${new Date(card.dueAt).toLocaleDateString()}`}</span><span>{card.repetitions} repetitions</span>{linkedNote && <button type="button" onClick={() => onOpenNote(linkedNote.filePath)}>↗ {linkedNote.title}</button>}</div>
+            <div className="tw-review-library-actions"><button type="button" onClick={() => beginEdit(card)}>Edit</button><button type="button" onClick={() => { void toggleSuspended(card); }}>{card.state === "suspended" ? "Resume" : "Suspend"}</button><button type="button" className="is-danger" onClick={() => { void deleteCard(card); }}>Delete</button></div>
+          </article>;
+        })}</div> : <div className="tw-review-empty"><span>✧</span><h3>Your library is waiting.</h3><p>Create your first card or link a note while creating it.</p><button type="button" className="tw-primary-button" onClick={beginCreate}>Create first card</button></div>}
+      </section>}
+
+      {tab === "insights" && <section className="tw-review-insights">
+        <div className="tw-review-section-heading"><div><span>MEMORY PERFORMANCE</span><h2>Insights</h2></div><span className="tw-review-window">LAST 30 DAYS</span></div>
+        <div className="tw-review-insight-grid"><div><span>RETENTION RATE</span><strong>{retention}%</strong><small>Hard, Good + Easy ratings</small></div><div><span>TOTAL REVIEWS</span><strong>{recentLogs.length}</strong><small>Recorded in the last 30 days</small></div><div><span>ACTIVE LIBRARY</span><strong>{cards.filter((card) => card.state !== "suspended").length}</strong><small>Cards not suspended</small></div></div>
+        <div className="tw-review-history"><div className="tw-review-history-heading">RECENT ACTIVITY <span>{logs.length} records</span></div>{logs.slice(0, 12).map((log) => {
+          const card = cards.find((item) => item.id === log.cardId);
+          return <div className="tw-review-history-row" key={log.id}><span className={`rating-${log.rating}`}>{log.rating.toUpperCase()}</span><strong>{card?.title ?? "Deleted card"}</strong><time>{new Date(log.reviewedAt).toLocaleString()}</time><small>{formatReviewInterval(log.intervalDays, log.nextState)}</small></div>;
+        })}{!logs.length && <p className="tw-review-muted">Your review history will appear here after your first session.</p>}</div>
+      </section>}
+    </div>
+  );
+}

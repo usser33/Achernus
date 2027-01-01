@@ -150,7 +150,7 @@ test('rejects unknown format identifiers and envelope versions', () => {
 
 test('rejects invalid envelope timestamps and unsupported schema versions', () => {
   assert.throws(() => parseBackup(envelope({}, { exportedAt: 'today' })), /export timestamp/);
-  assert.throws(() => parseBackup(envelope({}, {}, 10)), /invalid or unsupported/);
+  assert.throws(() => parseBackup(envelope({}, {}, 11)), /invalid or unsupported/);
 });
 
 test('rejects backups missing required current-schema collections', () => {
@@ -177,4 +177,63 @@ test('schema 6 backups reject an invalid task sequence counter', () => {
 test('rejects malformed task and project records before restore', () => {
   assert.throws(() => parseBackup(envelope({ ...projectCollections, ...crmCollections, tasks: [{ id: 'task-1', title: 42, status: 'todo' }] })), /invalid record in "tasks"/);
   assert.throws(() => parseBackup(envelope({ ...projectCollections, ...crmCollections, projects: [{ id: 'project-1' }] })), /invalid record in "projects"/);
+});
+
+
+const reviewCollections = {
+  reviewCards: [{
+    id: 'review-1', title: 'Cell', prompt: 'What is a cell?', answer: 'The basic unit of life.',
+    state: 'new', sourcePath: null, projectId: null, tags: [], dueAt: timestamp,
+    intervalDays: 0, easeFactor: 2.5, repetitions: 0, lapses: 0,
+    lastReviewedAt: null, createdAt: timestamp, updatedAt: timestamp
+  }],
+  reviewLogs: [{
+    id: 'review-log-1', cardId: 'review-1', rating: 'good', reviewedAt: timestamp,
+    previousState: 'new', nextState: 'review', previousDueAt: timestamp, nextDueAt: timestamp + 86400000, intervalDays: 1
+  }]
+};
+
+test('schema 10 backups preserve Review cards and scheduling history', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10), defaults);
+  assert.equal(parsed.schemaVersion, 10);
+  assert.equal(parsed.reviewCards[0].id, 'review-1');
+  assert.equal(parsed.reviewLogs[0].cardId, 'review-1');
+});
+
+test('schema 10 backups require both Review collections', () => {
+  const payload = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10));
+  delete payload.snapshot.reviewLogs;
+  assert.throws(() => parseBackup(JSON.stringify(payload), defaults), /"reviewLogs" is missing or invalid/);
+});
+
+test('older schema 9 backups remain compatible and receive empty Review collections', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 9), defaults);
+  assert.equal(parsed.schemaVersion, 9);
+  assert.deepEqual(parsed.reviewCards, []);
+  assert.deepEqual(parsed.reviewLogs, []);
+});
+
+test('rejects malformed Review cards and history records in schema 10 backups', () => {
+  const malformedCard = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10));
+  malformedCard.snapshot.reviewCards[0].state = 'unknown';
+  assert.throws(() => parseBackup(JSON.stringify(malformedCard), defaults), /invalid Review record/);
+
+  const malformedLog = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10));
+  malformedLog.snapshot.reviewLogs[0].rating = 'perfect';
+  assert.throws(() => parseBackup(JSON.stringify(malformedLog), defaults), /invalid Review record/);
 });
