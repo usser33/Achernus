@@ -31,6 +31,8 @@ test("Qubit Graph is reachable from navigation and starts disabled", () => {
   assert.ok(view.includes("Opportunities"));
   assert.ok(view.includes("CRM activities"));
   assert.ok(view.includes("selectedConnections.map"));
+  assert.ok(view.includes("getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId)"));
+  assert.ok(view.includes("visibleLabelNodeIds.has(node.id)"));
   assert.ok(app.includes("onOpenNode={openGraphNode}"));
   assert.ok(app.includes("onOpenWritingFile(node.recordId)"));
   assert.ok(app.includes("initialGoalId={graphFocusGoalId}"));
