@@ -8,6 +8,7 @@ import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-se
 import { findObjectGraphRelationshipPath } from "../domain/object-graph/object-graph-pathfinding.mjs";
 import { analyzeObjectGraphIntelligence } from "../domain/object-graph/object-graph-intelligence.mjs";
 import { analyzeObjectGraphImpact } from "../domain/object-graph/object-graph-impact.mjs";
+import { simulateObjectGraphScenario } from "../domain/object-graph/object-graph-scenario.mjs";
 import { filterObjectGraphEdges, getObjectGraphNeighborhood, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel, OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH } from "../domain/object-graph/object-graph-relationships.mjs";
 import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
 import type { ObjectGraphViewport } from "../domain/object-graph/object-graph-viewport.mjs";
@@ -77,6 +78,13 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const [impactFlow, setImpactFlow] = useState<"dependents" | "prerequisites">("dependents");
   const [impactDepth, setImpactDepth] = useState(3);
   const [impactRequested, setImpactRequested] = useState(false);
+  const [scenarioKind, setScenarioKind] = useState<"add-relationship" | "remove-relationship" | "exclude-object">("add-relationship");
+  const [scenarioSourceId, setScenarioSourceId] = useState<string>("");
+  const [scenarioTargetId, setScenarioTargetId] = useState<string>("");
+  const [scenarioRelation, setScenarioRelation] = useState("depends-on");
+  const [scenarioEdgeId, setScenarioEdgeId] = useState<string>("");
+  const [scenarioNodeId, setScenarioNodeId] = useState<string>("");
+  const [scenarioRequested, setScenarioRequested] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [folderChoices, setFolderChoices] = useState<string[]>([]);
   const [folderLoading, setFolderLoading] = useState(false);
@@ -232,6 +240,37 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
       relationshipEdges.filter((edge) => candidateVisibleNodeIds.has(edge.source) && candidateVisibleNodeIds.has(edge.target))
     ),
     [candidateVisibleNodes, candidateVisibleNodeIds, relationshipEdges]
+  );
+  const scenarioSource = candidateVisibleNodeIds.has(scenarioSourceId)
+    ? scenarioSourceId
+    : selectedNodeId && candidateVisibleNodeIds.has(selectedNodeId)
+      ? selectedNodeId
+      : candidateVisibleNodes[0]?.id || "";
+  const scenarioTarget = candidateVisibleNodeIds.has(scenarioTargetId)
+    ? scenarioTargetId
+    : candidateVisibleNodes.find((node) => node.id !== scenarioSource)?.id || "";
+  const scenarioEdgeOptions = useMemo(
+    () => relationshipEdges.filter((edge) => candidateVisibleNodeIds.has(edge.source) && candidateVisibleNodeIds.has(edge.target)),
+    [relationshipEdges, candidateVisibleNodeIds]
+  );
+  const scenarioEdge = scenarioEdgeOptions.find((edge) => edge.id === scenarioEdgeId) ?? scenarioEdgeOptions[0] ?? null;
+  const scenarioNode = candidateVisibleNodes.find((node) => node.id === scenarioNodeId)
+    ?? candidateVisibleNodes.find((node) => node.id === selectedNodeId)
+    ?? candidateVisibleNodes[0]
+    ?? null;
+  const scenarioResult = useMemo(
+    () => scenarioRequested
+      ? simulateObjectGraphScenario(
+        candidateVisibleNodes,
+        scenarioEdgeOptions,
+        scenarioKind === "add-relationship"
+          ? { kind: scenarioKind, sourceId: scenarioSource, targetId: scenarioTarget, relation: scenarioRelation }
+          : scenarioKind === "remove-relationship"
+            ? { kind: scenarioKind, edgeId: scenarioEdge?.id }
+            : { kind: scenarioKind, nodeId: scenarioNode?.id }
+      )
+      : null,
+    [scenarioRequested, candidateVisibleNodes, scenarioEdgeOptions, scenarioKind, scenarioSource, scenarioTarget, scenarioRelation, scenarioEdge, scenarioNode]
   );
   const impactRoot = candidateVisibleNodeIds.has(impactRootId)
     ? impactRootId
@@ -742,6 +781,117 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
         </div>
       </section>
 
+
+
+      <section className="tw-object-graph-scenario" aria-label="Graph Scenario Simulation">
+        <div className="tw-object-graph-scenario-header">
+          <div><span>WHAT-IF ENVIRONMENT / TEMPORARY PROJECTION</span><strong>Graph Scenario Simulation</strong></div>
+          <span>Hypothetical only · Never persisted</span>
+        </div>
+        <div className="tw-object-graph-scenario-controls">
+          <label>SCENARIO OPERATION
+            <select value={scenarioKind} onChange={(event) => { setScenarioKind(event.target.value as typeof scenarioKind); setScenarioRequested(false); }}>
+              <option value="add-relationship">Add relationship</option>
+              <option value="remove-relationship">Remove relationship</option>
+              <option value="exclude-object">Exclude object</option>
+            </select>
+          </label>
+          {scenarioKind === "add-relationship" ? (
+            <>
+              <label>FROM OBJECT
+                <select value={scenarioSource} onChange={(event) => { setScenarioSourceId(event.target.value); setScenarioRequested(false); }}>
+                  {candidateVisibleNodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
+                </select>
+              </label>
+              <label>TO OBJECT
+                <select value={scenarioTarget} onChange={(event) => { setScenarioTargetId(event.target.value); setScenarioRequested(false); }}>
+                  {candidateVisibleNodes.filter((node) => node.id !== scenarioSource).map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
+                </select>
+              </label>
+              <label>RELATIONSHIP
+                <select value={scenarioRelation} onChange={(event) => { setScenarioRelation(event.target.value); setScenarioRequested(false); }}>
+                  <option value="depends-on">Depends on</option>
+                  <option value="supports-task">Supports task</option>
+                  <option value="belongs-to">Belongs to</option>
+                  <option value="related-task">Related to</option>
+                  <option value="links-to">Links to</option>
+                </select>
+              </label>
+            </>
+          ) : scenarioKind === "remove-relationship" ? (
+            <label>EXISTING RELATIONSHIP
+              <select value={scenarioEdge?.id ?? ""} onChange={(event) => { setScenarioEdgeId(event.target.value); setScenarioRequested(false); }}>
+                {scenarioEdgeOptions.map((edge) => (
+                  <option key={edge.id} value={edge.id}>{candidateVisibleNodes.find((node) => node.id === edge.source)?.title ?? edge.source} → {candidateVisibleNodes.find((node) => node.id === edge.target)?.title ?? edge.target} · {edge.relation}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label>OBJECT TO EXCLUDE
+              <select value={scenarioNode?.id ?? ""} onChange={(event) => { setScenarioNodeId(event.target.value); setScenarioRequested(false); }}>
+                {candidateVisibleNodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
+              </select>
+            </label>
+          )}
+          <button type="button" className="tw-object-graph-secondary" disabled={candidateVisibleNodes.length === 0 || (scenarioKind === "add-relationship" && (!scenarioSource || !scenarioTarget)) || (scenarioKind === "remove-relationship" && scenarioEdgeOptions.length === 0)} onClick={() => setScenarioRequested(true)}>Run scenario</button>
+        </div>
+        <div className="tw-object-graph-scenario-notice">
+          The baseline is the current filtered graph. Scenario changes exist only in this comparison; they do not alter the canvas, source records, or Vault.
+        </div>
+        {scenarioResult && (
+          scenarioResult.valid ? (
+            <>
+              <div className="tw-object-graph-scenario-metrics">
+                <div className="tw-object-graph-scenario-metric"><span>OBJECTS</span><strong>{scenarioResult.before.nodeCount} → {scenarioResult.after.nodeCount}</strong></div>
+                <div className="tw-object-graph-scenario-metric"><span>RELATIONSHIPS</span><strong>{scenarioResult.before.relationshipCount} → {scenarioResult.after.relationshipCount}</strong></div>
+                <div className="tw-object-graph-scenario-metric"><span>CONNECTED</span><strong>{scenarioResult.before.connectedNodeCount} → {scenarioResult.after.connectedNodeCount}</strong></div>
+                <div className="tw-object-graph-scenario-metric"><span>GROUPS</span><strong>{scenarioResult.before.componentCount} → {scenarioResult.after.componentCount}</strong></div>
+                <div className="tw-object-graph-scenario-metric"><span>ISOLATED</span><strong>{scenarioResult.before.isolatedCount} → {scenarioResult.after.isolatedCount}</strong></div>
+                <div className="tw-object-graph-scenario-metric"><span>CONNECTORS</span><strong>{scenarioResult.before.articulationCount} → {scenarioResult.after.articulationCount}</strong></div>
+                <div className="tw-object-graph-scenario-metric"><span>DENSITY</span><strong>{(scenarioResult.before.density * 100).toFixed(1)} → {(scenarioResult.after.density * 100).toFixed(1)}%</strong></div>
+              </div>
+              <div className="tw-object-graph-scenario-comparison">
+                <div className="tw-object-graph-scenario-side">
+                  <strong>Before scenario</strong>
+                  <div><span>Components</span><b>{scenarioResult.before.componentCount}</b></div>
+                  <div><span>Relationships</span><b>{scenarioResult.before.relationshipCount}</b></div>
+                  <div><span>Isolated objects</span><b>{scenarioResult.before.isolatedCount}</b></div>
+                </div>
+                <div className="tw-object-graph-scenario-side">
+                  <strong>After scenario</strong>
+                  <div><span>Components</span><b>{scenarioResult.after.componentCount}</b></div>
+                  <div><span>Relationships</span><b>{scenarioResult.after.relationshipCount}</b></div>
+                  <div><span>Isolated objects</span><b>{scenarioResult.after.isolatedCount}</b></div>
+                </div>
+              </div>
+              <div className="tw-object-graph-scenario-changes">
+                <div className="tw-object-graph-scenario-change-list">
+                  <strong>Added connections</strong>
+                  {scenarioResult.addedEdges.length ? scenarioResult.addedEdges.map((edge) => (
+                    <span key={edge.id}>＋ {candidateVisibleNodes.find((node) => node.id === edge.source)?.title} → {candidateVisibleNodes.find((node) => node.id === edge.target)?.title} · {edge.relation} (scenario)</span>
+                  )) : <span>None</span>}
+                </div>
+                <div className="tw-object-graph-scenario-change-list">
+                  <strong>Removed structure</strong>
+                  {scenarioResult.removedNodes.map((node) => <span key={node.id}>− Object: {node.title}</span>)}
+                  {scenarioResult.removedEdges.map((edge) => <span key={edge.id}>− {candidateVisibleNodes.find((node) => node.id === edge.source)?.title} → {candidateVisibleNodes.find((node) => node.id === edge.target)?.title} · {edge.relation}</span>)}
+                  {!scenarioResult.removedNodes.length && !scenarioResult.removedEdges.length && <span>None</span>}
+                </div>
+                <div className="tw-object-graph-scenario-change-list">
+                  <strong>Structurally affected objects ({scenarioResult.changedNodes.length})</strong>
+                  {scenarioResult.changedNodes.length ? scenarioResult.changedNodes.slice(0, 12).map((item) => (
+                    <button key={item.node.id} type="button" className="tw-object-graph-scenario-change-item" onClick={() => setSelectedNodeId(item.node.id)}>
+                      <span>{item.node.title}</span><small>{item.changes.join(", ")}</small>
+                    </button>
+                  )) : <span>No existing object's structural metrics changed.</span>}
+                  {scenarioResult.changedNodes.length > 12 && <span>And {scenarioResult.changedNodes.length - 12} more objects.</span>}
+                </div>
+              </div>
+              <div className="tw-object-graph-scenario-notice">"Structurally affected" means one or more graph metrics changed in the hypothetical projection. It is not a prediction of real-world task or business outcomes.</div>
+            </>
+          ) : <div className="tw-object-graph-scenario-notice is-error">{scenarioResult.reason}</div>
+        )}
+      </section>
 
       <section className="tw-object-graph-impact" aria-label="Graph Impact Analysis">
         <div className="tw-object-graph-impact-header">
