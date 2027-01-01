@@ -65,7 +65,7 @@ import type { VaultGraphService } from "../domain/object-graph/VaultGraphService
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
 import type { ObjectGraphNode } from "../domain/object-graph/object-graph.mjs";
 import { ReviewView } from "./ReviewView";
-import { ReviewService } from "../domain/review/ReviewService";
+import type { ReviewService } from "../domain/review/ReviewService";
 
 type ModuleId = "overview" | "sanctuary" | "inbox" | "tasks" | "gantt" | "pages" | "entropy-garden" | "projects" | "goals" | "habits" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security" | "object-graph" | "review";
 
