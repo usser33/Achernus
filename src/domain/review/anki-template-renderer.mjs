@@ -200,6 +200,12 @@ export function renderAnkiTemplate(template, options = {}) {
   html = html.replace(/\{\{Subdeck\}\}/gi, deckParts[deckParts.length - 1] ?? context.deckName);
   html = html.replace(/\{\{Tags\}\}/gi, escapeAnkiHtml(context.tags));
   html = html.replace(/\{\{Card\}\}/gi, escapeAnkiHtml(context.cardName));
+  html = html.replace(/\{\{Type\}\}/gi, escapeAnkiHtml(String(options.noteTypeName ?? "")));
+  const flag = Math.max(0, Math.min(7, Math.floor(Number(options.cardFlag) || 0)));
+  const flagNames = ["none", "red", "orange", "green", "blue", "pink", "turquoise", "purple"];
+  html = html.replace(/\{\{CardFlag\}\}/gi, flag
+    ? '<span class="anki-card-flag anki-card-flag-' + flagNames[flag] + '" role="img" aria-label="' + flagNames[flag] + ' flag"></span>'
+    : "");
   html = html.replace(/\{\{FrontSide\}\}/gi, context.frontSide);
   html = html.replace(/\{\{tts-voices:\s*\}\}/gi,
     '<span class="anki-tts-voices" data-anki-tts-voices-list="true">Available voices will appear here.</span>');
@@ -208,8 +214,13 @@ export function renderAnkiTemplate(template, options = {}) {
     const language = parts.shift() ?? "";
     const voices = parts.find((part) => /^voices=/i.test(part))?.slice(7) ?? "";
     const speed = parts.find((part) => /^speed=/i.test(part))?.slice(6) ?? "1";
-    const mode = /\bcloze-only\b/i.test(settings) ? "cloze-only" : "";
-    return makeTtsButton(context.fields[String(field).trim()] ?? "", language, mode, voices, Number(speed));
+    const fieldParts = String(field).split(":");
+    const mode = fieldParts[0]?.trim().toLowerCase() === "cloze-only" ? "cloze-only" : "";
+    const fieldName = fieldParts[fieldParts.length - 1]?.trim() ?? "";
+    const speechText = mode === "cloze-only"
+      ? renderClozeField(context.fields[fieldName] ?? "", context.cardOrdinal, false)
+      : context.fields[fieldName] ?? "";
+    return makeTtsButton(speechText, language, mode, voices, Number(speed));
   });
   html = html.replace(/\{\{([^{}]+)\}\}/g, (_all, token) => fieldToken(token, context));
   html = renderTtsBlocks(html);
