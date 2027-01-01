@@ -35,7 +35,7 @@ interface ParsedAnkiCard {
   sourceModifiedAt: number;
   noteTypeId: string;
   noteTypeName: string;
-  noteTypeKind: "standard" | "cloze" | "unknown";
+  noteTypeKind: "standard" | "cloze" | "image-occlusion" | "unknown";
   cardOrdinal: number;
   templateName: string;
   frontTemplate: string;
