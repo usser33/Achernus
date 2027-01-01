@@ -143,3 +143,49 @@
   .tw-review-history-row { grid-template-columns: 55px minmax(0,1fr) 45px; }
   .tw-review-history-row time { display: none; }
 }
+
+.tw-review-file-input { display: none !important; }
+.tw-review-library-tools { display: flex; align-items: center; gap: 7px; }
+.tw-review-import-preview { display: grid; grid-template-columns: minmax(180px,1fr) 2fr auto; align-items: center; gap: 16px; margin: 0 0 16px; padding: 15px 17px; background: var(--tw-surface); border: 1px solid var(--tw-border-strong); border-radius: 10px; }
+.tw-review-import-preview > div:first-child > span,.tw-review-deck-heading > span { color: var(--tw-accent-light); font-size: 8px; font-weight: 850; letter-spacing: .13em; }
+.tw-review-import-preview h2 { margin: 5px 0 3px; color: var(--tw-text); font-size: 15px; }
+.tw-review-import-preview p { margin: 0; color: var(--tw-text-muted); font-size: 8px; }
+.tw-review-import-metrics { display: flex; flex-wrap: wrap; gap: 12px 18px; }
+.tw-review-import-metrics span { display: flex; flex-direction: column; gap: 2px; color: var(--tw-text-muted); font-size: 8px; }
+.tw-review-import-metrics strong { color: var(--tw-text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.tw-review-import-actions { display: flex; flex-direction: column; gap: 6px; }
+.tw-review-import-actions button { min-width: 105px; }
+.tw-review-import-success { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 10px 12px; color: var(--tw-text-muted); background: rgba(92,190,144,.07); border: 1px solid rgba(92,190,144,.22); border-radius: 8px; font-size: 9px; }
+.tw-review-import-success strong { color: var(--tw-text); }
+.tw-review-import-success button { margin-left: auto; color: var(--tw-text-muted); background: transparent; border: 0; font: inherit; cursor: pointer; }
+.tw-review-deck-library { margin: 0 0 12px; padding: 13px 15px; background: var(--tw-surface); border: 1px solid var(--tw-border); border-radius: 9px; }
+.tw-review-deck-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.tw-review-deck-heading b { color: var(--tw-text-dim); font-size: 8px; font-weight: 600; }
+.tw-review-deck-row { display: flex; align-items: center; gap: 11px; min-height: 49px; border-top: 1px solid var(--tw-border); }
+.tw-review-deck-mark { width: 25px; height: 25px; display: grid; place-items: center; color: var(--tw-accent-light); background: rgba(var(--tw-accent-rgb),.1); border-radius: 7px; font-size: 11px; font-weight: 850; }
+.tw-review-deck-main { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.tw-review-deck-main strong { color: var(--tw-text); font-size: 10px; }
+.tw-review-deck-main small,.tw-review-deck-format { color: var(--tw-text-dim); font-size: 8px; }
+.tw-review-deck-remove { padding: 5px 8px; color: #dba0a6; background: transparent; border: 1px solid var(--tw-border); border-radius: 6px; font: inherit; font-size: 8px; cursor: pointer; }
+.tw-review-tags .is-anki { color: #c6b4ef; }
+.tw-anki-card { min-height: 180px; display: flex; flex-direction: column; justify-content: center; padding: 22px 0; color: var(--tw-text); font-size: 15px; line-height: 1.65; }
+.tw-anki-card-content { width: 100%; overflow-wrap: anywhere; }
+.tw-anki-card-content img,.tw-anki-card-content svg,.tw-anki-card-content video { max-width: 100%; height: auto; max-height: 440px; object-fit: contain; }
+.tw-anki-card-content audio { display: block; width: min(100%, 440px); margin: 10px 0; }
+.tw-anki-card-content a { color: var(--tw-accent-light); }
+.tw-anki-card-content .anki-tts-button { display: inline-flex; align-items: center; gap: 5px; margin: 5px 6px 5px 0; padding: 6px 10px; color: var(--tw-accent-light); background: rgba(var(--tw-accent-rgb),.08); border: 1px solid rgba(var(--tw-accent-rgb),.24); border-radius: 6px; font: inherit; font-size: 9px; cursor: pointer; }
+.tw-anki-card-content .anki-tts-button:hover { background: rgba(var(--tw-accent-rgb),.15); }
+.tw-anki-card-content .anki-tts-voices { display: block; margin-top: 8px; color: var(--tw-text-dim); font-size: 8px; line-height: 1.5; }
+.tw-anki-card-content .anki-type-answer { display: flex; flex-direction: column; gap: 6px; max-width: 380px; margin-top: 8px; }
+.tw-anki-card-content .anki-type-input { width: 100%; padding: 8px 10px; color: var(--tw-text); background: var(--tw-surface-deep); border: 1px solid var(--tw-border-strong); border-radius: 6px; font: inherit; font-size: 12px; }
+.tw-anki-card-content .anki-type-status { min-height: 12px; color: var(--tw-text-muted); font-size: 8px; }
+.tw-anki-card-content .anki-hint { margin: 8px 0; color: var(--tw-text-muted); font-size: 10px; }
+.tw-anki-card-content .anki-hint summary { color: var(--tw-accent-light); cursor: pointer; }
+.tw-anki-card-content .cloze { color: var(--tw-accent-light); font-weight: 800; }
+.tw-anki-card-content .cloze-hidden { padding: 0 4px; border-bottom: 1px dashed var(--tw-accent-light); }
+@media (max-width: 760px) {
+  .tw-review-import-preview { grid-template-columns: 1fr; }
+  .tw-review-import-actions { flex-direction: row; justify-content: flex-end; }
+  .tw-review-library-tools { flex-wrap: wrap; }
+  .tw-review-deck-format { display: none; }
+}
