@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 
-const [app, view, main, cssBuild, graphService, vaultService, vaultIndex] = await Promise.all([
+const [app, view, main, cssBuild, graphService, vaultService, vaultIndex, projectDashboard] = await Promise.all([
   readFile(new URL("../src/app/TaskWorkspaceApp.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/app/ObjectGraphView.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/main.ts", import.meta.url), "utf8"),
   readFile(new URL("../scripts/build-css.mjs", import.meta.url), "utf8"),
   readFile(new URL("../src/domain/object-graph/ObjectGraphService.ts", import.meta.url), "utf8"),
   readFile(new URL("../src/domain/object-graph/VaultGraphService.ts", import.meta.url), "utf8"),
-  readFile(new URL("../src/domain/object-graph/vault-graph-index.mjs", import.meta.url), "utf8")
+  readFile(new URL("../src/domain/object-graph/vault-graph-index.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../src/app/ProjectDashboard.tsx", import.meta.url), "utf8")
 ]);
 
 test("Qubit Graph is reachable from navigation and starts disabled", () => {
@@ -22,12 +23,19 @@ test("Qubit Graph is reachable from navigation and starts disabled", () => {
   assert.ok(view.includes("onOpenNode(selectedNode)"));
   assert.ok(view.includes("getObjectGraphConnections(combinedSnapshot, selectedNodeId)"));
   assert.ok(view.includes("CONNECTED OBJECTS"));
+  assert.ok(view.includes("Project goals"));
+  assert.ok(view.includes("Milestones"));
   assert.ok(view.includes("selectedConnections.map"));
   assert.ok(app.includes("onOpenNode={openGraphNode}"));
   assert.ok(app.includes("onOpenWritingFile(node.recordId)"));
   assert.ok(app.includes("initialGoalId={graphFocusGoalId}"));
   assert.ok(app.includes("initialHabitId={graphFocusHabitId}"));
   assert.ok(app.includes("initialBoardId={graphFocusBoardId}"));
+  assert.ok(app.includes("initialProjectGoalId={graphFocusProjectGoalId}"));
+  assert.ok(app.includes("initialMilestoneId={graphFocusMilestoneId}"));
+  assert.ok(app.includes('node.type === "project-goal" || node.type === "milestone"'));
+  assert.ok(projectDashboard.includes("setEditingGoal(target)"));
+  assert.ok(projectDashboard.includes("setEditingMilestone(target)"));
   assert.match(view, /updateSettings\(\{ enabled: false, vaultEnabled: false \}\)/);
 });
 
@@ -44,6 +52,8 @@ test("Vault Graph needs its own explicit scope, enable action and manual scan", 
   assert.doesNotMatch(vaultService, /cachedRead\(|vault\.read\(|vault\.modify\(|processFrontMatter/);
   assert.doesNotMatch(graphService, /getMarkdownFiles|vault\.getFiles|cachedRead/);
   assert.match(graphService, /listAllTaskTags\(\)/);
+  assert.match(graphService, /listProjectGoals\(\)/);
+  assert.match(graphService, /listProjectMilestones\(\)/);
   assert.match(graphService, /taskTags/);
   assert.match(cssBuild, /src\/styles\/object-graph\.css/);
 });
