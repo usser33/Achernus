@@ -76,7 +76,7 @@ test("Qubit Graph exposes all four filters while keeping node derivation indepen
   assert.match(view, /RELATIONSHIP TYPE/);
   assert.match(view, /CONNECTION DIRECTION/);
   assert.match(view, /filterObjectGraphEdges/);
-  assert.match(view, /const visibleNodes = useMemo/);
+  assert.match(view, /const candidateVisibleNodes = useMemo/);
   assert.match(view, /Objects remain visible when relationships are hidden/);
   assert.match(css, /\.tw-object-graph-relationship-filters/);
   assert.match(css, /\.tw-object-graph-relationship-filter-grid/);
