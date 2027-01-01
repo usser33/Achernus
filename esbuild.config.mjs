@@ -11,7 +11,8 @@ const context = await esbuild.context({
   loader: {
     ".png": "dataurl",
     ".webp": "dataurl",
-    ".svg": "dataurl"
+    ".svg": "dataurl",
+    ".wasm": "dataurl"
   },
   outfile: "main.js",
   sourcemap: production ? false : "inline",
