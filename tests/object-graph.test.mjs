@@ -136,7 +136,7 @@ test("Vault scope requires a separate enable action and selected folders", () =>
   assert.deepEqual(normalizeObjectGraphSettings({
     enabled: true, vaultScope: "folders", vaultFolders: ["Projects", "Projects", "Notes"]
   }), {
-    enabled: true, includeArchived: false, visibleNodeLimit: 180,
+    enabled: true, includeArchived: false, visibleNodeLimit: 180, layoutMode: "cluster",
     vaultEnabled: false, vaultScope: "folders", vaultFolders: ["Projects", "Notes"]
   });
   assert.equal(normalizeObjectGraphSettings({
