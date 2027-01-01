@@ -152,3 +152,21 @@
   .tw-object-graph-folder-list { grid-template-columns: 1fr; }
   .tw-object-graph-vault-progress-label { align-items: flex-start; flex-direction: column; }
 }
+
+.tw-object-graph-connections { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.tw-object-graph-connections-heading { display: flex; align-items: center; justify-content: space-between; color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 8px; font-weight: 800; letter-spacing: .12em; }
+.tw-object-graph-connections-heading strong { color: var(--tw-text-primary,var(--text-normal,#eee)); font-size: 10px; font-variant-numeric: tabular-nums; }
+.tw-object-graph-connections-list { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; padding-right: 3px; }
+.tw-object-graph-connection { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; padding: 7px; border: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.08))); border-radius: 6px; background: rgba(127,127,127,.025); color: var(--tw-text-primary,var(--text-normal,#eee)); text-align: left; cursor: pointer; }
+.tw-object-graph-connection:hover { border-color: rgba(143,125,226,.42); background: rgba(130,112,205,.08); }
+.tw-object-graph-connection > i { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #8b78e3; }
+.tw-object-graph-connection > i.is-project { background: #6f91b8; }
+.tw-object-graph-connection > i.is-goal { background: #c19a57; }
+.tw-object-graph-connection > i.is-habit { background: #67a88a; }
+.tw-object-graph-connection > i.is-board { background: #8b83b9; }
+.tw-object-graph-connection > i.is-note { background: #7d9dc9; }
+.tw-object-graph-connection > span { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.tw-object-graph-connection > span strong { overflow: hidden; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.tw-object-graph-connection > span small { color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 7px; font-weight: 750; letter-spacing: .04em; }
+.tw-object-graph-connection > b { color: var(--tw-text-muted,var(--text-muted,#9699a7)); font-size: 10px; }
+.tw-object-graph-connections-empty { font-size: 9px; line-height: 1.5; }
