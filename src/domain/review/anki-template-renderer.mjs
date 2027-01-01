@@ -1,0 +1,223 @@
+import { unzipSync } from "fflate";
+import { decompress as decompressZstd } from "fzstd";
+import initSqlJs from "sql.js/dist/sql-wasm-inline.js";
+
+export function escapeAnkiHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[character]));
+}
+
+export function stripAnkiHtml(value) {
+  return String(value ?? "")
+    .replace(/<\s*br\s*\/?>/gi, " ")
+    .replace(/<\/(?:div|p|li|tr|h[1-6])\s*>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ").trim();
+}
+
+function renderSections(source, fields, tags) {
+  const input = String(source ?? "");
+  const token = /\{\{([#^])([^{}]+)\}\}/g;
+  let output = "";
+  let cursor = 0;
+  let match;
+  while ((match = token.exec(input))) {
+    const name = match[2].trim();
+    const closeMarker = "{{/" + name + "}}";
+    const closeIndex = input.indexOf(closeMarker, token.lastIndex);
+    if (closeIndex < 0) continue;
+    output += input.slice(cursor, match.index);
+    const raw = name === "Tags" ? tags : fields[name];
+    const hasValue = Boolean(String(raw ?? "").trim());
+    if ((match[1] === "#" && hasValue) || (match[1] === "^" && !hasValue)) {
+      output += renderSections(input.slice(token.lastIndex, closeIndex), fields, tags);
+    }
+    cursor = closeIndex + closeMarker.length;
+    token.lastIndex = cursor;
+  }
+  return output + input.slice(cursor);
+}
+
+function parseClozes(source) {
+  const text = String(source ?? "");
+  const matches = [];
+  let offset = 0;
+  while (offset < text.length) {
+    const open = text.indexOf("{{c", offset);
+    if (open < 0) break;
+    const headerEnd = text.indexOf("::", open + 3);
+    if (headerEnd < 0) break;
+    const header = text.slice(open + 3, headerEnd);
+    if (!/^\d+(?:,\d+)*$/.test(header)) { offset = open + 3; continue; }
+    let depth = 1, cursor = headerEnd + 2, hintStart = -1, bodyEnd = -1;
+    while (cursor < text.length) {
+      if (text.startsWith("{{c", cursor)) {
+        const nestedEnd = text.indexOf("::", cursor + 3);
+        if (nestedEnd > 0 && /^\d+(?:,\d+)*$/.test(text.slice(cursor + 3, nestedEnd))) {
+          depth += 1;
+          cursor = nestedEnd + 2;
+          continue;
+        }
+      }
+      if (text.startsWith("}}", cursor)) {
+        depth -= 1;
+        if (depth === 0) { bodyEnd = cursor; break; }
+        cursor += 2;
+        continue;
+      }
+      if (depth === 1 && hintStart < 0 && text.startsWith("::", cursor)) {
+        hintStart = cursor;
+        cursor += 2;
+        continue;
+      }
+      cursor += 1;
+    }
+    if (bodyEnd < 0) { offset = headerEnd + 2; continue; }
+    const ids = header.split(",").map(Number);
+    matches.push({
+      start: open,
+      end: bodyEnd + 2,
+      ordinals: ids,
+      hidden: text.slice(headerEnd + 2, hintStart < 0 ? bodyEnd : hintStart),
+      hint: hintStart < 0 ? "" : text.slice(hintStart + 2, bodyEnd)
+    });
+    offset = bodyEnd + 2;
+  }
+  return matches;
+}
+
+export function renderClozeField(value, cardOrdinal = 0, reveal = false) {
+  const source = String(value ?? "");
+  const active = Math.max(1, Math.floor(Number(cardOrdinal) || 0) + 1);
+  const matches = parseClozes(source);
+  if (!matches.length) return source;
+  let output = "", cursor = 0;
+  for (const item of matches) {
+    output += source.slice(cursor, item.start);
+    const isActive = item.ordinals.includes(active);
+    if (!isActive) output += item.hidden;
+    else if (reveal) output += '<span class="cloze" data-cloze-ordinal="' + active + '">' + item.hidden + "</span>";
+    else output += '<span class="cloze cloze-hidden" data-cloze-ordinal="' + active + '">[' + (item.hint || "...") + "]</span>";
+    cursor = item.end;
+  }
+  return output + source.slice(cursor);
+}
+
+function furigana(value, mode) {
+  const text = String(value ?? "");
+  if (mode === "furigana") return text.replace(/([^\s<>\[\]]+)\[([^\]]+)\]/g, "<ruby>$1<rt>$2</rt></ruby>");
+  if (mode === "kana") return text.replace(/([^\s<>\[\]]+)\[([^\]]+)\]/g, "$2");
+  if (mode === "kanji") return text.replace(/([^\s<>\[\]]+)\[([^\]]+)\]/g, "$1");
+  return text;
+}
+
+function makeTtsButton(text, language, mode = "") {
+  const plain = stripAnkiHtml(text);
+  if (!plain) return "";
+  const label = mode === "cloze-only" ? "Speak cloze" : "Speak";
+  return '<button type="button" class="anki-tts-button" data-anki-tts-text="' +
+    escapeAnkiHtml(plain) + '" data-anki-tts-lang="' + escapeAnkiHtml(language || "") + '">' + label + "</button>";
+}
+
+function renderTtsBlocks(source) {
+  return String(source ?? "").replace(/\[anki:tts\s+([^\]]*)\]([\s\S]*?)\[\/anki:tts\]/gi, (_all, attributes, body) => {
+    const language = String(attributes).match(/\blang\s*=\s*["']?([^\s"']+)/i)?.[1] ?? "";
+    const mode = /\bcloze-only\b/i.test(attributes) ? "cloze-only" : "";
+    return makeTtsButton(body, language, mode);
+  });
+}
+
+function renderSoundTags(source) {
+  return String(source ?? "").replace(/\[sound:([^\]]+)\]/gi, (_all, filename) => {
+    const safe = String(filename).replace(/[\u0000-\u001f]/g, "").trim();
+    if (!safe || safe.includes("/") || safe.includes("\\")) return "";
+    return '<audio class="anki-audio" controls preload="none" data-anki-media="' +
+      escapeAnkiHtml(safe) + '" aria-label="Anki audio"></audio>';
+  });
+}
+
+function fieldToken(token, context) {
+  const parts = String(token ?? "").split(":");
+  const filter = parts.length > 1 ? parts.shift().trim().toLowerCase() : "";
+  const fieldName = parts.join(":").trim();
+  if (!fieldName) return "";
+  const value = context.fields[fieldName] ?? "";
+  if (filter === "cloze") return renderClozeField(value, context.cardOrdinal, context.reveal);
+  if (filter === "text") return escapeAnkiHtml(stripAnkiHtml(value));
+  if (filter === "hint") {
+    const hint = stripAnkiHtml(value);
+    return hint ? '<details class="anki-hint"><summary>Show hint</summary><span>' + escapeAnkiHtml(hint) + "</span></details>" : "";
+  }
+  if (filter === "type") {
+    const expected = stripAnkiHtml(value);
+    return '<span class="anki-type-answer" data-anki-type-answer="' + escapeAnkiHtml(expected) +
+      '" data-anki-type-state="idle"><span class="anki-type-placeholder">Type your answer</span></span>';
+  }
+  if (filter === "furigana" || filter === "kana" || filter === "kanji") return furigana(value, filter);
+  if (filter === "tts") return makeTtsButton(value, parts.shift() ?? "");
+  return value;
+}
+
+export function renderAnkiTemplate(template, options = {}) {
+  const context = {
+    fields: options.fields ?? {},
+    cardOrdinal: Math.max(0, Number(options.cardOrdinal) || 0),
+    reveal: options.reveal === true,
+    tags: Array.isArray(options.tags) ? options.tags.join(" ") : String(options.tags ?? ""),
+    deckName: String(options.deckName ?? ""),
+    cardName: String(options.cardName ?? ""),
+    frontSide: String(options.frontSide ?? "")
+  };
+  let html = renderSections(String(template ?? ""), context.fields, context.tags);
+  const deckParts = context.deckName.split("::");
+  html = html.replace(/\{\{Deck\}\}/gi, context.deckName);
+  html = html.replace(/\{\{Subdeck\}\}/gi, deckParts[deckParts.length - 1] ?? context.deckName);
+  html = html.replace(/\{\{Tags\}\}/gi, escapeAnkiHtml(context.tags));
+  html = html.replace(/\{\{Card\}\}/gi, escapeAnkiHtml(context.cardName));
+  html = html.replace(/\{\{FrontSide\}\}/gi, context.frontSide);
+  html = renderTtsBlocks(html);
+  html = html.replace(/\{\{tts(?:-voices)?\s+([^:}]+):([^}]+)\}\}/gi, (_all, language, field) => {
+    if (String(language).trim().toLowerCase() === "voices") return "";
+    const lang = String(language).trim().split(/\s+/)[0];
+    const mode = /\bcloze-only\b/i.test(language) ? "cloze-only" : "";
+    return makeTtsButton(context.fields[String(field).trim()] ?? "", lang, mode);
+  });
+  html = html.replace(/\{\{([^{}]+)\}\}/g, (_all, token) => fieldToken(token, context));
+  return renderSoundTags(html);
+}
+
+export function collectAnkiMediaReferences(value) {
+  const source = String(value ?? "");
+  const names = new Set();
+  for (const match of source.matchAll(/\[sound:([^\]]+)\]/gi)) {
+    const name = String(match[1]).trim();
+    if (name && !name.includes("/") && !name.includes("\\")) names.add(name);
+  }
+  for (const match of source.matchAll(/(?:src|poster)\s*=\s*["']([^"']+)["']/gi)) {
+    const name = String(match[1]).trim();
+    if (name && !/^(?:https?:|data:|blob:|javascript:)/i.test(name) && !name.includes("/") && !name.includes("\\")) names.add(name);
+  }
+  for (const match of source.matchAll(/url\(\s*["']?([^)'"]+)["']?\s*\)/gi)) {
+    const name = String(match[1]).trim();
+    if (name && !/^(?:https?:|data:|blob:|javascript:)/i.test(name) && !name.includes("/") && !name.includes("\\")) names.add(name);
+  }
+  return [...names];
+}
+
+export function extractAnkiPlainText(value) {
+  return stripAnkiHtml(String(value ?? "")
+    .replace(/\[sound:[^\]]+\]/gi, "")
+    .replace(/\{\{c\d+(?:,\d+)*::([\s\S]*?)(?:::[\s\S]*?)?\}\}/gi, "$1"));
+}
+
+export function sanitizeAnkiCss(css) {
+  return String(css ?? "")
+    .replace(/@import\s+[^;]+;?/gi, "")
+    .replace(/expression\s*\([^)]*\)/gi, "")
+    .replace(/javascript\s*:/gi, "")
+    .replace(/url\(\s*(['"]?)(https?:|data:|file:|javascript:)[^)]*\)/gi, "none")
+    .replace(/-moz-binding\s*:[^;]+;?/gi, "");
+}
