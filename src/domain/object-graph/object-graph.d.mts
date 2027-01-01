@@ -34,5 +34,6 @@ export function buildNativeObjectGraph(input?: {
   tasks?: unknown[]; projects?: unknown[]; habits?: unknown[]; goals?: unknown[]; projectGoals?: unknown[]; milestones?: unknown[]; boards?: unknown[]; crmContacts?: unknown[]; crmCompanies?: unknown[]; crmDeals?: unknown[]; crmActivities?: unknown[]; dependencies?: unknown[]; taskTags?: unknown[];
 }, options?: { includeArchived?: boolean }): ObjectGraphSnapshot;
 export function layoutGraphNodes(nodes: ObjectGraphNode[], width?: number, height?: number): ObjectGraphPosition[];
+export function getObjectGraphLabelNodeIds(nodes: ObjectGraphNode[], selectedNodeId?: string | null): Set<string>;
 export function getObjectGraphConnections(snapshot: ObjectGraphSnapshot | null | undefined, nodeId: string | null | undefined): ObjectGraphConnection[];
 export function getObjectGraphTypeLabel(type: ObjectGraphNodeType): string;
