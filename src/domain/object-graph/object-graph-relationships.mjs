@@ -71,3 +71,57 @@ export function filterObjectGraphEdges(edges, filters = {}) {
     return true;
   });
 }
+
+
+export const OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH = 3;
+
+/**
+ * Return the induced subgraph around a selected node. The direction setting
+ * controls the first expansion from the root; subsequent hops can traverse
+ * either endpoint so multi-hop neighborhoods remain connected and useful.
+ * The input arrays and source records are never mutated.
+ */
+export function getObjectGraphNeighborhood(nodes, edges, rootNodeId, depth = 1, direction = "both") {
+  const safeNodes = list(nodes);
+  const safeEdges = list(edges);
+  const nodesById = new Map(safeNodes.filter((node) => typeof node?.id === "string").map((node) => [node.id, node]));
+  if (typeof rootNodeId !== "string" || !nodesById.has(rootNodeId)) {
+    return { nodes: [], edges: [] };
+  }
+
+  const requestedDepth = Number(depth);
+  const maxDepth = Number.isFinite(requestedDepth)
+    ? Math.max(1, Math.min(OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH, Math.floor(requestedDepth)))
+    : 1;
+  const rootDirection = direction === "incoming" || direction === "outgoing" ? direction : "both";
+  const distanceById = new Map([[rootNodeId, 0]]);
+  const queue = [rootNodeId];
+
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    const currentId = queue[cursor];
+    const currentDepth = distanceById.get(currentId) ?? maxDepth;
+    if (currentDepth >= maxDepth) continue;
+
+    for (const edge of safeEdges) {
+      const source = edge?.source;
+      const target = edge?.target;
+      if (!nodesById.has(source) || !nodesById.has(target) || source === target) continue;
+      let neighborId = null;
+      if (source === currentId) neighborId = target;
+      else if (target === currentId) neighborId = source;
+      if (!neighborId || distanceById.has(neighborId)) continue;
+
+      if (currentDepth === 0 && rootDirection === "incoming" && target !== rootNodeId) continue;
+      if (currentDepth === 0 && rootDirection === "outgoing" && source !== rootNodeId) continue;
+
+      distanceById.set(neighborId, currentDepth + 1);
+      queue.push(neighborId);
+    }
+  }
+
+  const includedIds = new Set(distanceById.keys());
+  return {
+    nodes: safeNodes.filter((node) => includedIds.has(node.id)),
+    edges: safeEdges.filter((edge) => includedIds.has(edge?.source) && includedIds.has(edge?.target))
+  };
+}
