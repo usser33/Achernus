@@ -11239,3 +11239,16 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-object-graph-legend i.is-milestone { background: #c68b64; }
 .tw-object-graph-connection > i.is-project-goal { background: #a78ad7; }
 .tw-object-graph-connection > i.is-milestone { background: #c68b64; }
+
+.tw-object-graph-node.is-crm-contact circle { fill: #65b8ac; }
+.tw-object-graph-node.is-crm-company circle { fill: #b98ebf; }
+.tw-object-graph-node.is-crm-deal circle { fill: #d6a257; }
+.tw-object-graph-node.is-crm-activity circle { fill: #8ea0bd; }
+.tw-object-graph-legend i.is-crm-contact { background: #65b8ac; }
+.tw-object-graph-legend i.is-crm-company { background: #b98ebf; }
+.tw-object-graph-legend i.is-crm-deal { background: #d6a257; }
+.tw-object-graph-legend i.is-crm-activity { background: #8ea0bd; }
+.tw-object-graph-connection > i.is-crm-contact { background: #65b8ac; }
+.tw-object-graph-connection > i.is-crm-company { background: #b98ebf; }
+.tw-object-graph-connection > i.is-crm-deal { background: #d6a257; }
+.tw-object-graph-connection > i.is-crm-activity { background: #8ea0bd; }
