@@ -36,7 +36,10 @@
   "dependencies": {
     "dexie": "^4.0.11",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "fflate": "^0.8.4",
+    "fzstd": "^0.1.1",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.17",
