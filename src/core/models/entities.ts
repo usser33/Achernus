@@ -646,6 +646,8 @@ export interface ReviewLog {
   confidence?: ReviewConfidence;
   /** Button selected before confidence mapping; rating remains the actual FSRS input. */
   selectedRating?: ReviewRating;
+  /** Time from card presentation to grade selection; capped at 60 seconds. */
+  timeSpentMs?: number;
   reviewedAt: number;
   previousState: ReviewCardState;
   nextState: ReviewCardState;

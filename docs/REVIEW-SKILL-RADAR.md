@@ -49,3 +49,19 @@ After revealing a card, the learner may mark the recall as **I guessed**, **Not 
 - A sure response preserves the selected grade.
 
 The immutable review log stores both the effective FSRS rating and the originally selected rating, plus the confidence declaration. This preserves honest scheduler inputs while retaining the learner's self-assessment for later analysis.
+
+## Recall Insights statistics
+
+The analytics dashboard is inspired by the statistics model in Prismatica Recall (MIT), but is an independent Achernus implementation.
+
+- Activity heatmap: 20 weeks, based on local calendar days.
+- Review history: selectable 7-day, 30-day, 90-day and 1-year windows; annual activity is grouped by week.
+- Answer distribution: selected Again / Hard / Good / Easy buttons split between new/learning cards and review cards.
+- Retention: only cards that entered the FSRS review state count in the review-retention denominator; new and learning accuracy is shown separately.
+- Streaks: current consecutive active days and best historical consecutive run.
+- Maturity: new, learning, young (current FSRS scheduled interval under 21 days), mature (21+ days) and suspended.
+- Most forgotten: five cards with the highest lapse counts, with note/card actions.
+- Forecast: due learning and review cards across the next seven local days.
+- Time studied: measured from card presentation to grade selection, capped at 60 seconds per card to avoid idle-tab inflation. Pre-existing logs have no duration and are not retroactively estimated.
+
+Scopes include the whole workspace, one project, or one imported Anki deck. Data is derived from persisted Review cards and logs; no additional analytics service is used.

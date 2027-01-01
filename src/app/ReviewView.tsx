@@ -9,6 +9,7 @@ import { buildReviewLibraryDeckOptions, projectReviewLibrary, filterReviewLibrar
 import { extractAnkiPlainText } from "../domain/review/anki-template-renderer.mjs";
 import { buildReviewSkillRadar } from "../domain/review/review-skill-radar.mjs";
 import { buildReviewMemoryMap, findReviewLeeches } from "../domain/review/review-mastery-insights.mjs";
+import { buildReviewStatistics } from "../domain/review/review-statistics.mjs";
 
 type ReviewTab = "today" | "library" | "radar" | "insights";
 type AnkiImportPreview = Awaited<ReturnType<AnkiImportService["preview"]>>;
@@ -46,6 +47,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const [tagsText, setTagsText] = useState("");
   const [skillArea, setSkillArea] = useState("");
   const [radarScope, setRadarScope] = useState("all");
+  const [analyticsPeriod, setAnalyticsPeriod] = useState(30);
+  const [analyticsScope, setAnalyticsScope] = useState("all");
   const [now, setNow] = useState(Date.now());
   const [sessionTotal, setSessionTotal] = useState(0);
   const [sessionReviewed, setSessionReviewed] = useState(0);
@@ -66,6 +69,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const reviewStartedAtRef = useRef<number | null>(null);
 
   const refresh = async () => {
     try {
@@ -209,6 +213,10 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     setTab("today");
   };
   const activeCard = queue[0] ?? null;
+  useEffect(() => {
+    reviewStartedAtRef.current = studyMode && activeCard ? Date.now() : null;
+    return () => { reviewStartedAtRef.current = null; };
+  }, [studyMode, activeCard?.id]);
   const activeSchedulePreview = activeCard ? service.getSchedulingPreview(activeCard, now) : null;
   const activeMemoryStats = activeCard ? service.getMemoryStats(activeCard, now) : null;
   const activeDeckId = activeCard?.sourceDeckId ?? activeCard?.anki?.deckId ?? null;
@@ -292,10 +300,16 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     date.setHours(0, 0, 0, 0);
     return logs.filter((log) => log.reviewedAt >= date.getTime() && log.reviewedAt <= now).length;
   }, [logs, now]);
-  const recentLogs = logs.filter((log) => log.reviewedAt >= now - 30 * 86_400_000);
-  const retention = recentLogs.length
-    ? Math.round(recentLogs.filter((log) => log.rating !== "again").length / recentLogs.length * 100)
-    : 0;
+  const analyticsData = useMemo(
+    () => buildReviewStatistics(cards, logs, now, analyticsPeriod, analyticsScope),
+    [cards, logs, now, analyticsPeriod, analyticsScope]
+  );
+  const analyticsMaxCount = Math.max(1, ...analyticsData.series.map((day) => day.total));
+  const analyticsScopeOptions = [
+    { value: "all", label: "Entire workspace" },
+    ...projects.filter((project) => project.archivedAt === null).map((project) => ({ value: "project:" + project.id, label: project.name })),
+    ...decks.map((deck) => ({ value: "deck:" + deck.id, label: deck.name }))
+  ];
 
   const resetComposer = () => {
     setComposerOpen(false);
@@ -346,8 +360,13 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const rate = async (rating: ReviewRating) => {
     if (!activeCard) return;
     try {
-      await service.gradeCard(activeCard.id, rating, Date.now(), recallConfidence);
+      const reviewedAt = Date.now();
+      const timeSpentMs = reviewStartedAtRef.current === null
+        ? 0
+        : Math.min(60_000, Math.max(0, reviewedAt - reviewStartedAtRef.current));
+      await service.gradeCard(activeCard.id, rating, reviewedAt, recallConfidence, timeSpentMs);
       setSessionReviewed((count) => count + 1);
+      reviewStartedAtRef.current = Date.now();
       setRevealed(false);
       setRecallConfidence("unsure");
       await refresh();
@@ -680,12 +699,111 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
       </section>}
 
       {tab === "insights" && <section className="tw-review-insights">
-        <div className="tw-review-section-heading"><div><span>MEMORY PERFORMANCE</span><h2>Insights</h2></div><span className="tw-review-window">LAST 30 DAYS</span></div>
-        <div className="tw-review-insight-grid"><div><span>RETENTION RATE</span><strong>{retention}%</strong><small>Hard, Good + Easy ratings</small></div><div><span>TOTAL REVIEWS</span><strong>{recentLogs.length}</strong><small>Recorded in the last 30 days</small></div><div><span>ACTIVE LIBRARY</span><strong>{cards.filter((card) => card.state !== "suspended").length}</strong><small>Cards not suspended</small></div></div>
-        <div className="tw-review-history"><div className="tw-review-history-heading">RECENT ACTIVITY <span>{logs.length} records</span></div>{logs.slice(0, 12).map((log) => {
-          const card = cards.find((item) => item.id === log.cardId);
-          return <div className="tw-review-history-row" key={log.id}><span className={`rating-${log.rating}`}>{log.rating.toUpperCase()}</span><strong>{card?.title ?? "Deleted card"}</strong><time>{new Date(log.reviewedAt).toLocaleString()}</time><small>{formatFsrsDue(log.nextDueAt - log.reviewedAt)}</small></div>;
-        })}{!logs.length && <p className="tw-review-muted">Your review history will appear here after your first session.</p>}</div>
+        <div className="tw-review-section-heading tw-review-analytics-heading">
+          <div><span>LEARNING INTELLIGENCE</span><h2>Insights</h2><small>Activity, retention, card maturity and review behavior</small></div>
+          <label className="tw-review-analytics-scope"><span>ANALYTICS SCOPE</span><select value={analyticsScope} onChange={(event) => setAnalyticsScope(event.target.value)}>{analyticsScopeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        </div>
+        <div className="tw-review-analytics-periods">
+          {[7, 30, 90, 365].map((period) => <button type="button" key={period} className={analyticsPeriod === period ? "is-active" : ""} onClick={() => setAnalyticsPeriod(period)}>{period === 365 ? "1 YEAR" : period + " DAYS"}</button>)}
+          <span>{analyticsData.totals.averagePerActiveDay.toFixed(1)} reviews per active day</span>
+        </div>
+        <div className="tw-review-analytics-tiles">
+          <div><span>REVIEWS</span><strong>{analyticsData.totals.reviews.toLocaleString()}</strong><small>{analyticsData.totals.new} new · {analyticsData.totals.learning} learning · {analyticsData.totals.review} review</small></div>
+          <div><span>TIME STUDIED</span><strong>{formatReviewStudyTime(analyticsData.trackedTimeMs)}</strong><small>{analyticsData.trackedHistoryAvailable ? formatReviewStudyTime(analyticsData.averageTimeMs ?? 0) + " average per card" : "New sessions will add tracked time"}</small></div>
+          <div><span>REVIEW RETENTION</span><strong>{analyticsData.retentionPercent === null ? "—" : analyticsData.retentionPercent + "%"}</strong><small>Review-state cards answered without Again</small></div>
+          <div><span>CURRENT STREAK</span><strong>{analyticsData.streak.current} days</strong><small>Best streak: {analyticsData.streak.best} days</small></div>
+          <div><span>ACTIVE DAYS</span><strong>{analyticsData.totals.activeDays}</strong><small>Of the selected {analyticsPeriod}-day range</small></div>
+          <div><span>LEARNING ACCURACY</span><strong>{analyticsData.learningSuccessPercent === null ? "—" : analyticsData.learningSuccessPercent + "%"}</strong><small>New and learning cards answered without Again</small></div>
+        </div>
+
+        <div className="tw-review-analytics-panel">
+          <div className="tw-review-analytics-panel-heading"><strong>ACTIVITY</strong><span>Last 20 weeks · reviews per day</span></div>
+          <div className="tw-review-activity-grid" role="img" aria-label="20-week review activity calendar">
+            {analyticsData.heatmap.map((day) => <span key={day.key} title={day.key + " · " + day.count + " reviews"} className={day.future ? "is-future" : day.count ? "has-activity" : "is-empty"} style={{ opacity: day.count ? 0.18 + Math.min(day.count, 12) * 0.065 : 0.07 }} />)}
+          </div>
+          <div className="tw-review-activity-legend"><span>Less</span>{[0, 1, 2, 3, 4].map((level) => <i key={level} className={"level-" + level} />)}<span>More</span><small>{analyticsData.heatmap.filter((day) => day.count > 0).length} active days in view</small></div>
+        </div>
+
+        <div className="tw-review-analytics-panel">
+          <div className="tw-review-analytics-panel-heading"><strong>{analyticsPeriod > 90 ? "REVIEWS PER WEEK" : "REVIEWS PER DAY"}</strong><span>New · learning · review</span></div>
+          <div className="tw-review-bars-scroll"><div className="tw-review-bars">
+            {analyticsData.series.map((day) => <div className="tw-review-bar-column" key={day.key} title={day.key + " · " + day.total + " reviews"}>
+              <div className="tw-review-bar-track">
+                <div className="tw-review-bar-stack" style={{ height: (day.total ? Math.max(3, day.total / analyticsMaxCount * 100) : 0) + "%" }}>
+                  {day.review > 0 && <i className="is-review" style={{ height: day.review / day.total * 100 + "%" }} />}
+                  {day.learning > 0 && <i className="is-learning" style={{ height: day.learning / day.total * 100 + "%" }} />}
+                  {day.new > 0 && <i className="is-new" style={{ height: day.new / day.total * 100 + "%" }} />}
+                </div>
+              </div>
+              <small>{analyticsPeriod > 90 ? new Date(day.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : day.timestamp && new Date(day.timestamp).getDate() % (analyticsPeriod <= 7 ? 1 : 7) === 1 ? new Date(day.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""}</small>
+            </div>)}
+          </div></div>
+          <div className="tw-review-analytics-legend"><span><i className="is-new" /> New</span><span><i className="is-learning" /> Learning</span><span><i className="is-review" /> Review</span></div>
+        </div>
+
+        <div className="tw-review-analytics-two-col">
+          <div className="tw-review-analytics-panel">
+            <div className="tw-review-analytics-panel-heading"><strong>ANSWER BUTTONS</strong><span>Selected response</span></div>
+            {(["learning", "review"] as const).map((phase) => {
+              const counts = analyticsData.ratingDistribution[phase];
+              const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+              return <div className="tw-review-rating-breakdown" key={phase}>
+                <div className="tw-review-rating-breakdown-heading"><strong>{phase === "learning" ? "NEW + LEARNING" : "REVIEW CARDS"}</strong><span>{total} answers</span></div>
+                {RATING_OPTIONS.map((option) => <div className="tw-review-rating-breakdown-row" key={option.value}>
+                  <span className={"rating-" + option.value}>{option.label}</span><div><i className={"is-" + option.value} style={{ width: (total ? counts[option.value] / total * 100 : 0) + "%" }} /></div><b>{counts[option.value]}</b>
+                </div>)}
+              </div>;
+            })}
+            <div className="tw-review-confidence-summary">
+              <span>CONFIDENCE SIGNALS</span>
+              <strong>{analyticsData.confidenceDistribution.guess} guessed</strong>
+              <strong>{analyticsData.confidenceDistribution.unsure} unsure</strong>
+              <strong>{analyticsData.confidenceDistribution.sure} certain</strong>
+              <strong>{analyticsData.confidenceDistribution.unknown} untracked</strong>
+            </div>
+          </div>
+          <div className="tw-review-analytics-panel">
+            <div className="tw-review-analytics-panel-heading"><strong>CARD MATURITY</strong><span>Current library</span></div>
+            <div className="tw-review-maturity-grid">
+              {([
+                ["new", "New", "Not yet introduced"],
+                ["learning", "Learning", "Short-term steps"],
+                ["young", "Young", "Review interval under 21 days"],
+                ["mature", "Mature", "Review interval 21+ days"],
+                ["suspended", "Suspended", "Excluded from active queue"]
+              ] as Array<[keyof typeof analyticsData.maturity, string, string]>).map(([key, label, description]) => <div key={key}><strong>{analyticsData.maturity[key]}</strong><span>{label}</span><small>{description}</small></div>)}
+            </div>
+          </div>
+        </div>
+
+        <div className="tw-review-analytics-panel">
+          <div className="tw-review-analytics-panel-heading"><strong>7-DAY REVIEW FORECAST</strong><span>Scheduled learning + review cards</span></div>
+          <div className="tw-review-forecast-grid">
+            {analyticsData.forecast.map((day) => <div key={day.key}>
+              <span>{new Date(day.timestamp).toLocaleDateString(undefined, { weekday: "short" })}</span>
+              <strong>{day.total}</strong>
+              <div className="tw-review-forecast-track"><i className="is-learning" style={{ height: (day.total ? day.learning / day.total * 100 : 0) + "%" }} /><i className="is-review" style={{ height: (day.total ? day.review / day.total * 100 : 0) + "%" }} /></div>
+              <small>{new Date(day.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</small>
+            </div>)}
+          </div>
+        </div>
+
+        <div className="tw-review-analytics-panel">
+          <div className="tw-review-analytics-panel-heading"><strong>MOST FORGOTTEN CARDS</strong><span>Ranked by FSRS lapses</span></div>
+          {analyticsData.hardestCards.length ? analyticsData.hardestCards.map((item) => <article className="tw-review-hardest-row" key={item.cardId}>
+            <div><strong>{item.title}</strong><small>{item.lapses} lapses · {item.skillArea || "No skill area"}{item.stability === null ? "" : " · " + item.stability.toFixed(1) + "d stability"}</small></div>
+            <div><b>{item.lapses}</b>{item.sourcePath && <button type="button" onClick={() => onOpenNote(item.sourcePath!)}>Open note</button>}<button type="button" onClick={() => { const card = cards.find((entry) => entry.id === item.cardId); if (card) beginEdit(card); }}>Edit</button></div>
+          </article>) : <p className="tw-review-muted">No cards have recorded lapses in this scope.</p>}
+        </div>
+
+        <div className="tw-review-history">
+          <div className="tw-review-history-heading">RECENT ACTIVITY <span>{logs.length} records loaded</span></div>
+          {logs.slice(0, 12).map((log) => {
+            const card = cards.find((item) => item.id === log.cardId);
+            return <div className="tw-review-history-row" key={log.id}><span className={"rating-" + log.rating}>{log.rating.toUpperCase()}</span><strong>{card?.title ?? "Deleted card"}</strong><time>{new Date(log.reviewedAt).toLocaleString()}</time><small>{formatFsrsDue(log.nextDueAt - log.reviewedAt)}</small></div>;
+          })}
+          {!logs.length && <p className="tw-review-muted">Your review history will appear here after your first session.</p>}
+        </div>
 
         <div className="tw-review-leech-clinic">
           <div className="tw-review-history-heading">LEECH CLINIC <span>{leechCards.length} needs attention</span></div>
@@ -701,6 +819,18 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
 }
 
 
+
+
+function formatReviewStudyTime(milliseconds: number): string {
+  if (!Number.isFinite(milliseconds) || milliseconds <= 0) return "0s";
+  const totalSeconds = Math.round(milliseconds / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours) return hours + "h " + minutes + "m";
+  if (minutes) return minutes + "m " + seconds + "s";
+  return seconds + "s";
+}
 
 function formatReviewLibraryFieldPreview(value: string | undefined, limit = 1200): string {
   const source = String(value ?? "");
