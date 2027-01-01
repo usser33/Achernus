@@ -4,7 +4,7 @@ const DAY = 86_400_000;
 const RATING_WEIGHT = Object.freeze({ again: 0, hard: 0.55, good: 0.85, easy: 1 });
 
 function normalizeArea(value) {
-  return typeof value === "string" ? value.trim().replace(/\\s+/g, " ").slice(0, 80) : "";
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, 80) : "";
 }
 
 function cardScopeMatches(card, scope) {
