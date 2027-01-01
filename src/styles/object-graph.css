@@ -591,3 +591,91 @@
     justify-content: flex-end;
   }
 }
+
+/* Progressive, selection-centered neighborhood exploration. */
+.tw-object-graph-neighborhood {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.1)));
+  border-radius: 9px;
+  background: var(--tw-panel,var(--background-secondary,rgba(255,255,255,.018)));
+}
+.tw-object-graph-neighborhood-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+}
+.tw-object-graph-neighborhood-copy > span {
+  color: var(--tw-text-muted,var(--text-faint,#858997));
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .13em;
+}
+.tw-object-graph-neighborhood-copy > strong {
+  color: var(--tw-text-primary,var(--text-normal,#ececf2));
+  font-size: 11px;
+  font-weight: 750;
+}
+.tw-object-graph-neighborhood-copy > p {
+  margin: 0;
+  color: var(--tw-text-muted,var(--text-muted,#9699a7));
+  font-size: 9px;
+  line-height: 1.5;
+}
+.tw-object-graph-neighborhood-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tw-object-graph-neighborhood-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.14)));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tw-text-primary,var(--text-normal,#ececf2));
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tw-object-graph-neighborhood-button:hover:not(:disabled) {
+  border-color: rgba(145,124,238,.55);
+  background: rgba(137,120,231,.1);
+}
+.tw-object-graph-neighborhood-button.is-active {
+  border-color: rgba(145,124,238,.55);
+  background: rgba(137,120,231,.15);
+  color: #c8bcff;
+}
+.tw-object-graph-neighborhood-button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+.tw-object-graph-neighborhood-depth {
+  min-width: 66px;
+  color: var(--tw-text-muted,var(--text-muted,#9699a7));
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .tw-object-graph-neighborhood {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .tw-object-graph-neighborhood-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}

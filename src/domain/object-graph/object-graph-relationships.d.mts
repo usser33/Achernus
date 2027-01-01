@@ -39,3 +39,21 @@ export function filterObjectGraphEdges(
   edges: ObjectGraphEdge[],
   filters?: ObjectGraphRelationshipFilters | null
 ): ObjectGraphEdge[];
+
+
+import type { ObjectGraphNode } from "./object-graph.mjs";
+
+export const OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH: 3;
+
+export interface ObjectGraphNeighborhood {
+  nodes: ObjectGraphNode[];
+  edges: ObjectGraphEdge[];
+}
+
+export function getObjectGraphNeighborhood(
+  nodes: ObjectGraphNode[],
+  edges: ObjectGraphEdge[],
+  rootNodeId: string | null | undefined,
+  depth?: number,
+  direction?: ObjectGraphRelationshipDirection
+): ObjectGraphNeighborhood;
