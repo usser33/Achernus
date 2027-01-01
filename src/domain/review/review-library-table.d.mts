@@ -17,3 +17,6 @@ export interface ReviewLibraryProjection {
 
 export function buildReviewLibraryDeckOptions(decks?: ReviewDeck[]): ReviewLibraryDeckOption[];
 export function projectReviewLibrary(cards?: ReviewCard[], decks?: ReviewDeck[], selection?: string): ReviewLibraryProjection;
+
+export function filterReviewLibraryCards(cards: import("../../core/models/entities").ReviewCard[], query?: string, now?: number): import("../../core/models/entities").ReviewCard[];
+export function sortReviewLibraryCards(cards: import("../../core/models/entities").ReviewCard[], sortKey?: string, direction?: "asc" | "desc"): import("../../core/models/entities").ReviewCard[];
