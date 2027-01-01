@@ -150,7 +150,7 @@ test('rejects unknown format identifiers and envelope versions', () => {
 
 test('rejects invalid envelope timestamps and unsupported schema versions', () => {
   assert.throws(() => parseBackup(envelope({}, { exportedAt: 'today' })), /export timestamp/);
-  assert.throws(() => parseBackup(envelope({}, {}, 11)), /invalid or unsupported/);
+  assert.throws(() => parseBackup(envelope({}, {}, 12)), /invalid or unsupported/);
 });
 
 test('rejects backups missing required current-schema collections', () => {
@@ -236,4 +236,34 @@ test('rejects malformed Review cards and history records in schema 10 backups', 
   }, {}, 10));
   malformedLog.snapshot.reviewLogs[0].rating = 'perfect';
   assert.throws(() => parseBackup(JSON.stringify(malformedLog), defaults), /invalid Review record/);
+});
+
+test('schema 11 backups preserve imported Anki deck metadata and media index', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    reviewDecks: [{
+      id: 'anki-deck', name: 'Biology', description: 'Shared deck', sourcePackageName: 'biology.apkg',
+      sourceFingerprint: 'abc123', packageFormat: 3, importedAt: timestamp, updatedAt: timestamp,
+      noteCount: 4, cardCount: 5, mediaCount: 2, deckNames: ['Biology'], noteTypes: []
+    }],
+    reviewMediaFiles: [{
+      id: 'anki-deck:audio.mp3', deckId: 'anki-deck', originalName: 'audio.mp3',
+      vaultPath: 'Achernus/Review Media/anki-deck/audio.mp3', mimeType: 'audio/mpeg',
+      sizeBytes: 1024, createdAt: timestamp
+    }],
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 11), defaults);
+  assert.equal(parsed.schemaVersion, 11);
+  assert.equal(parsed.reviewDecks[0].id, 'anki-deck');
+  assert.equal(parsed.reviewMediaFiles[0].originalName, 'audio.mp3');
+});
+
+test('schema 10 backups remain compatible with empty Anki deck collections', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10), defaults);
+  assert.equal(parsed.schemaVersion, 10);
+  assert.deepEqual(parsed.reviewDecks, []);
+  assert.deepEqual(parsed.reviewMediaFiles, []);
 });
