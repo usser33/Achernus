@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ObjectGraphService } from "../domain/object-graph/ObjectGraphService";
 import type { VaultGraphService, VaultGraphProgress } from "../domain/object-graph/VaultGraphService";
-import { getObjectGraphConnections, getObjectGraphTypeLabel, layoutGraphNodes } from "../domain/object-graph/object-graph.mjs";
+import { getObjectGraphConnections, getObjectGraphLabelNodeIds, getObjectGraphTypeLabel, layoutGraphNodes } from "../domain/object-graph/object-graph.mjs";
 import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
@@ -109,6 +109,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const visibleNodes = filteredNodes.slice(0, settings.visibleNodeLimit);
   const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
   const positions = useMemo(() => layoutGraphNodes(visibleNodes, 1000, 800), [visibleNodes]);
+  const visibleLabelNodeIds = useMemo(() => getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId), [visibleNodes, selectedNodeId]);
   const positionById = useMemo(() => new Map(positions.map((point) => [point.node.id, point])), [positions]);
   const visibleEdges = (combinedSnapshot?.edges ?? []).filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
   const selectedNode = combinedSnapshot?.nodes.find((node) => node.id === selectedNodeId) ?? null;
@@ -390,7 +391,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                 {positions.map(({ node, x, y }) => (
                   <g key={node.id} className={`tw-object-graph-node is-${node.type} ${selectedNodeId === node.id ? "is-selected" : ""}`} role="button" tabIndex={0} aria-label={`${getObjectGraphTypeLabel(node.type)}: ${node.title}`} aria-pressed={selectedNodeId === node.id} onClick={() => setSelectedNodeId(node.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedNodeId(node.id); } }}>
                     <circle cx={x} cy={y} r={selectedNodeId === node.id ? 10 : 7} style={node.color ? { fill: node.color } : undefined} />
-                    <text x={x} y={y + 23} textAnchor="middle">{node.title.length > 20 ? `${node.title.slice(0, 18)}…` : node.title}</text>
+                    {visibleLabelNodeIds.has(node.id) && <text x={x} y={y + 23} textAnchor="middle">{node.title.length > 20 ? `${node.title.slice(0, 18)}…` : node.title}</text>}
                     <title>{`${node.title} · ${node.subtitle} · ${node.status}`}</title>
                   </g>
                 ))}
