@@ -4,6 +4,13 @@ import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
 import { normalizeDashboardWidgetConfiguration, reorderDashboardWidgetRows } from "./dashboard-layout.mjs";
 import { ActivityHistoryService } from "../activity/ActivityHistoryService";
 
+export interface WorkspacePageMetadata {
+  pageKind: import("../../core/models/entities").WorkspacePageKind;
+  entityRef?: import("../../core/models/entities").WorkspaceEntityReference | null;
+  icon?: string | null;
+  coverImage?: string | null;
+}
+
 export type DashboardWidgetType =
   | "focus-list"
   | "task-summary"
@@ -81,27 +88,40 @@ export class DashboardService {
     });
   }
 
-  async createDashboard(name: string, description = ""): Promise<Dashboard> {
+  async createDashboard(name: string, description = "", pageMetadata?: WorkspacePageMetadata): Promise<Dashboard> {
     const normalized = name.trim();
     if (!normalized) throw new Error("A dashboard needs a name.");
     const dashboards = await this.persistence.listDashboards();
     if (dashboards.some((item) => item.name.toLowerCase() === normalized.toLowerCase())) throw new Error("A dashboard with this name already exists.");
     const now = Date.now();
-    const dashboard: Dashboard = { id: createId(), name: normalized, description: description.trim(), createdAt: now, updatedAt: now };
+    const metadata = pageMetadata ? normalizeWorkspacePageMetadata(pageMetadata) : {};
+    const dashboard: Dashboard = { id: createId(), name: normalized, description: description.trim(), createdAt: now, updatedAt: now, ...metadata };
     await this.persistence.saveDashboard(dashboard);
-    await this.activity.record("dashboard", dashboard.id, "dashboard.created", { name: dashboard.name });
+    await this.activity.record("dashboard", dashboard.id, "dashboard.created", { name: dashboard.name, pageKind: dashboard.pageKind ?? "legacy" });
     this.events.emit({ type: "dashboards.changed", dashboardId: dashboard.id });
     return dashboard;
   }
 
-  async updateDashboard(id: string, input: Partial<Pick<Dashboard, "name" | "description">>): Promise<Dashboard> {
+  /** Create a custom page, optionally bound to an existing native Achernus entity. */
+  async createWorkspacePage(name: string, description: string, metadata: WorkspacePageMetadata): Promise<Dashboard> {
+    return this.createDashboard(name, description, metadata);
+  }
+
+  async updateDashboard(id: string, input: Partial<Pick<Dashboard, "name" | "description" | "pageKind" | "entityRef" | "icon" | "coverImage">>): Promise<Dashboard> {
     const current = await this.persistence.getDashboard(id);
     if (!current) throw new Error("This dashboard no longer exists.");
     const name = input.name === undefined ? current.name : input.name.trim();
     if (!name) throw new Error("A dashboard needs a name.");
     const dashboards = await this.persistence.listDashboards();
     if (dashboards.some((item) => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) throw new Error("Another dashboard already uses this name.");
-    const updated: Dashboard = { ...current, name, description: input.description === undefined ? current.description : input.description.trim(), updatedAt: Date.now() };
+    const candidate: Dashboard = { ...current, ...input, name, description: input.description === undefined ? current.description : input.description.trim(), updatedAt: Date.now() };
+    const pageMetadata = candidate.pageKind ? normalizeWorkspacePageMetadata({
+      pageKind: candidate.pageKind,
+      entityRef: candidate.entityRef ?? null,
+      icon: candidate.icon ?? null,
+      coverImage: candidate.coverImage ?? null
+    }) : {};
+    const updated: Dashboard = { ...candidate, ...pageMetadata };
     await this.persistence.saveDashboard(updated);
     await this.activity.record("dashboard", id, "dashboard.updated", { name: updated.name });
     this.events.emit({ type: "dashboards.changed", dashboardId: id });
@@ -116,7 +136,12 @@ export class DashboardService {
     let name = base;
     let suffix = 2;
     while (dashboards.some((item) => item.name.toLowerCase() === name.toLowerCase())) name = `${base} ${suffix++}`;
-    const copy = await this.createDashboard(name, original.description);
+    const copy = await this.createDashboard(name, original.description, original.pageKind ? {
+      pageKind: original.pageKind,
+      entityRef: original.entityRef ?? null,
+      icon: original.icon ?? null,
+      coverImage: original.coverImage ?? null
+    } : undefined);
     const widgets = await this.persistence.listDashboardWidgets(id);
     for (const widget of widgets) {
       await this.persistence.saveDashboardWidget({
@@ -223,4 +248,24 @@ function structuredCloneSafe<T>(value: T): T {
 function createId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+
+function normalizeWorkspacePageMetadata(metadata: WorkspacePageMetadata): Pick<Dashboard, "pageKind" | "entityRef" | "icon" | "coverImage"> {
+  const expectedEntityType = {
+    general: null,
+    company: "crm-company",
+    project: "project",
+    team: "project-team",
+    person: "crm-contact"
+  }[metadata.pageKind];
+  if (expectedEntityType === undefined) throw new Error("This workspace page type is not supported.");
+  const entityRef = metadata.entityRef ?? null;
+  if (expectedEntityType === null && entityRef) throw new Error("General pages cannot be bound to an entity.");
+  if (expectedEntityType !== null && (!entityRef || entityRef.type !== expectedEntityType || !entityRef.id.trim())) {
+    throw new Error("This workspace page needs a matching native entity reference.");
+  }
+  const icon = metadata.icon == null ? null : String(metadata.icon).trim().slice(0, 12) || null;
+  const coverImage = metadata.coverImage == null ? null : String(metadata.coverImage).trim() || null;
+  return { pageKind: metadata.pageKind, entityRef, icon, coverImage };
 }

@@ -20,7 +20,7 @@ import {
   type AchernusWebHistoryRecord,
   type AchernusWebTabRecord
 } from "../domain/dashboards/achernus-web-session.mjs";
-import { getAchernusPageAddress, getAchernusPageSlug, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
+import { getAchernusPageSlug, getAchernusWorkspaceAddressForPage, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
 
 type BrowserPanel = "settings" | "plugins" | "history" | "search" | null;
 
@@ -324,7 +324,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const openTabs = openTabIds.map((id) => dashboards.find((item) => item.id === id)).filter((item): item is Dashboard => Boolean(item));
   const selectedWebTab = webTabs.find((tab) => tab.id === selectedWebTabId) ?? null;
   const selectedWebEmbed = selectedWebTab ? resolveAchernusBrowserEmbed(selectedWebTab.url) : null;
-  const selectedAddress = browserPanel === "search" ? `achernus://browser/search?q=${encodeURIComponent(browserSearchQuery)}` : browserPanel ? `achernus://browser/${browserPanel}` : selectedWebTab ? selectedWebTab.url : selectedDashboard ? getAchernusPageAddress(selectedDashboard.name) : "achernus://workspace/";
+  const selectedAddress = browserPanel === "search" ? `achernus://browser/search?q=${encodeURIComponent(browserSearchQuery)}` : browserPanel ? `achernus://browser/${browserPanel}` : selectedWebTab ? selectedWebTab.url : selectedDashboard ? getAchernusWorkspaceAddressForPage(selectedDashboard) : "achernus://workspace/";
   const pageActive = Boolean(selectedDashboard && !browserPanel);
   const browserSearchResults = useMemo(() => searchAchernusWorkspace(browserSearchQuery, tasks, dashboards), [browserSearchQuery, tasks, dashboards]);
   const showSearchSuggestion = Boolean(addressFocused && addressDraft.trim() && !/^achernus:\/\//i.test(addressDraft.trim()) && !isBrowserWebAddress(addressDraft));
