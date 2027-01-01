@@ -52,7 +52,7 @@ test('widget reordering ignores unknown and duplicate identifiers', () => {
 test('columns widget configuration normalizes nested editorial blocks and keeps at least two columns', () => {
   const normalized = normalizeDashboardWidgetConfiguration('columns-block', {
     columnGap: 50,
-    columns: [{ id: 'left', blocks: [{ id: 'title', type: 'heading-block', title: 'Overview' }, { id: 'bad', type: 'person-overview' }] }]
+    columns: [{ id: 'left', blocks: [{ id: 'title', type: 'heading-block', title: 'Overview' }, { id: 'bad', type: 'columns-block' }] }]
   });
   assert.equal(normalized.columns.length, 2);
   assert.equal(normalized.columns[0].blocks.length, 1);
