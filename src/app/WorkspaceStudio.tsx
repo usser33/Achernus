@@ -113,6 +113,8 @@ function searchAchernusWorkspace(query: string, tasks: Task[], pages: Dashboard[
 
 type BrowserWebTab = AchernusWebTabRecord;
 type BrowserHistoryEntry = AchernusWebHistoryRecord;
+type BrowserTabMenuTarget = { kind: "page"; id: string } | { kind: "web"; id: string };
+type BrowserClosedTab = { kind: "page"; id: string } | { kind: "web"; tab: BrowserWebTab };
 type BrowserTheme = "obsidian" | "amethyst" | "tidal" | "ember";
 type BrowserTabDensity = "compact" | "comfortable";
 
@@ -222,6 +224,23 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     }
   });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [tabMenuTarget, setTabMenuTarget] = useState<BrowserTabMenuTarget | null>(null);
+  const [tabMenuPosition, setTabMenuPosition] = useState({ top: 0, left: 0 });
+  const [closedBrowserTabs, setClosedBrowserTabs] = useState<BrowserClosedTab[]>([]);
+  const [browserTabIcons, setBrowserTabIcons] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const parsed: unknown = JSON.parse(window.localStorage.getItem("achernus.browser.tab-icons.v1") ?? "{}");
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, string> : {};
+    } catch { return {}; }
+  });
+  const [browserBookmarks, setBrowserBookmarks] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const parsed: unknown = JSON.parse(window.localStorage.getItem("achernus.browser.bookmarks.v1") ?? "[]");
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string" && item.startsWith("https://")) : [];
+    } catch { return []; }
+  });
   const [showBrowserMenu, setShowBrowserMenu] = useState(false);
   const [showTabCloseButtons, setShowTabCloseButtons] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -297,6 +316,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   }, [dashboardService, selectedId]);
 
   const selectedDashboard = dashboards.find((item) => item.id === selectedId) ?? null;
+  const tabMenuPage = tabMenuTarget?.kind === "page" ? dashboards.find((item) => item.id === tabMenuTarget.id) ?? null : null;
+  const tabMenuWeb = tabMenuTarget?.kind === "web" ? webTabs.find((item) => item.id === tabMenuTarget.id) ?? null : null;
+  const tabMenuIsPinned = Boolean(tabMenuPage && pinnedIds.includes(tabMenuPage.id));
+  const tabMenuIsBookmarked = Boolean(tabMenuWeb && browserBookmarks.includes(tabMenuWeb.url));
   const openTabs = openTabIds.map((id) => dashboards.find((item) => item.id === id)).filter((item): item is Dashboard => Boolean(item));
   const selectedWebTab = webTabs.find((tab) => tab.id === selectedWebTabId) ?? null;
   const selectedWebEmbed = selectedWebTab ? resolveAchernusBrowserEmbed(selectedWebTab.url) : null;
@@ -329,6 +352,16 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       // Pins remain available for this session when browser storage is unavailable.
     }
   }, [browserMode, pinnedIds]);
+
+  useEffect(() => {
+    if (!browserMode || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem("achernus.browser.tab-icons.v1", JSON.stringify(browserTabIcons));
+      window.localStorage.setItem("achernus.browser.bookmarks.v1", JSON.stringify(browserBookmarks));
+    } catch {
+      // Tab icons and bookmarks remain available for this session if storage is unavailable.
+    }
+  }, [browserMode, browserTabIcons, browserBookmarks]);
 
   useEffect(() => {
     if (!browserMode || typeof window === "undefined") return;
@@ -472,7 +505,203 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     navigateToDashboard(historyIds[nextIndex], false);
   };
 
+  const rememberClosedBrowserTabs = (closed: BrowserClosedTab[]) => {
+    if (!closed.length) return;
+    setClosedBrowserTabs((current) => [...current, ...closed].slice(-20));
+  };
+
+  const openTabOptions = (kind: BrowserTabMenuTarget["kind"], id: string, event: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 224;
+    const menuHeight = 370;
+    setTabMenuPosition({
+      top: Math.max(8, Math.min(rect.bottom + 3, window.innerHeight - menuHeight - 8)),
+      left: Math.max(8, Math.min(rect.right + 5, window.innerWidth - menuWidth - 8))
+    });
+    setTabMenuTarget({ kind, id });
+  };
+
+  const reloadBrowserTab = async (target: BrowserTabMenuTarget) => {
+    setTabMenuTarget(null);
+    if (target.kind === "page") {
+      try {
+        const rows = await dashboardService.listWidgets(target.id);
+        const currentDashboards = await dashboardService.listDashboards();
+        setDashboards(currentDashboards);
+        if (selectedId === target.id) setWidgets(rows);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Could not reload this page.");
+      }
+      return;
+    }
+    webMetadataRequests.current.delete(target.id);
+    setWebTabs((current) => current.map((tab) => tab.id === target.id
+      ? { ...tab, metadataStatus: "pending", diagnostics: undefined }
+      : tab));
+    if (selectedWebTabId === target.id) {
+      setWebFrameError(false);
+      setWebFrameLoading(true);
+      setShowWebDiagnostics(false);
+      setWebFrameKey((current) => current + 1);
+    }
+  };
+
+  const changeBrowserTabLabel = (target: BrowserTabMenuTarget) => {
+    setTabMenuTarget(null);
+    if (target.kind === "page") {
+      const page = dashboards.find((item) => item.id === target.id);
+      if (!page) return;
+      setSelectedWebTabId("");
+      setBrowserPanel(null);
+      setSelectedId(page.id);
+      setRenameValue(page.name);
+      setDescriptionValue(page.description ?? "");
+      setRenaming(true);
+      setError(null);
+      return;
+    }
+    const tab = webTabs.find((item) => item.id === target.id);
+    if (!tab) return;
+    const nextLabel = window.prompt("Change tab label", tab.title);
+    if (nextLabel === null) return;
+    const normalized = nextLabel.trim().slice(0, 120);
+    if (normalized) setWebTabs((current) => current.map((item) => item.id === tab.id ? { ...item, title: normalized } : item));
+  };
+
+  const changeBrowserTabIcon = (target: BrowserTabMenuTarget) => {
+    setTabMenuTarget(null);
+    const key = target.kind + ":" + target.id;
+    const nextIcon = window.prompt("Enter a short tab icon or emoji. Leave blank to reset.", browserTabIcons[key] ?? "");
+    if (nextIcon === null) return;
+    const normalized = nextIcon.trim().slice(0, 4);
+    setBrowserTabIcons((current) => {
+      const next = { ...current };
+      if (normalized) next[key] = normalized;
+      else delete next[key];
+      return next;
+    });
+  };
+
+  const duplicateBrowserTab = async (target: BrowserTabMenuTarget) => {
+    setTabMenuTarget(null);
+    if (target.kind === "page") {
+      try {
+        const copy = await dashboardService.duplicateDashboard(target.id);
+        await loadDashboards(copy.id);
+        navigateToDashboard(copy.id);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Could not duplicate this page.");
+      }
+      return;
+    }
+    const source = webTabs.find((item) => item.id === target.id);
+    if (!source) return;
+    if (webTabs.length >= ACHERNUS_WEB_MAX_TABS) {
+      setError("Achernus Browser supports up to " + ACHERNUS_WEB_MAX_TABS + " open web tabs. Close one before duplicating another.");
+      return;
+    }
+    const copy: BrowserWebTab = { ...source, id: "web-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) };
+    setWebTabs((current) => [...current, copy]);
+    setSelectedWebTabId(copy.id);
+    setSelectedId("");
+    setBrowserPanel(null);
+    setAddressDraft(copy.url);
+    setWebFrameError(false);
+    setWebFrameLoading(true);
+    setWebFrameKey((current) => current + 1);
+  };
+
+  const toggleWebBookmark = (tab: BrowserWebTab) => {
+    setBrowserBookmarks((current) => current.includes(tab.url)
+      ? current.filter((url) => url !== tab.url)
+      : [...current, tab.url]);
+    setTabMenuTarget(null);
+  };
+
+  const copyBrowserTabLink = async (target: BrowserTabMenuTarget) => {
+    setTabMenuTarget(null);
+    const page = target.kind === "page" ? dashboards.find((item) => item.id === target.id) : null;
+    const tab = target.kind === "web" ? webTabs.find((item) => item.id === target.id) : null;
+    const address = page ? getAchernusPageAddress(page.name) : tab?.url ?? "";
+    if (!address) return;
+    try {
+      await navigator.clipboard.writeText(address);
+      setError(null);
+    } catch {
+      setError("Could not copy this tab's address.");
+    }
+  };
+
+  const closeOtherBrowserTabs = (target: BrowserTabMenuTarget) => {
+    if (target.kind === "page" && !openTabIds.includes(target.id)) return;
+    const removedPages = openTabIds.filter((id) => !(target.kind === "page" && id === target.id));
+    const removedWebTabs = webTabs.filter((tab) => !(target.kind === "web" && tab.id === target.id));
+    rememberClosedBrowserTabs([
+      ...removedPages.map((id) => ({ kind: "page" as const, id })),
+      ...removedWebTabs.map((tab) => ({ kind: "web" as const, tab }))
+    ]);
+    setOpenTabIds(target.kind === "page" ? [target.id] : []);
+    setWebTabs(target.kind === "web" ? webTabs.filter((tab) => tab.id === target.id) : []);
+    setBrowserPanel(null);
+    setShowSavedPages(false);
+    setShowCreate(false);
+    setTabMenuTarget(null);
+    if (target.kind === "page") {
+      navigateToDashboard(target.id, false);
+    } else {
+      const tab = webTabs.find((item) => item.id === target.id);
+      if (!tab) return;
+      setSelectedId("");
+      setSelectedWebTabId(tab.id);
+      setAddressDraft(tab.url);
+      setWebFrameError(false);
+      setWebFrameLoading(true);
+      setWebFrameKey((current) => current + 1);
+    }
+  };
+
+  const closeAllBrowserTabs = () => {
+    rememberClosedBrowserTabs([
+      ...openTabIds.map((id) => ({ kind: "page" as const, id })),
+      ...webTabs.map((tab) => ({ kind: "web" as const, tab }))
+    ]);
+    setOpenTabIds([]);
+    setWebTabs([]);
+    setSelectedId("");
+    setSelectedWebTabId("");
+    setBrowserPanel(null);
+    setWidgets([]);
+    setAddressDraft("");
+    setHistoryIds([]);
+    setHistoryIndex(-1);
+    setShowSavedPages(false);
+    setShowCreate(false);
+    setTabMenuTarget(null);
+  };
+
+  const reopenClosedBrowserTab = () => {
+    const lastClosed = closedBrowserTabs[closedBrowserTabs.length - 1];
+    setTabMenuTarget(null);
+    if (!lastClosed) return;
+    setClosedBrowserTabs((current) => current.slice(0, -1));
+    if (lastClosed.kind === "page") {
+      if (dashboards.some((page) => page.id === lastClosed.id)) navigateToDashboard(lastClosed.id);
+      return;
+    }
+    setWebTabs((current) => current.some((tab) => tab.id === lastClosed.tab.id) ? current : [...current, lastClosed.tab]);
+    setSelectedId("");
+    setSelectedWebTabId(lastClosed.tab.id);
+    setBrowserPanel(null);
+    setAddressDraft(lastClosed.tab.url);
+    setWebFrameError(false);
+    setWebFrameLoading(true);
+    setWebFrameKey((current) => current + 1);
+  };
+
   const closeTab = (id: string) => {
+    if (!openTabIds.includes(id)) return;
+    rememberClosedBrowserTabs([{ kind: "page", id }]);
+    setTabMenuTarget(null);
     const tabIndex = openTabIds.indexOf(id);
     const remaining = openTabIds.filter((tabId) => tabId !== id);
     setOpenTabIds(remaining);
@@ -492,6 +721,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   };
 
   const closeWebTab = (id: string) => {
+    const closingTab = webTabs.find((tab) => tab.id === id);
+    if (!closingTab) return;
+    rememberClosedBrowserTabs([{ kind: "web", tab: closingTab }]);
+    setTabMenuTarget(null);
     const tabIndex = webTabs.findIndex((tab) => tab.id === id);
     const remaining = webTabs.filter((tab) => tab.id !== id);
     setWebTabs(remaining);
@@ -789,7 +1022,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   };
 
   return browserMode ? (
-    <div ref={browserShellRef} className={sidebarCollapsed ? "tw-browser-shell is-sidebar-collapsed" : "tw-browser-shell"} data-browser-theme={browserTheme} data-tab-density={tabDensity} data-close-behavior={showTabCloseButtons ? "always" : "hover"} data-page-active={pageActive ? "true" : "false"}>
+    <div ref={browserShellRef} className={sidebarCollapsed ? "tw-browser-shell is-sidebar-collapsed" : "tw-browser-shell"} data-browser-theme={browserTheme} data-tab-density={tabDensity} data-tab-menu-behavior={showTabCloseButtons ? "always" : "hover"} data-page-active={pageActive ? "true" : "false"}>
       <header className="tw-browser-toolbar" aria-label="Browser navigation">
         <button type="button" className="tw-browser-sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>◧</button>
         <div className="tw-browser-navigation">
@@ -829,7 +1062,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
               <button type="button" role="menuitem" onClick={() => openBrowserPanel("history")}>Browsing history</button>
               <button type="button" role="menuitem" onClick={() => openBrowserPanel("plugins")}>Plugin concepts</button>
               <button type="button" role="menuitem" onClick={() => openBrowserPanel("settings")}>Browser settings</button>
-              <button type="button" role="menuitem" onClick={() => { setShowTabCloseButtons((value) => !value); setShowBrowserMenu(false); }}>Tab close buttons: {showTabCloseButtons ? "Always" : "On hover"}</button>
+              <button type="button" role="menuitem" onClick={() => { setShowTabCloseButtons((value) => !value); setShowBrowserMenu(false); }}>Tab options: {showTabCloseButtons ? "Always" : "On hover"}</button>
             </div>}
           </div>
         </div>
@@ -840,10 +1073,17 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           <span className="tw-browser-mark">▤</span>
           <div><strong>Achernus</strong><small>LOCAL WORKSPACE</small></div>
         </div>
-        {pinnedIds.length > 0 && <section className="tw-browser-pin-area" aria-label="Pinned pages">
+        {(pinnedIds.length > 0 || browserBookmarks.length > 0) && <section className="tw-browser-pin-area" aria-label="Pinned pages">
           <div className="tw-browser-rail-heading"><span>PINS</span></div>
           <div className="tw-browser-pins">
             {dashboards.filter((dashboard) => pinnedIds.includes(dashboard.id)).map((dashboard) => <button type="button" key={dashboard.id} className={!browserPanel && selectedId === dashboard.id ? "is-active" : ""} onClick={() => navigateToDashboard(dashboard.id)} title={dashboard.name} aria-label={"Open pinned page " + dashboard.name}><span>{dashboard.name.trim().slice(0, 1).toUpperCase()}</span></button>)}
+            {browserBookmarks.map((url) => {
+              const openTab = webTabs.find((tab) => tab.url === url);
+              const historyEntry = webHistory.find((entry) => entry.url === url);
+              const title = openTab?.title || historyEntry?.title || url;
+              const faviconUrl = openTab?.faviconUrl || historyEntry?.faviconUrl || "";
+              return <button type="button" key={url} className={selectedWebTab?.url === url && !browserPanel ? "is-active" : ""} onClick={() => openWebAddress(url, { title, faviconUrl })} title={title} aria-label={"Open bookmarked tab " + title}><span>{faviconUrl ? <img className="tw-browser-bookmark-favicon" src={faviconUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }}/> : "↗"}</span></button>;
+            })
           </div>
         </section>}
         <button type="button" className="tw-browser-new-tab" onClick={() => { setShowSavedPages((value) => !value); setShowCreate(false); }} aria-expanded={showSavedPages}><span>＋</span> New Tab</button>
@@ -862,16 +1102,43 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             <button type="button" className="tw-browser-tab-open" aria-current={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
               <span className="tw-browser-tab-icon">◇</span><span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong></span>
             </button>
-            <button type="button" className="tw-browser-tab-close" onClick={() => closeTab(dashboard.id)} title={"Close " + dashboard.name} aria-label={"Close tab " + dashboard.name}>×</button>
+            <button type="button" className="tw-browser-tab-menu-trigger" onClick={(event) => openTabOptions("page", dashboard.id, event)} title={"Tab options for " + dashboard.name} aria-label={"Tab options for " + dashboard.name} aria-haspopup="menu" aria-expanded={tabMenuTarget?.kind === "page" && tabMenuTarget.id === dashboard.id}>⋯</button>
           </div>)}
           {webTabs.map((tab) => <div key={tab.id} className={selectedWebTabId === tab.id && !browserPanel ? "tw-browser-tab is-active" : "tw-browser-tab"}>
             <button type="button" className="tw-browser-tab-open" aria-current={selectedWebTabId === tab.id && !browserPanel ? "page" : undefined} onClick={() => { setSelectedWebTabId(tab.id); setSelectedId(""); setBrowserPanel(null); setAddressDraft(tab.url); setWebFrameError(false); setWebFrameLoading(true); setShowWebDiagnostics(false); setWebFrameKey((current) => current + 1); }} title={tab.url}>
               <span className="tw-browser-tab-icon" data-favicon-failed="false">{tab.faviconUrl && <img className="tw-browser-web-favicon" src={tab.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
               <span className="tw-browser-tab-copy"><strong>{tab.title}</strong></span>
             </button>
-            <button type="button" className="tw-browser-tab-close" onClick={() => closeWebTab(tab.id)} title={"Close " + tab.title} aria-label={"Close web tab " + tab.title}>×</button>
+            <button type="button" className="tw-browser-tab-menu-trigger" onClick={(event) => openTabOptions("web", tab.id, event)} title={"Tab options for " + tab.title} aria-label={"Tab options for " + tab.title} aria-haspopup="menu" aria-expanded={tabMenuTarget?.kind === "web" && tabMenuTarget.id === tab.id}>⋯</button>
           </div>)}
         </nav>
+        {tabMenuTarget && (
+          <div className="tw-browser-tab-menu-backdrop" onMouseDown={() => setTabMenuTarget(null)}>
+            <div className="tw-browser-tab-menu" role="menu" aria-label="Tab options" style={{ top: tabMenuPosition.top, left: tabMenuPosition.left }} onMouseDown={(event) => event.stopPropagation()}>
+              <button type="button" role="menuitem" onClick={() => { setTabMenuTarget(null); setShowSavedPages(true); setShowCreate(false); }}>New Tab Below</button>
+              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) void reloadBrowserTab(tabMenuTarget); }}>Reload Tab</button>
+              <div className="tw-browser-tab-menu-separator"/>
+              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) changeBrowserTabLabel(tabMenuTarget); }}>Change Label…</button>
+              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) changeBrowserTabIcon(tabMenuTarget); }}>Change Icon…</button>
+              {tabMenuPage && <button type="button" role="menuitem" onClick={() => { togglePin(tabMenuPage.id); setTabMenuTarget(null); }}>{tabMenuIsPinned ? "Unpin Tab" : "Pin Tab"}</button>}
+              {tabMenuWeb && <button type="button" role="menuitem" onClick={() => toggleWebBookmark(tabMenuWeb)}>{tabMenuIsBookmarked ? "Remove Bookmark" : "Bookmark Tab…"}</button>}
+              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) void duplicateBrowserTab(tabMenuTarget); }}>Duplicate Tab</button>
+              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) void copyBrowserTabLink(tabMenuTarget); }}>Copy Link</button>
+              <div className="tw-browser-tab-menu-separator"/>
+              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) closeOtherBrowserTabs(tabMenuTarget); }}>Close Other Tabs</button>
+              <button type="button" role="menuitem" onClick={closeAllBrowserTabs}>Close All Tabs</button>
+              <button type="button" role="menuitem" disabled={closedBrowserTabs.length === 0} onClick={reopenClosedBrowserTab}>Reopen Closed Tab</button>
+              <div className="tw-browser-tab-menu-separator"/>
+              <button type="button" role="menuitem" className="is-danger" onClick={() => {
+                if (!tabMenuTarget) return;
+                const target = tabMenuTarget;
+                setTabMenuTarget(null);
+                if (target.kind === "page") closeTab(target.id);
+                else closeWebTab(target.id);
+              }}>Close Tab</button>
+            </div>
+          </div>
+        )}
         {showCreate && <form className="tw-browser-create-form" onSubmit={(event) => { void createDashboard(event); }}>
           <input value={newDashboardName} onChange={(event) => setNewDashboardName(event.target.value)} placeholder="Page name..." maxLength={80} autoFocus aria-label="New page name"/>
           <textarea value={newDashboardDescription} onChange={(event) => setNewDashboardDescription(event.target.value)} placeholder="Page description (optional)..." rows={2} maxLength={240} aria-label="New page description"/>
