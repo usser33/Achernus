@@ -5,6 +5,8 @@ import { buildObjectGraphEdgePath, buildObjectGraphHullPath, buildObjectGraphLay
 import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
+import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
+import type { ObjectGraphViewport } from "../domain/object-graph/object-graph-viewport.mjs";
 
 interface Props {
   service: ObjectGraphService;
@@ -48,6 +50,16 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const [vaultIndexing, setVaultIndexing] = useState(false);
   const [vaultProgress, setVaultProgress] = useState<VaultGraphProgress>(EMPTY_PROGRESS);
   const [vaultCompletedFiles, setVaultCompletedFiles] = useState<number | null>(null);
+  const [viewport, setViewport] = useState<ObjectGraphViewport>({ x: 0, y: 0, scale: 1 });
+  const [canvasDragging, setCanvasDragging] = useState(false);
+  const canvasDragRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    startViewport: ObjectGraphViewport;
+    unitsPerPixelX: number;
+    unitsPerPixelY: number;
+  } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -135,6 +147,9 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   );
   const positions = isClusterLayout ? graphLayout.positions : classicPositions;
   const clusters = graphLayout.clusters;
+  useEffect(() => {
+    setViewport(fitGraphViewport(positions));
+  }, [positions]);
   const positionById = useMemo(() => new Map(positions.map((point) => [point.node.id, point])), [positions]);
   const clusterById = useMemo(() => new Map(clusters.map((cluster) => [cluster.id, cluster])), [clusters]);
   const clusterHullPaths = useMemo(
@@ -159,6 +174,62 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
 
   const updateSettings = async (patch: Partial<ObjectGraphSettings>): Promise<void> => {
     await onChangeSettings({ ...settings, ...patch });
+  };
+
+  const zoomCanvas = (factor: number, anchor = { x: 500, y: 400 }): void => {
+    setViewport((current) => zoomGraphViewportAtPoint(current, factor, anchor));
+  };
+
+  const fitCanvas = (): void => setViewport(fitGraphViewport(positions));
+  const centerCanvas = (): void => setViewport(centerGraphViewport(positions));
+
+  const handleCanvasWheel = (event: React.WheelEvent<SVGSVGElement>): void => {
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const anchor = {
+      x: (event.clientX - rect.left) * (1000 / rect.width),
+      y: (event.clientY - rect.top) * (800 / rect.height)
+    };
+    zoomCanvas(Math.exp(-event.deltaY * 0.0015), anchor);
+  };
+
+  const handleCanvasPointerDown = (event: React.PointerEvent<SVGSVGElement>): void => {
+    if (event.button !== 0) return;
+    const target = event.target as Element | null;
+    if (target?.closest(".tw-object-graph-node")) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    canvasDragRef.current = {
+      pointerId: event.pointerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startViewport: viewport,
+      unitsPerPixelX: 1000 / rect.width,
+      unitsPerPixelY: 800 / rect.height
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setCanvasDragging(true);
+    event.preventDefault();
+  };
+
+  const handleCanvasPointerMove = (event: React.PointerEvent<SVGSVGElement>): void => {
+    const drag = canvasDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaX = (event.clientX - drag.startClientX) * drag.unitsPerPixelX;
+    const deltaY = (event.clientY - drag.startClientY) * drag.unitsPerPixelY;
+    setViewport(panGraphViewport(drag.startViewport, deltaX, deltaY));
+    event.preventDefault();
+  };
+
+  const finishCanvasPan = (event: React.PointerEvent<SVGSVGElement>): void => {
+    const drag = canvasDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    canvasDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setCanvasDragging(false);
   };
 
   const loadFolders = async (): Promise<void> => {
@@ -430,9 +501,29 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
             {visibleNodes.length === 0 ? (
               <div className="tw-object-graph-empty">{query || filter !== "all" ? "No objects match this filter." : "No native objects are available yet."}</div>
             ) : (
-              <svg viewBox="0 0 1000 800" role="img" aria-label={`Graph with ${visibleNodes.length} visible objects and ${visibleEdges.length} relationships`}>
+              <>
+                <div className="tw-object-graph-viewport-controls" role="group" aria-label="Canvas navigation">
+                  <button type="button" className="tw-object-graph-viewport-button" aria-label="Zoom out" title="Zoom out" onClick={() => zoomCanvas(1 / 1.2)} disabled={viewport.scale <= 0.25}>−</button>
+                  <span className="tw-object-graph-zoom-level" aria-live="polite">{Math.round(viewport.scale * 100)}%</span>
+                  <button type="button" className="tw-object-graph-viewport-button" aria-label="Zoom in" title="Zoom in" onClick={() => zoomCanvas(1.2)} disabled={viewport.scale >= 3}>+</button>
+                  <span className="tw-object-graph-viewport-divider" />
+                  <button type="button" className="tw-object-graph-viewport-text-button" onClick={fitCanvas} title="Fit all visible nodes">Fit</button>
+                  <button type="button" className="tw-object-graph-viewport-text-button" onClick={centerCanvas} title="Center graph at 100%">Center</button>
+                </div>
+                <svg
+                  viewBox="0 0 1000 800"
+                  role="img"
+                  aria-label={`Graph with ${visibleNodes.length} visible objects and ${visibleEdges.length} relationships`}
+                  className={canvasDragging ? "is-panning" : ""}
+                  onWheel={handleCanvasWheel}
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerUp={finishCanvasPan}
+                  onPointerCancel={finishCanvasPan}
+                >
                 <defs><pattern id="tw-object-graph-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" className="tw-object-graph-grid-dot" /></pattern></defs>
                 <rect width="1000" height="800" fill="url(#tw-object-graph-grid)" />
+                <g transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.scale})`}>
                 {isClusterLayout && clusters.map((cluster) => (
                   <g key={cluster.id} className="tw-object-graph-cluster">
                     <path
@@ -483,7 +574,9 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                     </g>
                   );
                 })}
-              </svg>
+                </g>
+                </svg>
+              </>
             )}
           </div>
           <aside className="tw-object-graph-inspector">
