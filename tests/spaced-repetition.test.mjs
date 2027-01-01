@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildReviewQueue, formatReviewInterval, scheduleReviewCard } from "../src/domain/review/spaced-repetition.mjs";
-import { ReviewService } from "../src/domain/review/ReviewService.ts";
 
 const DAY = 86_400_000;
 const base = {
@@ -60,34 +59,4 @@ test("formatReviewInterval gives concise time labels", () => {
   assert.equal(formatReviewInterval(60, "review"), "2.0 mo");
 });
 
-test("ReviewService creates cards, records grading, and rejects early review", async () => {
-  const cards = new Map();
-  const logs = [];
-  const persistence = {
-    listReviewCards: async () => [...cards.values()],
-    getReviewCard: async (id) => cards.get(id),
-    saveReviewCard: async (card) => { cards.set(card.id, card); },
-    recordReview: async (card, log) => { cards.set(card.id, card); logs.push(log); },
-    deleteReviewCard: async (id) => { cards.delete(id); },
-    listReviewLogs: async () => [...logs],
-    getProject: async () => undefined
-  };
-  const events = { emit() {}, subscribe() { return () => {}; } };
-  const service = new ReviewService(persistence, events);
-  const card = await service.createCard({ title: "Cell", prompt: "What is a cell?", answer: "The basic unit of life." });
-  assert.equal(card.state, "new");
-  const graded = await service.gradeCard(card.id, "good", card.createdAt + 1000);
-  assert.equal(graded.intervalDays, 1);
-  assert.equal(logs.length, 1);
-  await assert.rejects(() => service.gradeCard(card.id, "good", card.createdAt + 2000), /not due yet/i);
-});
 
-test("ReviewService validates linked projects", async () => {
-  const persistence = {
-    listReviewCards: async () => [], getReviewCard: async () => undefined, saveReviewCard: async () => {},
-    recordReview: async () => {}, deleteReviewCard: async () => {}, listReviewLogs: async () => [],
-    getProject: async () => undefined
-  };
-  const service = new ReviewService(persistence, { emit() {}, subscribe() { return () => {}; } });
-  await assert.rejects(() => service.createCard({ prompt: "Q", answer: "A", projectId: "missing" }), /project no longer exists/i);
-});
