@@ -114,12 +114,14 @@ function furigana(value, mode) {
   return text;
 }
 
-function makeTtsButton(text, language, mode = "") {
+function makeTtsButton(text, language, mode = "", voices = "", speed = 1) {
   const plain = stripAnkiHtml(text);
   if (!plain) return "";
   const label = mode === "cloze-only" ? "Speak cloze" : "Speak";
   return '<button type="button" class="anki-tts-button" data-anki-tts-text="' +
-    escapeAnkiHtml(plain) + '" data-anki-tts-lang="' + escapeAnkiHtml(language || "") + '">' + label + "</button>";
+    escapeAnkiHtml(plain) + '" data-anki-tts-lang="' + escapeAnkiHtml(language || "") +
+    '" data-anki-tts-voices="' + escapeAnkiHtml(voices) + '" data-anki-tts-speed="' +
+    String(Math.max(0.5, Math.min(2, Number(speed) || 1))) + '">' + label + "</button>";
 }
 
 function renderTtsBlocks(source) {
@@ -157,7 +159,10 @@ function fieldToken(token, context) {
       '" data-anki-type-state="idle"><span class="anki-type-placeholder">Type your answer</span></span>';
   }
   if (filter === "furigana" || filter === "kana" || filter === "kanji") return furigana(value, filter);
-  if (filter === "tts") return makeTtsButton(value, parts.shift() ?? "");
+  if (filter === "tts") {
+    const language = parts.shift() ?? "";
+    return makeTtsButton(value, language);
+  }
   return value;
 }
 
