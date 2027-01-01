@@ -62,7 +62,7 @@ test("zoomGraphViewportAtPoint keeps the world point beneath the cursor anchored
 
   assert.ok(Math.abs(next.x + beforeWorld.x * next.scale - anchor.x) < 1e-9);
   assert.ok(Math.abs(next.y + beforeWorld.y * next.scale - anchor.y) < 1e-9);
-  assert.equal(next.scale, 2.1);
+  assert.ok(Math.abs(next.scale - 2.1) < 1e-9);
 });
 
 test("zoomGraphViewportAtPoint clamps zoom without moving the anchor", () => {
