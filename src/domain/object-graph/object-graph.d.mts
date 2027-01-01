@@ -43,14 +43,16 @@ export interface ObjectGraphCluster {
   nodeIds: string[];
   size: number;
   typeCounts: Record<string, number>;
-  centerX?: number;
-  centerY?: number;
-  radius?: number;
-  positions?: ObjectGraphPosition[];
+}
+export interface ObjectGraphLayoutCluster extends ObjectGraphCluster {
+  centerX: number;
+  centerY: number;
+  radius: number;
+  positions: ObjectGraphPosition[];
 }
 export interface ObjectGraphLayout {
   positions: ObjectGraphPosition[];
-  clusters: ObjectGraphCluster[];
+  clusters: ObjectGraphLayoutCluster[];
 }
 export interface ObjectGraphConnection { edge: ObjectGraphEdge; node: ObjectGraphNode; direction: "incoming" | "outgoing"; }
 export function buildNativeObjectGraph(input?: {
@@ -58,8 +60,8 @@ export function buildNativeObjectGraph(input?: {
 }, options?: { includeArchived?: boolean }): ObjectGraphSnapshot;
 export function buildObjectGraphClusters(nodes: ObjectGraphNode[], edges: ObjectGraphEdge[]): ObjectGraphCluster[];
 export function buildObjectGraphLayout(nodes: ObjectGraphNode[], width?: number, height?: number, edges?: ObjectGraphEdge[]): ObjectGraphLayout;
-export function buildObjectGraphHullPath(points: Array<{ x: number; y: number; node?: { size?: number } }>, padding?: number): string;
-export function buildObjectGraphEdgePath(edge: ObjectGraphEdge, positionById: Map<string, ObjectGraphPosition>, clusterById: Map<string, ObjectGraphCluster>): string;
+export function buildObjectGraphHullPath(points: ObjectGraphPosition[], padding?: number): string;
+export function buildObjectGraphEdgePath(edge: ObjectGraphEdge, positionById: Map<string, ObjectGraphPosition>, clusterById: Map<string, ObjectGraphLayoutCluster>): string;
 export function layoutGraphNodes(nodes: ObjectGraphNode[], width?: number, height?: number, edges?: ObjectGraphEdge[]): ObjectGraphPosition[];
 export function getObjectGraphLabelNodeIds(nodes: ObjectGraphNode[], selectedNodeId?: string | null): Set<string>;
 export function getObjectGraphConnections(snapshot: ObjectGraphSnapshot | null | undefined, nodeId: string | null | undefined): ObjectGraphConnection[];
