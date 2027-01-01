@@ -85,3 +85,39 @@ test("reusable templates are metadata records, separate from live native page bi
   assert.match(service, /async applyWorkspaceTemplate/);
   assert.match(service, /templatePageKind/);
 });
+
+test("Visual editing exposes insert-after controls and a nested columns block editor", async () => {
+  const studio = await read("../src/app/WorkspaceStudio.tsx");
+  const service = await read("../src/domain/dashboards/DashboardService.ts");
+  const css = await read("../src/styles/workspace-studio.css");
+  assert.match(studio, /InsertBlockControl catalog=/);
+  assert.match(studio, /Add block here/);
+  assert.match(studio, /function ColumnsBlockContent/);
+  assert.match(studio, /Add nested block/);
+  assert.match(studio, /type="range"/);
+  assert.match(service, /insertAfterId\?: string \| null/);
+  assert.match(css, /tw-studio-widget-shell/);
+  assert.match(css, /tw-workspace-columns-grid/);
+});
+
+test("nested column content is bounded to safe editorial block types", () => {
+  const columns = normalizeWorkspaceColumns([
+    { id: "one", blocks: [{ id: "h", type: "heading-block", title: " Heading ", body: "Intro", alignment: "center" }, { id: "bad", type: "company-overview" }] },
+    { id: "two", blocks: [{ id: "c", type: "callout-block", title: "Risk", body: "Review", tone: "critical" }] }
+  ]);
+  assert.equal(columns.length, 2);
+  assert.equal(columns[0].blocks.length, 1);
+  assert.equal(columns[0].blocks[0].title, "Heading");
+  assert.equal(columns[0].blocks[0].alignment, "center");
+  assert.equal(columns[1].blocks[0].tone, "critical");
+});
+
+test("reusable template actions require confirmation before replacing page composition", async () => {
+  const studio = await read("../src/app/WorkspaceStudio.tsx");
+  const service = await read("../src/domain/dashboards/DashboardService.ts");
+  assert.match(studio, /Applying a composition to this page|This replaces the page's current blocks and layout/);
+  assert.match(studio, /Replace page layout/);
+  assert.match(service, /async listWorkspaceTemplates/);
+  assert.match(service, /async createWorkspaceTemplate/);
+  assert.match(service, /async applyWorkspaceTemplate/);
+});
