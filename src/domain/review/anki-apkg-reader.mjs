@@ -419,6 +419,6 @@ export async function readAnkiApkgFile(file) {
   if (Number.isFinite(file.size) && file.size > ZIP_LIMITS.maxArchiveBytes) {
     throw new Error("This Anki package is larger than the supported 250 MB import limit.");
   }
-  if (!/\\.apkg$/i.test(name)) throw new Error("Only Anki .apkg deck packages are supported.");
+  if (!name.toLowerCase().endsWith(".apkg")) throw new Error("Only Anki .apkg deck packages are supported.");
   return readAnkiApkgData(new Uint8Array(await file.arrayBuffer()), name);
 }
