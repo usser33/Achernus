@@ -43,6 +43,8 @@ test("structural heatmap ranks relative connectivity and preserves isolated obje
  assert.equal(r.total,4);assert.equal(r.tiles.length,2);assert.equal(r.tiles[0].node.id,"a");assert.equal(r.tiles[0].level,4);assert.equal(r.hiddenCount,2);
  const all=buildObjectGraphStructuralHeatmap(metrics,20);
  assert.ok(all.tiles.some(x=>x.node.id==="x"&&x.level===0));
+ const isolated=buildObjectGraphStructuralHeatmap(metrics.filter(x=>x.isIsolated),10);
+ assert.ok(isolated.tiles.every(x=>x.level===0));
 });
 test("heatmap clamps limits and gives stable results for an empty graph",()=>{
  assert.equal(buildObjectGraphStructuralHeatmap(metrics,0).tiles.length,1);
