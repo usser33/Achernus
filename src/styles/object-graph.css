@@ -408,3 +408,90 @@
     flex: 1 1 0;
   }
 }
+
+/* Canvas navigation controls and pointer-driven viewport interaction. */
+.tw-object-graph-canvas svg {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.tw-object-graph-canvas svg.is-panning {
+  cursor: grabbing;
+}
+.tw-object-graph-viewport-controls {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--tw-border, var(--background-modifier-border, rgba(255,255,255,.12)));
+  border-radius: 9px;
+  background: var(--tw-panel, var(--background-primary, rgba(13,14,20,.88)));
+  box-shadow: 0 5px 18px rgba(0,0,0,.16);
+  backdrop-filter: blur(12px);
+}
+.tw-object-graph-viewport-button,
+.tw-object-graph-viewport-text-button {
+  display: inline-grid;
+  min-width: 28px;
+  height: 27px;
+  place-items: center;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tw-text-primary, var(--text-normal, #ececf2));
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.tw-object-graph-viewport-button:hover,
+.tw-object-graph-viewport-text-button:hover {
+  border-color: var(--tw-border, var(--background-modifier-border, rgba(255,255,255,.12)));
+  background: rgba(137,120,231,.12);
+}
+.tw-object-graph-viewport-button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.tw-object-graph-viewport-text-button {
+  min-width: 36px;
+  font-size: 9px;
+  font-weight: 750;
+}
+.tw-object-graph-zoom-level {
+  min-width: 39px;
+  color: var(--tw-text-muted, var(--text-muted, #a0a2af));
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  text-align: center;
+}
+.tw-object-graph-viewport-divider {
+  width: 1px;
+  height: 17px;
+  margin: 0 3px;
+  background: var(--tw-border, var(--background-modifier-border, rgba(255,255,255,.12)));
+}
+[data-skin="white-amoled"] .tw-object-graph-viewport-controls {
+  background: rgba(255,255,255,.92);
+  box-shadow: 0 5px 18px rgba(26,30,42,.1);
+}
+@media (max-width: 620px) {
+  .tw-object-graph-viewport-controls {
+    top: 8px;
+    right: 8px;
+    gap: 1px;
+    padding: 3px;
+  }
+  .tw-object-graph-viewport-button,
+  .tw-object-graph-viewport-text-button {
+    min-width: 25px;
+    height: 25px;
+    padding: 0 5px;
+  }
+}
