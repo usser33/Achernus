@@ -111,6 +111,31 @@ export class ReviewService {
     this.events.emit({ type: "reviews.deleted", cardId: id });
   }
 
+  async setCardsSuspended(ids: string[], suspended: boolean): Promise<void> {
+    const uniqueIds = [...new Set(ids)].filter(Boolean);
+    const cards = (await Promise.all(uniqueIds.map((id) => this.persistence.getReviewCard(id))))
+      .filter((card): card is ReviewCard => Boolean(card));
+    const updatedAt = Date.now();
+    await Promise.all(cards.map((current) => {
+      const state: ReviewCardState = suspended
+        ? "suspended"
+        : current.repetitions > 0
+          ? "review"
+          : current.lapses > 0
+            ? "learning"
+            : "new";
+      return this.persistence.saveReviewCard({ ...current, state, updatedAt });
+    }));
+    if (cards.length) this.events.emit({ type: "reviews.changed", cardId: cards.map((card) => card.id).join(",") });
+  }
+
+  async deleteCards(ids: string[]): Promise<void> {
+    const uniqueIds = [...new Set(ids)].filter(Boolean);
+    if (!uniqueIds.length) return;
+    await Promise.all(uniqueIds.map((id) => this.persistence.deleteReviewCard(id)));
+    this.events.emit({ type: "reviews.deleted", cardId: uniqueIds.join(",") });
+  }
+
   getQueue(cards: ReviewCard[], now = Date.now(), newLimit = DEFAULT_NEW_CARDS_PER_DAY): ReviewCard[] {
     return buildReviewQueue(cards, now, newLimit);
   }
