@@ -271,7 +271,7 @@ export function buildObjectGraphClusters(nodes, edges) {
     for (const node of members) typeCounts.set(node.type, (typeCounts.get(node.type) ?? 0) + 1);
     const dominantType = [...typeCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? "objects";
     const folderName = members.every((node) => node.type === "note") ? noteFolder(members[0]) : "";
-    const name = anchors[0]?.title || (folderName ? folderName.split("/").pop() : getObjectGraphTypeLabel(dominantType) + " network");
+    const name = anchors[0]?.title || (folderName ? folderName.split("/").pop() : key.startsWith("orphan:") ? "Unlinked " + getObjectGraphTypeLabel(dominantType).toLowerCase() : getObjectGraphTypeLabel(dominantType) + " network");
     const stableKey = members.map((node) => node.id).sort()[0] ?? key;
     return {
       id: "cluster:" + stableKey,
