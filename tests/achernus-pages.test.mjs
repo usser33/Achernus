@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getAchernusPageAddress, getAchernusPageSlug, resolveAchernusPageAddress } from "../src/domain/dashboards/achernus-pages.mjs";
+import { getAchernusEntityAddress, getAchernusPageAddress, getAchernusPageSlug, getAchernusWorkspaceAddressForPage, resolveAchernusPageAddress } from "../src/domain/dashboards/achernus-pages.mjs";
 
 const pages = [
   { id: "page-1", name: "Command Center" },
