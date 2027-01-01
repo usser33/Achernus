@@ -206,7 +206,6 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const activeCard = queue[0] ?? null;
   const activeSchedulePreview = activeCard ? service.getSchedulingPreview(activeCard, now) : null;
   const activeMemoryStats = activeCard ? service.getMemoryStats(activeCard, now) : null;
-  const selectedPreviewMemoryStats = selectedPreviewCard ? service.getMemoryStats(selectedPreviewCard, now) : null;
   const activeDeckId = activeCard?.sourceDeckId ?? activeCard?.anki?.deckId ?? null;
   const activeDeck = activeDeckId ? decks.find((deck) => deck.id === activeDeckId) ?? null : null;
   const activeDeckMedia = activeDeckId ? mediaFiles.filter((media) => media.deckId === activeDeckId) : [];
@@ -253,6 +252,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const selectedPreviewCard = previewLibraryCardId
     ? cards.find((card) => card.id === previewLibraryCardId) ?? null
     : null;
+  const selectedPreviewMemoryStats = selectedPreviewCard ? service.getMemoryStats(selectedPreviewCard, now) : null;
   const allVisibleLibraryCardsSelected = librarySortedCards.length > 0 &&
     librarySortedCards.every((card) => selectedLibraryCards.includes(card.id));
   const selectedLibraryCardCount = selectedLibraryCards.length;
@@ -346,7 +346,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     <div className="tw-review-page">
       <header className="tw-review-header">
         <div>
-          <div className="tw-review-kicker"><span className="tw-review-pulse" /> KNOWLEDGE RETENTION SYSTEM</div>
+          <div className="tw-review-kicker"><span className="tw-review-pulse" /> FSRS-6 MEMORY SYSTEM</div>
           <h1>Review</h1>
           <p>Build durable knowledge, one session at a time.</p>
         </div>
@@ -507,6 +507,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
               const noteType = sourcePackage?.noteTypes.find((item) => item.id === card.anki?.noteTypeId);
               const nativeCard = !card.anki && !card.sourceDeckId;
               const dueLabel = card.state === "new" ? "New" : card.state === "suspended" ? "Paused" : new Date(card.dueAt).toLocaleDateString();
+              const memoryStats = visibleLibraryColumnKeys.some((key) => ["stability", "difficulty", "retrievability"].includes(key)) ? service.getMemoryStats(card, now) : null;
               const cellContent = (key: string) => {
                 if (key === "card") return <div className="tw-review-table-card"><button type="button" onClick={() => setPreviewLibraryCardId(card.id)}>{card.anki?.templateName || card.title}</button><small>{card.anki ? noteType?.name ?? "Anki note" : "Achernus card"}</small></div>;
                 if (key === "deck") return <span className="tw-review-table-deck">{card.anki?.sourceDeckName ?? "Achernus"}</span>;
@@ -524,9 +525,9 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
                 if (key === "reps") return String(card.repetitions);
                 if (key === "lastReview") return card.lastReviewedAt ? new Date(card.lastReviewedAt).toLocaleDateString() : "—";
                 if (key === "lapses") return String(card.lapses);
-                if (key === "stability") return formatReviewInterval(service.getMemoryStats(card, now).stability, "review");
-                if (key === "difficulty") return service.getMemoryStats(card, now).difficulty.toFixed(1) + " / 10";
-                if (key === "retrievability") return Math.round(service.getMemoryStats(card, now).retrievability * 100) + "%";
+                if (key === "stability") return formatReviewInterval(memoryStats?.stability ?? 0, "review");
+                if (key === "difficulty") return (memoryStats?.difficulty ?? 0).toFixed(1) + " / 10";
+                if (key === "retrievability") return Math.round((memoryStats?.retrievability ?? 0) * 100) + "%";
                 return "—";
               };
               return <tr key={card.id} className={selectedLibraryCards.includes(card.id) ? "is-selected" : ""}>
