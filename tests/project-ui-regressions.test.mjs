@@ -108,7 +108,7 @@ test('project Overview renders the command center with live execution, risk, roa
     read('../src/styles/project-dashboard.css')
   ]);
   const start = dashboard.indexOf('function ProjectOverviewTab(');
-  const end = dashboard.indexOf('\\nfunction ', start + 20);
+  const end = dashboard.indexOf('\nfunction ', start + 20);
   const overview = dashboard.slice(start, end);
   for (const text of ['tw-pd-command-overview','PROJECT INTELLIGENCE','Delivery pulse','Delivery intelligence','Roadmap & checkpoints','Latest work','Goals & outcomes','Team pulse','CRM follow-ups','Recent notes','onSelectTask(task.id)','onSelectTab(signalDestination(signal.id))']) {
     assert.ok(overview.includes(text), 'Missing project Overview feature: ' + text);
