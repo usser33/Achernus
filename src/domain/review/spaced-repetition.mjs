@@ -3,6 +3,8 @@ import { createEmptyCard, fsrs, generatorParameters, Rating, State } from "ts-fs
 export const DEFAULT_NEW_CARDS_PER_DAY = 20;
 export const FSRS_MODEL = "FSRS-6";
 export const FSRS_SCHEMA_VERSION = 1;
+export const FSRS_DESIRED_RETENTION = 0.9;
+export const FSRS_MAXIMUM_INTERVAL_DAYS = 36_500;
 const DAY = 86_400_000;
 
 const RATING_TO_FSRS = {
@@ -13,8 +15,8 @@ const RATING_TO_FSRS = {
 };
 
 const scheduler = fsrs(generatorParameters({
-  request_retention: 0.9,
-  maximum_interval: 36_500,
+  request_retention: FSRS_DESIRED_RETENTION,
+  maximum_interval: FSRS_MAXIMUM_INTERVAL_DAYS,
   enable_fuzz: true,
   enable_short_term: true,
   learning_steps: ["1m", "10m"],
