@@ -11252,6 +11252,7 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-object-graph-connection > i.is-crm-company { background: #b98ebf; }
 .tw-object-graph-connection > i.is-crm-deal { background: #d6a257; }
 .tw-object-graph-connection > i.is-crm-activity { background: #8ea0bd; }
+
 /* Smart Cluster Graph-inspired island presentation, adapted to Achernus.
    Communities are a visual projection of existing edges; no relation is created. */
 .tw-object-graph-workspace {
