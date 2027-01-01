@@ -495,3 +495,99 @@
     padding: 0 5px;
   }
 }
+
+/* Advanced relationship filtering: edge controls remain independent from node filters. */
+.tw-object-graph-relationship-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.1)));
+  border-radius: 9px;
+  background: var(--tw-panel,var(--background-secondary,rgba(255,255,255,.018)));
+}
+.tw-object-graph-relationship-filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tw-object-graph-relationship-filter-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tw-object-graph-relationship-filter-title span {
+  color: var(--tw-text-muted,var(--text-faint,#858997));
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .13em;
+}
+.tw-object-graph-relationship-filter-title strong {
+  color: var(--tw-text-primary,var(--text-normal,#ececf2));
+  font-size: 11px;
+  font-weight: 750;
+}
+.tw-object-graph-relationship-filter-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--tw-text-muted,var(--text-muted,#9699a7));
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.tw-object-graph-relationship-reset {
+  min-height: 25px;
+  padding: 0 8px;
+  border: 1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.14)));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tw-text-primary,var(--text-normal,#ececf2));
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+}
+.tw-object-graph-relationship-reset:hover {
+  border-color: rgba(145,124,238,.55);
+  background: rgba(137,120,231,.1);
+}
+.tw-object-graph-relationship-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 9px;
+}
+.tw-object-graph-relationship-filter-grid .tw-object-graph-filter {
+  min-width: 0;
+}
+.tw-object-graph-relationship-filter-grid .tw-object-graph-filter select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.tw-object-graph-relationship-filter-grid .tw-object-graph-filter select:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.tw-object-graph-relationship-hint {
+  margin: 0 !important;
+  color: var(--tw-text-muted,var(--text-faint,#858997)) !important;
+  font-size: 9px;
+  line-height: 1.5;
+}
+@media (max-width: 900px) {
+  .tw-object-graph-relationship-filter-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@media (max-width: 620px) {
+  .tw-object-graph-relationship-filters {
+    padding: 10px;
+  }
+  .tw-object-graph-relationship-filter-header {
+    align-items: flex-start;
+  }
+  .tw-object-graph-relationship-filter-meta {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
