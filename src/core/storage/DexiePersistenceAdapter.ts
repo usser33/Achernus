@@ -190,6 +190,8 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
   async importReviewDeck(deck: ReviewDeck, cards: ReviewCard[], mediaFiles: ReviewMediaFile[]): Promise<void> {
     await this.db.transaction("rw", [this.db.reviewDecks, this.db.reviewCards, this.db.reviewMediaFiles], async () => {
       await this.db.reviewDecks.put(deck);
+      // A newer package may remove or rename media entries; replace only this deck's media index.
+      await this.db.reviewMediaFiles.where("deckId").equals(deck.id).delete();
       if (cards.length) await this.db.reviewCards.bulkPut(cards);
       if (mediaFiles.length) await this.db.reviewMediaFiles.bulkPut(mediaFiles);
     });
