@@ -78,5 +78,5 @@ test("Qubit Graph exposes focus, progressive expansion and return-to-full-graph 
   assert.match(view, /relationshipEdges/);
   assert.match(css, /\.tw-object-graph-neighborhood/);
   assert.match(docs, /first hop/);
-  assert.match(docs, /source records/);
+  assert.match(docs, /native records/);
 });
