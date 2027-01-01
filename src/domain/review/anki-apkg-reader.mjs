@@ -1,5 +1,5 @@
 import { unzipSync } from "fflate";
-import { decompress as decompressZstd } from "fzstd";
+import { Decompress as ZstdDecompress } from "fzstd";
 import initSqlJs from "sql.js/dist/sql-wasm-inline.js";
 
 const ZIP_LIMITS = Object.freeze({ maxArchiveBytes: 250 * 1024 * 1024, maxEntries: 10_000, maxEntryBytes: 100 * 1024 * 1024, maxTotalBytes: 300 * 1024 * 1024 });
@@ -12,11 +12,27 @@ function isZstd(bytes) {
   return bytes?.length >= 4 && ZSTD_MAGIC.every((value, index) => bytes[index] === value);
 }
 
-function decodeZstd(bytes, label) {
+function decodeZstd(bytes, label, maxOutputBytes = 128 * 1024 * 1024) {
+  const chunks = [];
+  let total = 0;
   try {
-    return decompressZstd(bytes);
+    const stream = new ZstdDecompress((chunk) => {
+      total += chunk.length;
+      if (total > maxOutputBytes) throw new Error(`The decompressed ${label} exceeds the supported size limit.`);
+      chunks.push(chunk);
+    });
+    const chunkSize = 32 * 1024;
+    if (!bytes.length) stream.push(new Uint8Array(0), true);
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      const end = Math.min(bytes.length, offset + chunkSize);
+      stream.push(bytes.subarray(offset, end), end === bytes.length);
+    }
+    const output = new Uint8Array(total);
+    let position = 0;
+    for (const chunk of chunks) { output.set(chunk, position); position += chunk.length; }
+    return output;
   } catch (error) {
-    throw new Error(`The ${label} is Zstandard-compressed but could not be decoded: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`The ${label} is Zstandard-compressed but could not be safely decoded: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -132,7 +148,7 @@ function protoVarint(bytes, fieldNumber) {
 }
 
 function parseMediaIndex(bytes) {
-  const mediaBytes = isZstd(bytes) ? decodeZstd(bytes, "media index") : bytes;
+  const mediaBytes = isZstd(bytes) ? decodeZstd(bytes, "media index", 10 * 1024 * 1024) : bytes;
   const first = UTF8.decode(mediaBytes.subarray(0, Math.min(mediaBytes.length, 128))).trimStart()[0];
   if (first === "{") {
     let parsed;
@@ -307,6 +323,7 @@ export async function readAnkiApkgData(bytes, filename = "shared-deck.apkg") {
   const collectionName = ["collection.anki21b", "collection.anki21", "collection.anki2"].find((name) => archive[name]);
   if (!collectionName) throw new Error("This file does not contain an Anki collection database.");
   const metadataVersion = archive.meta ? protoVarint(archive.meta, 1) : 0;
+  if (archive.meta && metadataVersion === 0) throw new Error("The Anki package contains an invalid or unknown format version.");
   if (metadataVersion > 3) throw new Error("This Anki package was created with a newer, unsupported package format.");
   const packageFormat = metadataVersion || (collectionName === "collection.anki2" ? 1 : collectionName === "collection.anki21" ? 2 : 3);
   if ((packageFormat === 1 && collectionName !== "collection.anki2")
@@ -370,9 +387,7 @@ export async function readAnkiApkgData(bytes, filename = "shared-deck.apkg") {
       const raw = archive[item.index];
       if (!raw) continue;
       let data = raw;
-      if (isZstd(raw)) {
-        try { data = decompressZstd(raw); } catch { data = raw; }
-      }
+      if (isZstd(raw)) data = decodeZstd(raw, `media file ${originalName}`, ZIP_LIMITS.maxEntryBytes);
       if (data.length > ZIP_LIMITS.maxEntryBytes) throw new Error(`The Anki media file "${originalName}" exceeds the per-file import limit.`);
       media.push({ originalName, mimeType: mimeFromName(originalName), data, sizeBytes: data.length });
     }
