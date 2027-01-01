@@ -8,19 +8,19 @@ const SQL = await initSqlJs();
 
 function makeLegacyApkg({ media = true } = {}) {
   const db = new SQL.Database();
-  db.run(\`CREATE TABLE col (id INTEGER PRIMARY KEY, models TEXT NOT NULL, decks TEXT NOT NULL)\`);
-  db.run(\`CREATE TABLE notes (
+  db.run(`CREATE TABLE col (id INTEGER PRIMARY KEY, models TEXT NOT NULL, decks TEXT NOT NULL)`);
+  db.run(`CREATE TABLE notes (
     id INTEGER PRIMARY KEY, guid TEXT NOT NULL, mid INTEGER NOT NULL, mod INTEGER NOT NULL,
     usn INTEGER NOT NULL, tags TEXT NOT NULL, flds TEXT NOT NULL, sfld INTEGER NOT NULL,
     csum INTEGER NOT NULL, flags INTEGER NOT NULL, data TEXT NOT NULL
-  )\`);
-  db.run(\`CREATE TABLE cards (
+  )`);
+  db.run(`CREATE TABLE cards (
     id INTEGER PRIMARY KEY, nid INTEGER NOT NULL, did INTEGER NOT NULL, ord INTEGER NOT NULL,
     mod INTEGER NOT NULL, usn INTEGER NOT NULL, type INTEGER NOT NULL, queue INTEGER NOT NULL,
     due INTEGER NOT NULL, ivl INTEGER NOT NULL, factor INTEGER NOT NULL, reps INTEGER NOT NULL,
     lapses INTEGER NOT NULL, left INTEGER NOT NULL, odue INTEGER NOT NULL, odid INTEGER NOT NULL,
     flags INTEGER NOT NULL, data TEXT NOT NULL
-  )\`);
+  )`);
   const models = {
     "100": {
       id: 100, name: "Basic", type: 0, css: ".card { color: white; }",
