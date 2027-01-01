@@ -25,7 +25,8 @@ test("Achernus Browser starts without selecting a saved page and leaves the canv
 
 test("Achernus Browser uses an unboxed vertical tab list and square pin shortcuts", async () => {
   const css = await read("../src/styles/workspace-studio.css");
-  assert.match(css, /\.tw-browser-pins button \{[^}]*width: 48px;/);\n  assert.doesNotMatch(css, /\.tw-browser-quick-apps/);
+  assert.match(css, /\.tw-browser-pins button \{[^}]*width: 48px;/);
+  assert.doesNotMatch(css, /\.tw-browser-quick-apps/);
   assert.match(css, /\.tw-browser-tab-open \{[^}]*border: 0;/);
   assert.match(css, /\.tw-browser-tab\.is-active \{[^}]*box-shadow: inset 2px 0 0 var\(--tw-accent-light\);/);
   assert.match(css, /\.tw-browser-viewport\.is-empty \{ padding: 0; overflow: hidden; \}/);
