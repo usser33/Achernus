@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ObjectGraphService } from "../domain/object-graph/ObjectGraphService";
 import type { VaultGraphService, VaultGraphProgress } from "../domain/object-graph/VaultGraphService";
-import { getObjectGraphConnections, getObjectGraphLabelNodeIds, getObjectGraphTypeLabel, layoutGraphNodes } from "../domain/object-graph/object-graph.mjs";
+import { buildObjectGraphEdgePath, buildObjectGraphHullPath, buildObjectGraphLayout, getObjectGraphConnections, getObjectGraphLabelNodeIds, getObjectGraphTypeLabel } from "../domain/object-graph/object-graph.mjs";
 import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
@@ -108,10 +108,20 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
 
   const visibleNodes = filteredNodes.slice(0, settings.visibleNodeLimit);
   const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
-  const positions = useMemo(() => layoutGraphNodes(visibleNodes, 1000, 800), [visibleNodes]);
-  const visibleLabelNodeIds = useMemo(() => getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId), [visibleNodes, selectedNodeId]);
-  const positionById = useMemo(() => new Map(positions.map((point) => [point.node.id, point])), [positions]);
   const visibleEdges = (combinedSnapshot?.edges ?? []).filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
+  const graphLayout = useMemo(
+    () => buildObjectGraphLayout(visibleNodes, 1000, 800, visibleEdges),
+    [visibleNodes, visibleEdges]
+  );
+  const positions = graphLayout.positions;
+  const clusters = graphLayout.clusters;
+  const positionById = useMemo(() => new Map(positions.map((point) => [point.node.id, point])), [positions]);
+  const clusterById = useMemo(() => new Map(clusters.map((cluster) => [cluster.id, cluster])), [clusters]);
+  const clusterHullPaths = useMemo(
+    () => new Map(clusters.map((cluster) => [cluster.id, buildObjectGraphHullPath(cluster.positions, 24)])),
+    [clusters]
+  );
+  const visibleLabelNodeIds = useMemo(() => getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId), [visibleNodes, selectedNodeId]);
   const selectedNode = combinedSnapshot?.nodes.find((node) => node.id === selectedNodeId) ?? null;
   const selectedConnections = useMemo(
     () => getObjectGraphConnections(combinedSnapshot, selectedNodeId),
@@ -382,19 +392,47 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
               <svg viewBox="0 0 1000 800" role="img" aria-label={`Graph with ${visibleNodes.length} visible objects and ${visibleEdges.length} relationships`}>
                 <defs><pattern id="tw-object-graph-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" className="tw-object-graph-grid-dot" /></pattern></defs>
                 <rect width="1000" height="800" fill="url(#tw-object-graph-grid)" />
+                {clusters.map((cluster) => (
+                  <g key={cluster.id} className="tw-object-graph-cluster">
+                    <path
+                      d={clusterHullPaths.get(cluster.id) ?? ""}
+                      className="tw-object-graph-cluster-hull"
+                      style={{ fill: cluster.color, stroke: cluster.color }}
+                    />
+                    <text
+                      x={cluster.centerX}
+                      y={cluster.centerY - cluster.radius - 11}
+                      textAnchor="middle"
+                      className="tw-object-graph-cluster-label"
+                    >{cluster.name}</text>
+                  </g>
+                ))}
                 {visibleEdges.map((edge) => {
                   const from = positionById.get(edge.source);
                   const to = positionById.get(edge.target);
                   if (!from || !to) return null;
-                  return <line key={edge.id} x1={from.x} y1={from.y} x2={to.x} y2={to.y} className={`tw-object-graph-edge is-${edge.type}`} />;
+                  const isInternal = from.clusterId === to.clusterId;
+                  return (
+                    <path
+                      key={edge.id}
+                      d={buildObjectGraphEdgePath(edge, positionById, clusterById)}
+                      className={`tw-object-graph-edge is-${edge.type} ${isInternal ? "is-internal" : "is-bridge"}`}
+                    />
+                  );
                 })}
-                {positions.map(({ node, x, y }) => (
-                  <g key={node.id} className={`tw-object-graph-node is-${node.type} ${selectedNodeId === node.id ? "is-selected" : ""}`} role="button" tabIndex={0} aria-label={`${getObjectGraphTypeLabel(node.type)}: ${node.title}`} aria-pressed={selectedNodeId === node.id} onClick={() => setSelectedNodeId(node.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedNodeId(node.id); } }}>
-                    <circle cx={x} cy={y} r={selectedNodeId === node.id ? 10 : 7} style={node.color ? { fill: node.color } : undefined} />
-                    {visibleLabelNodeIds.has(node.id) && <text x={x} y={y + 23} textAnchor="middle">{node.title.length > 20 ? `${node.title.slice(0, 18)}…` : node.title}</text>}
-                    <title>{`${node.title} · ${node.subtitle} · ${node.status}`}</title>
-                  </g>
-                ))}
+                {positions.map(({ node, x, y, clusterColor, clusterName }) => {
+                  const nodeColor = node.color || clusterColor;
+                  const selected = selectedNodeId === node.id;
+                  return (
+                    <g key={node.id} className={`tw-object-graph-node is-${node.type} ${selected ? "is-selected" : ""}`} role="button" tabIndex={0} aria-label={`${getObjectGraphTypeLabel(node.type)}: ${node.title}`} aria-pressed={selected} onClick={() => setSelectedNodeId(node.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedNodeId(node.id); } }}>
+                      <circle className="tw-object-graph-node-aura" cx={x} cy={y} r={selected ? 18 : 14} style={{ fill: nodeColor }} />
+                      <circle className="tw-object-graph-node-core" cx={x} cy={y} r={selected ? 10 : 7} style={{ fill: nodeColor }} />
+                      {selected && <circle className="tw-object-graph-node-selection" cx={x} cy={y} r="14" />}
+                      {visibleLabelNodeIds.has(node.id) && <text x={x} y={y + 23} textAnchor="middle">{node.title.length > 20 ? `${node.title.slice(0, 18)}…` : node.title}</text>}
+                      <title>{`${node.title} · ${node.subtitle} · ${node.status} · ${clusterName}`}</title>
+                    </g>
+                  );
+                })}
               </svg>
             )}
           </div>
