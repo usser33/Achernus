@@ -9,6 +9,7 @@ import { findObjectGraphRelationshipPath } from "../domain/object-graph/object-g
 import { analyzeObjectGraphIntelligence } from "../domain/object-graph/object-graph-intelligence.mjs";
 import { analyzeObjectGraphImpact } from "../domain/object-graph/object-graph-impact.mjs";
 import { simulateObjectGraphScenario } from "../domain/object-graph/object-graph-scenario.mjs";
+import { buildObjectGraphDependencyFlow, buildObjectGraphStructuralHeatmap, rankObjectGraphCentrality } from "../domain/object-graph/object-graph-visual-analytics.mjs";
 import { filterObjectGraphEdges, getObjectGraphNeighborhood, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel, OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH } from "../domain/object-graph/object-graph-relationships.mjs";
 import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
 import type { ObjectGraphViewport } from "../domain/object-graph/object-graph-viewport.mjs";
@@ -85,6 +86,11 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const [scenarioEdgeId, setScenarioEdgeId] = useState<string>("");
   const [scenarioNodeId, setScenarioNodeId] = useState<string>("");
   const [scenarioRequested, setScenarioRequested] = useState(false);
+  const [visualFlowRootId, setVisualFlowRootId] = useState<string>("");
+  const [visualFlowDirection, setVisualFlowDirection] = useState<"dependents" | "prerequisites">("dependents");
+  const [visualFlowDepth, setVisualFlowDepth] = useState(4);
+  const [visualFlowRequested, setVisualFlowRequested] = useState(false);
+  const [centralitySort, setCentralitySort] = useState<"degree" | "inDegree" | "outDegree" | "componentSize" | "degreeCentrality" | "relationshipCount">("degree");
   const [reloadToken, setReloadToken] = useState(0);
   const [folderChoices, setFolderChoices] = useState<string[]>([]);
   const [folderLoading, setFolderLoading] = useState(false);
@@ -241,6 +247,45 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     ),
     [candidateVisibleNodes, candidateVisibleNodeIds, relationshipEdges]
   );
+  const visualFlowRoot = candidateVisibleNodeIds.has(visualFlowRootId)
+    ? visualFlowRootId
+    : selectedNodeId && candidateVisibleNodeIds.has(selectedNodeId)
+      ? selectedNodeId
+      : candidateVisibleNodes[0]?.id || "";
+  const visualFlowEdges = useMemo(
+    () => relationshipEdges.filter((edge) => candidateVisibleNodeIds.has(edge.source) && candidateVisibleNodeIds.has(edge.target)),
+    [relationshipEdges, candidateVisibleNodeIds]
+  );
+  const visualFlowMap = useMemo(
+    () => visualFlowRequested
+      ? buildObjectGraphDependencyFlow(candidateVisibleNodes, visualFlowEdges, visualFlowRoot, visualFlowDirection, visualFlowDepth)
+      : null,
+    [visualFlowRequested, candidateVisibleNodes, visualFlowEdges, visualFlowRoot, visualFlowDirection, visualFlowDepth]
+  );
+  const visualFlowLayout = useMemo(() => {
+    if (!visualFlowMap?.found) return null;
+    const largestLayer = Math.max(1, ...visualFlowMap.levels.map((level) => level.nodes.length));
+    const height = Math.max(230, largestLayer * 42 + 52);
+    const positions = new Map<string, { x:number; y:number }>();
+    for (const level of visualFlowMap.levels) {
+      level.nodes.forEach((item, index) => {
+        const y = level.depth === 0
+          ? (height - 30) / 2
+          : (height - largestLayer * 42) / 2 + index * 42 + 6;
+        positions.set(item.node.id, { x: 22 + level.depth * 232, y });
+      });
+    }
+    return { width: Math.max(720, (visualFlowMap.levels.length - 1) * 232 + 218), height, positions };
+  }, [visualFlowMap]);
+  const structuralHeatmap = useMemo(
+    () => buildObjectGraphStructuralHeatmap(graphIntelligence.nodeMetrics, 36),
+    [graphIntelligence.nodeMetrics]
+  );
+  const centralityRanking = useMemo(
+    () => rankObjectGraphCentrality(graphIntelligence.nodeMetrics, centralitySort, 16),
+    [graphIntelligence.nodeMetrics, centralitySort]
+  );
+  const centralityMaximum = Math.max(1, ...centralityRanking.rows.map((row) => row.value));
   const scenarioSource = candidateVisibleNodeIds.has(scenarioSourceId)
     ? scenarioSourceId
     : selectedNodeId && candidateVisibleNodeIds.has(selectedNodeId)
@@ -783,6 +828,159 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
 
 
 
+
+      <section className="tw-object-graph-visual-analytics" aria-label="Graph Visual Analytics">
+        <div className="tw-object-graph-visual-header">
+          <div><span>TOPOLOGY EXPLORATION / READ-ONLY VISUAL LAYER</span><strong>Graph Visual Analytics</strong></div>
+          <span>Filtered graph · Structural metrics only</span>
+        </div>
+        <div className="tw-object-graph-visual-grid">
+          <div className="tw-object-graph-visual-card tw-object-graph-flow-card">
+            <div className="tw-object-graph-visual-card-header">
+              <div><strong>Dependency Flow Map</strong><span>Layered propagation from a selected object</span></div>
+              <span>{visualFlowMap?.found ? `${visualFlowMap.nodes.length} objects` : "WHAT-IF / FLOW"}</span>
+            </div>
+            <div className="tw-object-graph-visual-controls">
+              <label>FOCUS OBJECT
+                <select value={visualFlowRoot} onChange={(event) => { setVisualFlowRootId(event.target.value); setVisualFlowRequested(false); }}>
+                  {candidateVisibleNodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
+                </select>
+              </label>
+              <label>FLOW DIRECTION
+                <select value={visualFlowDirection} onChange={(event) => { setVisualFlowDirection(event.target.value as "dependents" | "prerequisites"); setVisualFlowRequested(false); }}>
+                  <option value="dependents">Find dependents</option>
+                  <option value="prerequisites">Find prerequisites</option>
+                </select>
+              </label>
+              <label>DEPTH
+                <select value={visualFlowDepth} onChange={(event) => { setVisualFlowDepth(Number(event.target.value)); setVisualFlowRequested(false); }}>
+                  <option value={1}>1 hop</option><option value={2}>2 hops</option><option value={3}>3 hops</option><option value={4}>4 hops</option><option value={5}>5 hops</option>
+                </select>
+              </label>
+              <button type="button" className="tw-object-graph-secondary" disabled={!visualFlowRoot || candidateVisibleNodes.length === 0} onClick={() => setVisualFlowRequested(true)}>Build flow map</button>
+            </div>
+            {visualFlowMap && (
+              visualFlowMap.found && visualFlowLayout ? (
+                <>
+                  <div className="tw-object-graph-flow-scroll">
+                    <svg
+                      className="tw-object-graph-flow-svg"
+                      width={visualFlowLayout.width}
+                      height={visualFlowLayout.height}
+                      viewBox={`0 0 ${visualFlowLayout.width} ${visualFlowLayout.height}`}
+                      role="img"
+                      aria-label={`Dependency flow with ${visualFlowMap.nodes.length} displayed objects`}
+                    >
+                      <defs>
+                        <marker id="tw-object-graph-flow-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+                          <path d="M0,0 L6,3 L0,6 Z" className="tw-object-graph-flow-arrowhead" />
+                        </marker>
+                      </defs>
+                      {visualFlowMap.levels.map((level) => {
+                        const first = visualFlowLayout.positions.get(level.nodes[0]?.node.id);
+                        return first ? <text key={level.depth} x={first.x} y="17" className="tw-object-graph-flow-layer-label">{level.depth === 0 ? "FOCUS" : `LAYER ${level.depth}`}</text> : null;
+                      })}
+                      {visualFlowMap.links.map((link) => {
+                        const from = visualFlowLayout.positions.get(link.source);
+                        const to = visualFlowLayout.positions.get(link.target);
+                        return from && to ? (
+                          <path
+                            key={`${link.source}-${link.target}`}
+                            d={`M ${from.x + 190} ${from.y + 15} C ${from.x + 214} ${from.y + 15}, ${to.x - 24} ${to.y + 15}, ${to.x} ${to.y + 15}`}
+                            className="tw-object-graph-flow-link"
+                            markerEnd="url(#tw-object-graph-flow-arrow)"
+                          />
+                        ) : null;
+                      })}
+                      {visualFlowMap.nodes.map((item) => {
+                        const point = visualFlowLayout.positions.get(item.node.id);
+                        if (!point) return null;
+                        return (
+                          <g
+                            key={item.node.id}
+                            className={item.depth === 0 ? "tw-object-graph-flow-node is-root" : "tw-object-graph-flow-node"}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Select ${item.node.title}`}
+                            onClick={() => setSelectedNodeId(item.node.id)}
+                            onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedNodeId(item.node.id); } }}
+                          >
+                            <rect x={point.x} y={point.y} width="190" height="30" rx="6" />
+                            <text x={point.x + 9} y={point.y + 19}>{item.node.title.length > 25 ? `${item.node.title.slice(0, 24)}…` : item.node.title}</text>
+                            <title>{item.node.title}{item.edge ? ` · ${getObjectGraphRelationshipLabel(item.edge.relation)}` : " · Focus object"}</title>
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
+                  <div className="tw-object-graph-visual-footnote">
+                    {visualFlowMap.totalImpacts} reachable dependency objects · showing {visualFlowMap.nodes.length - 1}
+                    {visualFlowMap.hiddenCount > 0 ? ` · ${visualFlowMap.hiddenCount} omitted for readability` : ""}
+                    {visualFlowMap.hasMore ? " · additional branches/depth remain" : ""}
+                  </div>
+                </>
+              ) : <div className="tw-object-graph-visual-empty">No dependency flow found for this object in the current filtered graph.</div>
+            )}
+          </div>
+
+          <div className="tw-object-graph-visual-card">
+            <div className="tw-object-graph-visual-card-header">
+              <div><strong>Structural Impact Heatmap</strong><span>Relative connection concentration · not task risk</span></div>
+              <span>{structuralHeatmap.total.toLocaleString()} OBJECTS</span>
+            </div>
+            <div className="tw-object-graph-heat-legend">
+              <span>LOW</span>
+              {[0,1,2,3,4].map((level) => <i key={level} className={`is-heat-${level}`} />)}
+              <span>HIGH</span>
+            </div>
+            <div className="tw-object-graph-heat-grid">
+              {structuralHeatmap.tiles.map((tile) => (
+                <button
+                  key={tile.node.id}
+                  type="button"
+                  className={`tw-object-graph-heat-tile is-heat-${tile.level}`}
+                  onClick={() => setSelectedNodeId(tile.node.id)}
+                  title={`${tile.node.title} · ${tile.degree} links · structural score ${(tile.score * 100).toFixed(0)}%${tile.isArticulationPoint ? " · critical connector" : ""}`}
+                >
+                  <span>{tile.node.title}</span><small>{tile.degree} links{tile.isArticulationPoint ? " · connector" : ""}</small>
+                </button>
+              ))}
+              {!structuralHeatmap.tiles.length && <span className="tw-object-graph-visual-empty">No structural metrics available.</span>}
+            </div>
+            {structuralHeatmap.hiddenCount > 0 && <div className="tw-object-graph-visual-footnote">Showing the 36 highest relative structural scores; {structuralHeatmap.hiddenCount} more objects remain in the graph.</div>}
+            <div className="tw-object-graph-visual-footnote">Score combines degree, component size, relationship count and articulation status. It describes topology, not urgency, priority or real-world impact.</div>
+          </div>
+
+          <div className="tw-object-graph-visual-card tw-object-graph-centrality-card">
+            <div className="tw-object-graph-visual-card-header">
+              <div><strong>Object Centrality Explorer</strong><span>Ranked structural importance</span></div>
+              <label className="tw-object-graph-centrality-sort">RANK BY
+                <select value={centralitySort} onChange={(event) => setCentralitySort(event.target.value as typeof centralitySort)}>
+                  <option value="degree">Total degree</option>
+                  <option value="inDegree">Incoming links</option>
+                  <option value="outDegree">Outgoing links</option>
+                  <option value="componentSize">Component size</option>
+                  <option value="degreeCentrality">Degree centrality</option>
+                  <option value="relationshipCount">Relationship count</option>
+                </select>
+              </label>
+            </div>
+            <div className="tw-object-graph-centrality-list">
+              {centralityRanking.rows.map((row) => (
+                <div key={row.node.id} className="tw-object-graph-centrality-row">
+                  <span className="tw-object-graph-centrality-rank">{String(row.rank).padStart(2, "0")}</span>
+                  <button type="button" className="tw-object-graph-centrality-name" onClick={() => setSelectedNodeId(row.node.id)} title="Open object in inspector">{row.node.title}</button>
+                  <div className="tw-object-graph-centrality-track"><i style={{ width: `${Math.max(0, row.value / centralityMaximum * 100)}%` }} /></div>
+                  <strong>{centralitySort === "degreeCentrality" ? `${(row.value * 100).toFixed(1)}%` : row.value.toLocaleString()}</strong>
+                </div>
+              ))}
+              {!centralityRanking.rows.length && <span className="tw-object-graph-visual-empty">No objects to rank.</span>}
+            </div>
+            {centralityRanking.hiddenCount > 0 && <div className="tw-object-graph-visual-footnote">Showing 16 of {centralityRanking.total} objects. Rankings are descriptive, not priority assignments.</div>}
+          </div>
+        </div>
+      </section>
+
       <section className="tw-object-graph-scenario" aria-label="Graph Scenario Simulation">
         <div className="tw-object-graph-scenario-header">
           <div><span>WHAT-IF ENVIRONMENT / TEMPORARY PROJECTION</span><strong>Graph Scenario Simulation</strong></div>
@@ -863,6 +1061,31 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                   <div><span>Relationships</span><b>{scenarioResult.after.relationshipCount}</b></div>
                   <div><span>Isolated objects</span><b>{scenarioResult.after.isolatedCount}</b></div>
                 </div>
+              </div>
+              <div className="tw-object-graph-scenario-delta">
+                <div className="tw-object-graph-scenario-delta-header"><strong>Scenario Comparison View</strong><span>BEFORE / AFTER</span></div>
+                {[
+                  { label: "Relationships", before: scenarioResult.before.relationshipCount, after: scenarioResult.after.relationshipCount },
+                  { label: "Connected objects", before: scenarioResult.before.connectedNodeCount, after: scenarioResult.after.connectedNodeCount },
+                  { label: "Components", before: scenarioResult.before.componentCount, after: scenarioResult.after.componentCount },
+                  { label: "Isolated objects", before: scenarioResult.before.isolatedCount, after: scenarioResult.after.isolatedCount },
+                  { label: "Critical connectors", before: scenarioResult.before.articulationCount, after: scenarioResult.after.articulationCount },
+                  { label: "Network density", before: scenarioResult.before.density * 100, after: scenarioResult.after.density * 100, suffix: "%" }
+                ].map((metric) => {
+                  const maximum = Math.max(1, metric.before, metric.after);
+                  const change = metric.after - metric.before;
+                  const display = (value: number) => `${metric.suffix === "%" ? value.toFixed(1) : value.toLocaleString()}${metric.suffix ?? ""}`;
+                  return (
+                    <div key={metric.label} className="tw-object-graph-scenario-delta-row">
+                      <div><span>{metric.label}</span><small>{display(metric.before)} → {display(metric.after)} <b className={change > 0 ? "is-up" : change < 0 ? "is-down" : ""}>{change > 0 ? "+" : ""}{metric.suffix === "%" ? change.toFixed(1) : change.toLocaleString()}{metric.suffix ?? ""}</b></small></div>
+                      <div className="tw-object-graph-scenario-delta-bars">
+                        <i className="is-before" style={{ width: `${Math.max(0, metric.before / maximum * 100)}%` }} />
+                        <i className="is-after" style={{ width: `${Math.max(0, metric.after / maximum * 100)}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="tw-object-graph-scenario-delta-legend"><span><i className="is-before" /> Before</span><span><i className="is-after" /> After</span></div>
               </div>
               <div className="tw-object-graph-scenario-changes">
                 <div className="tw-object-graph-scenario-change-list">
