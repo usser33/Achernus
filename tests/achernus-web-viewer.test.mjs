@@ -38,7 +38,8 @@ test("Achernus Browser opens web pages as separate session tabs alongside intern
   assert.match(app, /webTabs\.map\(\(tab\)/);
   assert.match(app, /const selectedWebTab = webTabs\.find/);
   assert.ok(app.includes('setSelectedId("");'));
-  assert.match(app, /closeWebTab\(tab\.id\)/);
+  assert.match(app, /else closeWebTab\(target\.id\)/);
+  assert.match(app, /const closeWebTab = \(id: string\) =>/);
   assert.match(app, /normalizeAchernusWebUrl\(value\)/);
   assert.match(app, /disabled=\{!selectedWebTab && historyIndex <= 0\}/);
   assert.match(app, /disabled=\{!selectedWebTab && \(historyIndex < 0 \|\| historyIndex >= historyIds\.length - 1\)\}/);
@@ -80,7 +81,8 @@ test("Achernus Browser phase 2 persists web tabs, loads metadata, and exposes br
   assert.match(app, /addAchernusWebHistory\(current, nextTab, Date\.now\(\)\)/);
   assert.match(app, /browserPanel === "history"/);
   assert.match(app, /openBrowserPanel\("history"\)/);
-  assert.match(app, /closeWebTab\(tab\.id\)/);
+  assert.match(app, /else closeWebTab\(target\.id\)/);
+  assert.match(app, /const closeWebTab = \(id: string\) =>/);
   assert.match(session, /export function parseAchernusWebMetadata/);
   assert.match(session, /export function restoreAchernusWebTabs/);
   assert.match(session, /export function restoreAchernusWebHistory/);
