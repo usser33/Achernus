@@ -134,12 +134,6 @@ function isBrowserWebAddress(value: string): boolean {
   return /^(?:https?:\/\/|[a-z][a-z\d+.-]*:|(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:[:/?#]|$))/i.test(rawAddress);
 }
 
-const BROWSER_QUICK_LINKS = [
-  { id: "mail", name: "Gmail", url: "https://mail.google.com/", glyph: "M" },
-  { id: "x", name: "X", url: "https://x.com/home", glyph: "𝕏" },
-  { id: "youtube", name: "YouTube", url: "https://www.youtube.com/", glyph: "▶" }
-] as const;
-
 const BROWSER_PLUGIN_CONCEPTS = [
   { id: "tab-constellations", name: "Tab Constellations", category: "NAVIGATION", glyph: "✣", description: "A concept for grouping related custom pages into visual constellations." },
   { id: "nebula-search", name: "Nebula Search", category: "DISCOVERY", glyph: "⌕", description: "A concept for a command-first search surface across pages, widgets and workspace objects." },
@@ -842,9 +836,6 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       </header>
       <aside className="tw-browser-rail">
         
-        <div className="tw-browser-quick-apps" aria-label="Quick apps">
-          {BROWSER_QUICK_LINKS.map((item) => <button type="button" key={item.id} className={"tw-browser-quick-app is-" + item.id} onClick={() => openWebAddress(item.url)} title={item.name} aria-label={"Open " + item.name}><span>{item.glyph}</span></button>)}
-        </div>
         <div className="tw-browser-rail-brand">
           <span className="tw-browser-mark">▤</span>
           <div><strong>Achernus</strong><small>LOCAL WORKSPACE</small></div>
