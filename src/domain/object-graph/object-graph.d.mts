@@ -32,9 +32,9 @@ export interface ObjectGraphPosition {
   node: ObjectGraphNode;
   x: number;
   y: number;
-  clusterId: string;
-  clusterName: string;
-  clusterColor: string;
+  clusterId?: string;
+  clusterName?: string;
+  clusterColor?: string;
 }
 export interface ObjectGraphCluster {
   id: string;
@@ -62,6 +62,7 @@ export function buildObjectGraphClusters(nodes: ObjectGraphNode[], edges: Object
 export function buildObjectGraphLayout(nodes: ObjectGraphNode[], width?: number, height?: number, edges?: ObjectGraphEdge[]): ObjectGraphLayout;
 export function buildObjectGraphHullPath(points: ObjectGraphPosition[], padding?: number): string;
 export function buildObjectGraphEdgePath(edge: ObjectGraphEdge, positionById: Map<string, ObjectGraphPosition>, clusterById: Map<string, ObjectGraphLayoutCluster>): string;
+export function layoutClassicGraphNodes(nodes: ObjectGraphNode[], width?: number, height?: number): ObjectGraphPosition[];
 export function layoutGraphNodes(nodes: ObjectGraphNode[], width?: number, height?: number, edges?: ObjectGraphEdge[]): ObjectGraphPosition[];
 export function getObjectGraphLabelNodeIds(nodes: ObjectGraphNode[], selectedNodeId?: string | null): Set<string>;
 export function getObjectGraphConnections(snapshot: ObjectGraphSnapshot | null | undefined, nodeId: string | null | undefined): ObjectGraphConnection[];
