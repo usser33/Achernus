@@ -233,7 +233,11 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     ),
     [candidateVisibleNodes, candidateVisibleNodeIds, relationshipEdges]
   );
-  const impactRoot = impactRootId || selectedNodeId || candidateVisibleNodes[0]?.id || "";
+  const impactRoot = candidateVisibleNodeIds.has(impactRootId)
+    ? impactRootId
+    : selectedNodeId && candidateVisibleNodeIds.has(selectedNodeId)
+      ? selectedNodeId
+      : candidateVisibleNodes[0]?.id || "";
   const impactAnalysis = useMemo(
     () => impactRequested
       ? analyzeObjectGraphImpact(
@@ -773,7 +777,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
             </div>
             <div className="tw-object-graph-impact-columns">
               <div className="tw-object-graph-impact-card">
-                <strong>Direct {impactFlow}</strong>
+                <strong>{impactFlow === "dependents" ? "Direct dependents" : "Direct prerequisites"}</strong>
                 <div className="tw-object-graph-impact-list">
                   {impactAnalysis.direct.length ? impactAnalysis.direct.map((item) => (
                     <button key={item.node.id} type="button" className="tw-object-graph-impact-item" onClick={() => setSelectedNodeId(item.node.id)} title={`Connected through ${item.edge.relation}`}>
@@ -783,7 +787,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                 </div>
               </div>
               <div className="tw-object-graph-impact-card">
-                <strong>Indirect {impactFlow}</strong>
+                <strong>{impactFlow === "dependents" ? "Indirect dependents" : "Indirect prerequisites"}</strong>
                 <div className="tw-object-graph-impact-list">
                   {impactAnalysis.indirect.length ? impactAnalysis.indirect.map((item) => (
                     <button key={item.node.id} type="button" className="tw-object-graph-impact-item" onClick={() => setSelectedNodeId(item.node.id)} title={`Reached through ${item.viaNodeId} at depth ${item.depth}`}>
