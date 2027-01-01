@@ -616,6 +616,8 @@ export interface ReviewCard {
   sourcePath: string | null;
   projectId: string | null;
   tags: string[];
+  /** User-defined competency axis used by the FSRS-aware Skill Radar. */
+  skillArea?: string | null;
   /** Stable importer key (Anki GUID + card ordinal) for safe re-imports. */
   sourceKey?: string;
   sourceDeckId?: string;
