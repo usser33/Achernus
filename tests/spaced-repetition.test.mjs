@@ -1,62 +1,116 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildReviewQueue, formatReviewInterval, scheduleReviewCard } from "../src/domain/review/spaced-repetition.mjs";
+import {
+  buildReviewQueue,
+  createFsrsState,
+  getMemoryStats,
+  getSchedulingPreview,
+  migrateLegacyReviewCard,
+  scheduleReview,
+  scheduleReviewCard
+} from "../src/domain/review/spaced-repetition.mjs";
 
 const DAY = 86_400_000;
+const NOW = 1_700_000_000_000;
 const base = {
   id: "card-1", title: "Test", prompt: "Question", answer: "Answer",
-  sourcePath: null, projectId: null, tags: [], state: "new", dueAt: 1_700_000_000_000,
+  sourcePath: null, projectId: null, tags: [], state: "new", dueAt: NOW,
   intervalDays: 0, easeFactor: 2.5, repetitions: 0, lapses: 0,
-  lastReviewedAt: null, createdAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000
+  lastReviewedAt: null, createdAt: NOW, updatedAt: NOW
 };
 
-test("Again returns a card to learning after a short step", () => {
-  const now = 1_700_000_000_000;
-  const next = scheduleReviewCard(base, "again", now);
-  assert.equal(next.state, "learning");
-  assert.equal(next.dueAt, now + 10 * 60_000);
-  assert.equal(next.repetitions, 0);
-  assert.equal(next.lapses, 1);
+test("new cards begin with a persisted FSRS-6 memory state", () => {
+  const state = createFsrsState(NOW);
+  assert.equal(state.model, "FSRS-6");
+  assert.equal(state.state, 0);
+  assert.equal(state.stability, 0);
+  assert.equal(state.lastReviewedAt, null);
 });
 
-test("Good graduates a new card to a one-day interval", () => {
-  const now = 1_700_000_000_000;
-  const next = scheduleReviewCard(base, "good", now);
-  assert.equal(next.state, "review");
-  assert.equal(next.intervalDays, 1);
-  assert.equal(next.dueAt, now + DAY);
-  assert.equal(next.repetitions, 1);
+test("FSRS schedules all four grades and persists DSR memory state", () => {
+  const card = { ...base, fsrs: createFsrsState(NOW) };
+  const results = ["again", "hard", "good", "easy"].map((rating) => scheduleReview(card, rating, NOW));
+  for (const result of results) {
+    assert.ok(result.card.fsrs.stability >= 0);
+    assert.ok(result.card.fsrs.difficulty >= 0);
+    assert.equal(result.card.fsrs.model, "FSRS-6");
+    assert.equal(result.card.lastReviewedAt, NOW);
+    assert.equal(result.fsrsLog.model, "FSRS-6");
+    assert.ok(result.card.dueAt > NOW);
+  }
+  assert.equal(results[0].card.state, "learning");
+  assert.equal(results[1].card.state, "learning");
+  assert.equal(results[2].card.state, "learning");
+  assert.equal(results[3].card.state, "review");
 });
 
-test("Easy starts with a longer interval and increases ease", () => {
-  const next = scheduleReviewCard(base, "easy", 1_700_000_000_000);
-  assert.equal(next.intervalDays, 4);
-  assert.ok(next.easeFactor > base.easeFactor);
+test("memory stability and difficulty evolve after repeated FSRS reviews", () => {
+  let card = { ...base, fsrs: createFsrsState(NOW) };
+  ["good", "good", "easy"].forEach((rating, index) => {
+    card = scheduleReviewCard(card, rating, NOW + index * DAY);
+  });
+  assert.ok(card.fsrs.stability > 0);
+  assert.ok(card.fsrs.difficulty > 0);
+  assert.equal(card.repetitions, 3);
+  assert.equal(card.state, "review");
 });
 
-test("Hard lowers ease and uses a modest first interval", () => {
-  const next = scheduleReviewCard(base, "hard", 1_700_000_000_000);
-  assert.equal(next.intervalDays, 1);
-  assert.ok(next.easeFactor < base.easeFactor);
-});
-
-test("Review queue orders learning, due cards, then limited new cards", () => {
-  const now = 1_700_000_000_000;
-  const cards = [
-    { ...base, id: "new-a", createdAt: 1 },
-    { ...base, id: "new-b", createdAt: 2 },
-    { ...base, id: "due", state: "review", dueAt: now - 100, createdAt: 3 },
-    { ...base, id: "learning", state: "learning", dueAt: now - 200, createdAt: 4 },
-    { ...base, id: "future", state: "review", dueAt: now + DAY, createdAt: 5 },
-    { ...base, id: "suspended", state: "suspended", dueAt: now - DAY, createdAt: 6 }
+test("migration replays real rating history while preserving the previous due date", () => {
+  const dueAt = NOW + 5 * DAY;
+  const legacy = { ...base, state: "review", dueAt, intervalDays: 5, repetitions: 2, lastReviewedAt: NOW };
+  const logs = [
+    { id: "l2", cardId: legacy.id, rating: "good", reviewedAt: NOW },
+    { id: "l1", cardId: legacy.id, rating: "again", reviewedAt: NOW - DAY }
   ];
-  assert.deepEqual(buildReviewQueue(cards, now, 1).map((card) => card.id), ["learning", "due", "new-a"]);
+  const migrated = migrateLegacyReviewCard(legacy, logs);
+  assert.equal(migrated.card.fsrs.migration, "replayed");
+  assert.equal(migrated.card.dueAt, dueAt);
+  assert.equal(migrated.card.state, "review");
+  assert.equal(migrated.card.lastReviewedAt, NOW);
+  assert.ok(migrated.card.fsrs.stability > 0);
+  assert.equal(migrated.card.fsrs.model, "FSRS-6");
 });
 
-test("formatReviewInterval gives concise time labels", () => {
-  assert.equal(formatReviewInterval(0, "learning"), "10 min");
-  assert.equal(formatReviewInterval(1, "review"), "1 d");
-  assert.equal(formatReviewInterval(60, "review"), "2.0 mo");
+test("migration estimates DSR for legacy cards whose review logs are unavailable", () => {
+  const dueAt = NOW + 12 * DAY;
+  const legacy = {
+    ...base, state: "review", dueAt, intervalDays: 12,
+    easeFactor: 2.8, repetitions: 4, lapses: 1, lastReviewedAt: NOW - 2 * DAY
+  };
+  const migrated = migrateLegacyReviewCard(legacy, []);
+  assert.equal(migrated.card.fsrs.migration, "estimated");
+  assert.equal(migrated.card.dueAt, dueAt);
+  assert.equal(migrated.card.fsrs.scheduledDays, 12);
+  assert.ok(migrated.card.fsrs.stability > 0);
+  assert.ok(migrated.card.fsrs.difficulty >= 1 && migrated.card.fsrs.difficulty <= 10);
 });
 
+test("scheduling previews are calculated by FSRS and expose four grades", () => {
+  const card = { ...base, fsrs: createFsrsState(NOW) };
+  const preview = getSchedulingPreview(card, NOW);
+  assert.deepEqual(Object.keys(preview), ["again", "hard", "good", "easy"]);
+  for (const key of ["again", "hard", "good", "easy"]) assert.ok(preview[key].length > 0);
+});
 
+test("retrievability comes from FSRS and remains within probability bounds", () => {
+  const card = scheduleReviewCard({ ...base, fsrs: createFsrsState(NOW) }, "good", NOW);
+  const stats = getMemoryStats(card, NOW + DAY);
+  assert.equal(stats.model, "FSRS-6");
+  assert.ok(stats.retrievability >= 0 && stats.retrievability <= 1);
+  assert.ok(stats.stability > 0);
+});
+
+test("review queue orders due learning, due review, then limited new cards", () => {
+  const fresh = { ...base, id: "fresh", createdAt: NOW + 1, fsrs: createFsrsState(NOW) };
+  const oldFresh = { ...base, id: "oldFresh", createdAt: NOW, fsrs: createFsrsState(NOW) };
+  const learning = scheduleReviewCard({ ...base, fsrs: createFsrsState(NOW) }, "again", NOW);
+  const due = { ...scheduleReviewCard({ ...base, fsrs: createFsrsState(NOW) }, "good", NOW), dueAt: NOW - 1 };
+  const queue = buildReviewQueue([
+    fresh, oldFresh,
+    { ...learning, id: "learning", dueAt: NOW - 1 },
+    { ...due, id: "due", state: "review" },
+    { ...due, id: "future", dueAt: NOW + DAY },
+    { ...due, id: "suspended", dueAt: NOW - DAY, state: "suspended" }
+  ], NOW, 1);
+  assert.deepEqual(queue.map((card) => card.id), ["learning", "due", "oldFresh"]);
+});
