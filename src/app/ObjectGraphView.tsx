@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ObjectGraphService } from "../domain/object-graph/ObjectGraphService";
 import type { VaultGraphService, VaultGraphProgress } from "../domain/object-graph/VaultGraphService";
-import { getObjectGraphTypeLabel, layoutGraphNodes } from "../domain/object-graph/object-graph.mjs";
+import { getObjectGraphConnections, getObjectGraphTypeLabel, layoutGraphNodes } from "../domain/object-graph/object-graph.mjs";
 import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
@@ -106,6 +106,10 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const positionById = useMemo(() => new Map(positions.map((point) => [point.node.id, point])), [positions]);
   const visibleEdges = (combinedSnapshot?.edges ?? []).filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
   const selectedNode = combinedSnapshot?.nodes.find((node) => node.id === selectedNodeId) ?? null;
+  const selectedConnections = useMemo(
+    () => getObjectGraphConnections(combinedSnapshot, selectedNodeId),
+    [combinedSnapshot, selectedNodeId]
+  );
   const visibleFolders = folderChoices.filter((folder) => folder.toLocaleLowerCase().includes(folderSearch.trim().toLocaleLowerCase()));
   const vaultScopeLabel = settings.vaultScope === "vault"
     ? "Entire Vault"
@@ -397,6 +401,20 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                 <div className="tw-object-graph-inspector-row"><span>STATUS</span><strong>{selectedNode.status || "—"}</strong></div>
                 <div className="tw-object-graph-inspector-row"><span>RECORD / PATH</span><code>{selectedNode.recordId}</code></div>
                 <div className="tw-object-graph-inspector-row"><span>NAMESPACE</span><code>{selectedNode.id.split(":").slice(0, 2).join(":")}</code></div>
+                <section className="tw-object-graph-connections" aria-label="Connected objects">
+                  <div className="tw-object-graph-connections-heading"><span>CONNECTED OBJECTS</span><strong>{selectedConnections.length}</strong></div>
+                  {selectedConnections.length ? (
+                    <div className="tw-object-graph-connections-list">
+                      {selectedConnections.map(({ edge, node, direction }) => (
+                        <button type="button" className="tw-object-graph-connection" key={edge.id} onClick={() => setSelectedNodeId(node.id)}>
+                          <i className={`is-${node.type}`} aria-hidden="true" />
+                          <span><strong>{node.title}</strong><small>{direction.toUpperCase()} · {edge.relation.replace(/-/g, " ")}</small></span>
+                          <b aria-hidden="true">↗</b>
+                        </button>
+                      ))}
+                    </div>
+                  ) : <p className="tw-object-graph-connections-empty">No connected objects in the current projection.</p>}
+                </section>
                 <button type="button" className="tw-object-graph-secondary tw-object-graph-open-source" onClick={() => onOpenNode(selectedNode)}>Open source object <span aria-hidden="true">↗</span></button>
               </>
             ) : <div className="tw-object-graph-inspector-empty">Select a node to inspect its source object.</div>}
