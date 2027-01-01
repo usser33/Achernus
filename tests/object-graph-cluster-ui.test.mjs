@@ -48,6 +48,8 @@ test("Qubit Graph pans, zooms, fits and recenters both layout modes", () => {
   assert.match(view, /onPointerUp=\{finishCanvasPan\}/);
   assert.match(view, /setPointerCapture\(event\.pointerId\)/);
   assert.match(view, /releasePointerCapture\(event\.pointerId\)/);
+  assert.match(view, /getScreenCTM\(\)/);
+  assert.match(view, /createSVGPoint\(\)/);
   assert.match(view, /target\?\.closest\("\.tw-object-graph-node"\)/);
   assert.match(view, /fitGraphViewport\(positions\)/);
   assert.match(view, /centerGraphViewport\(positions\)/);
