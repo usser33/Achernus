@@ -4,7 +4,7 @@ The dashboard adds a local historical layer on top of Graph Statistics. It keeps
 
 ## Snapshot capture
 - Snapshots are user-initiated. Nothing is captured automatically.
-- Each capture records a timestamp, a scope description, aggregate metrics and category distributions.
+- Each capture records a timestamp, a scope description, aggregate metrics and category distributions as a summary-only record.
 - It stores no object names, IDs, task data, relationship IDs, Markdown content or source records.
 - History is saved in local plugin data managed by Obsidian on the current installation, separate from Native persistence and Vault files.
 - The history is bounded to 120 captures; the oldest capture is removed when the limit is exceeded.
