@@ -5,6 +5,7 @@ import { buildObjectGraphEdgePath, buildObjectGraphHullPath, buildObjectGraphLay
 import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
+import { findObjectGraphRelationshipPath } from "../domain/object-graph/object-graph-pathfinding.mjs";
 import { filterObjectGraphEdges, getObjectGraphNeighborhood, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel, OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH } from "../domain/object-graph/object-graph-relationships.mjs";
 import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
 import type { ObjectGraphViewport } from "../domain/object-graph/object-graph-viewport.mjs";
@@ -66,6 +67,10 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const [explorationMode, setExplorationMode] = useState<"all" | "focus">("all");
   const [neighborhoodDepth, setNeighborhoodDepth] = useState(1);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [pathStartId, setPathStartId] = useState<string>("");
+  const [pathEndId, setPathEndId] = useState<string>("");
+  const [pathDirection, setPathDirection] = useState<"directed" | "both">("directed");
+  const [pathRequested, setPathRequested] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [folderChoices, setFolderChoices] = useState<string[]>([]);
   const [folderLoading, setFolderLoading] = useState(false);
@@ -215,6 +220,14 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   );
   const visibleLabelNodeIds = useMemo(() => getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId), [visibleNodes, selectedNodeId]);
   const selectedNode = combinedSnapshot?.nodes.find((node) => node.id === selectedNodeId) ?? null;
+  const pathStart = pathStartId || selectedNodeId || candidateVisibleNodes[0]?.id || "";
+  const pathEnd = pathEndId || candidateVisibleNodes.find((node) => node.id !== pathStart)?.id || pathStart;
+  const relationshipPath = useMemo(
+    () => pathRequested
+      ? findObjectGraphRelationshipPath(candidateVisibleNodes, relationshipEdges, pathStart, pathEnd, pathDirection)
+      : null,
+    [pathRequested, candidateVisibleNodes, relationshipEdges, pathStart, pathEnd, pathDirection]
+  );
   useEffect(() => {
     if (explorationMode === "focus" && !canFocusSelection) setExplorationMode("all");
   }, [explorationMode, canFocusSelection]);
@@ -638,6 +651,52 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
             <span className="tw-object-graph-neighborhood-depth">{candidateVisibleNodes.length.toLocaleString()} objects available</span>
           )}
         </div>
+      </section>
+
+
+      <section className="tw-object-graph-pathfinding" aria-label="Relationship pathfinding">
+        <div className="tw-object-graph-pathfinding-header">
+          <div><span>ROUTE ANALYSIS / SHORTEST CONNECTION</span><strong>Relationship Pathfinding</strong></div>
+          <span>{relationshipPath?.found ? `${relationshipPath.distance} HOPS` : "OBJECT TO OBJECT"}</span>
+        </div>
+        <div className="tw-object-graph-pathfinding-controls">
+          <label>START OBJECT
+            <select value={pathStart} onChange={(event) => { setPathStartId(event.target.value); setPathRequested(false); }}>
+              {candidateVisibleNodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
+            </select>
+          </label>
+          <label>DESTINATION
+            <select value={pathEnd} onChange={(event) => { setPathEndId(event.target.value); setPathRequested(false); }}>
+              {candidateVisibleNodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
+            </select>
+          </label>
+          <label>TRAVERSAL
+            <select value={pathDirection} onChange={(event) => { setPathDirection(event.target.value as "directed" | "both"); setPathRequested(false); }}>
+              <option value="directed">Directed</option>
+              <option value="both">Bidirectional</option>
+            </select>
+          </label>
+          <button type="button" className="tw-object-graph-secondary" disabled={candidateVisibleNodes.length < 1} onClick={() => setPathRequested(true)}>Find path</button>
+        </div>
+        {relationshipPath && (
+          <div className="tw-object-graph-pathfinding-result" aria-live="polite">
+            {relationshipPath.found ? (
+              <>
+                <div className="tw-object-graph-pathfinding-chain">
+                  {relationshipPath.nodes.map((node, index) => (
+                    <React.Fragment key={node.id}>
+                      {index > 0 && <span className="tw-object-graph-pathfinding-arrow">→</span>}
+                      <button type="button" className="tw-object-graph-pathfinding-node" onClick={() => setSelectedNodeId(node.id)}>{node.title}</button>
+                    </React.Fragment>
+                  ))}
+                </div>
+                <div className="tw-object-graph-pathfinding-detail">
+                  {relationshipPath.edges.map((edge, index) => `${relationshipPath.nodes[index]?.title} —${getObjectGraphRelationshipLabel(edge.relation)}→ ${relationshipPath.nodes[index + 1]?.title}`).join(" · ")}
+                </div>
+              </>
+            ) : <div className="tw-object-graph-pathfinding-detail">No connection found in the current filtered graph. Try bidirectional traversal or adjust relationship filters.</div>}
+          </div>
+        )}
       </section>
 
       <div className="tw-object-graph-metrics">
