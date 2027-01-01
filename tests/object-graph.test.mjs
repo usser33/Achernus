@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildNativeObjectGraph, getObjectGraphConnections, layoutGraphNodes, getObjectGraphTypeLabel } from "../src/domain/object-graph/object-graph.mjs";
+import { buildNativeObjectGraph, getObjectGraphConnections, getObjectGraphLabelNodeIds, layoutGraphNodes, getObjectGraphTypeLabel } from "../src/domain/object-graph/object-graph.mjs";
 import { DEFAULT_OBJECT_GRAPH_SETTINGS, normalizeObjectGraphSettings } from "../src/domain/object-graph/object-graph-settings.mjs";
 
 test("Qubit Graph settings default to disabled and normalize invalid values", () => {
@@ -108,6 +108,18 @@ test("connection inspector returns incoming and outgoing neighbors in stable ord
   ]);
   assert.deepEqual(getObjectGraphConnections(graph, "missing"), []);
   assert.deepEqual(getObjectGraphConnections(null, "achernus:task:t1"), []);
+});
+
+test("dense graph labels thin crowded categories but keep selected and sparse nodes", () => {
+  const tasks = Array.from({ length: 20 }, (_, index) => ({ id: `t${index}`, title: `Task ${index}`, archivedAt: null }));
+  const projects = Array.from({ length: 3 }, (_, index) => ({ id: `p${index}`, name: `Project ${index}`, archivedAt: null }));
+  const graph = buildNativeObjectGraph({ tasks, projects });
+  const labels = getObjectGraphLabelNodeIds(graph.nodes, "achernus:task:t19");
+  assert.ok(labels.has("achernus:task:t0"));
+  assert.ok(labels.has("achernus:task:t19"));
+  assert.equal([...labels].filter((id) => id.startsWith("achernus:task:")).length, 8);
+  assert.equal([...labels].filter((id) => id.startsWith("achernus:project:")).length, 3);
+  assert.deepEqual(getObjectGraphLabelNodeIds([], "missing"), new Set());
 });
 
 test("layout is deterministic and labels cover native object types", () => {
