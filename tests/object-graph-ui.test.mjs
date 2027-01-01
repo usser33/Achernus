@@ -76,7 +76,9 @@ test("Vault Graph needs its own explicit scope, enable action and manual scan", 
 });
 
 test("Qubit Graph does not fall through to the reserved-module placeholder", () => {
-  const placeholderGuard = app.match(/!\\s*\\(\\s*\\[([\\s\\S]*?)\\]\\s+as ModuleId\\[\\]\\)\\.includes\\(activeModule\\)/);
-  assert.ok(placeholderGuard, "The module placeholder guard should remain explicit.");
-  assert.match(placeholderGuard[1], /"object-graph"/);
+  const placeholderGuardStart = app.indexOf("!( [");
+  assert.notEqual(placeholderGuardStart, -1, "The module placeholder guard should remain explicit.");
+  const placeholderGuardEnd = app.indexOf("&& <ModulePlaceholder", placeholderGuardStart);
+  assert.ok(placeholderGuardEnd > placeholderGuardStart, "The fallback placeholder should follow its module guard.");
+  assert.ok(app.slice(placeholderGuardStart, placeholderGuardEnd).includes('"object-graph"'));
 });
