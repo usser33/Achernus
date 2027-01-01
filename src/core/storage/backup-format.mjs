@@ -96,6 +96,24 @@ export function parseBackup(raw, defaults = {}) {
     if (invalid) throw new Error(`The backup contains an invalid record in "${collection}".`);
   }
 
+  if (snapshot.schemaVersion >= 10) {
+    const states = new Set(['new', 'learning', 'review', 'suspended']);
+    const ratings = new Set(['again', 'hard', 'good', 'easy']);
+    const invalidCard = snapshot.reviewCards.some((card) =>
+      !states.has(card.state)
+      || !(card.sourcePath === null || typeof card.sourcePath === 'string')
+      || !(card.projectId === null || typeof card.projectId === 'string')
+      || !Array.isArray(card.tags) || card.tags.some((tag) => typeof tag !== 'string')
+      || !['dueAt', 'intervalDays', 'easeFactor', 'repetitions', 'lapses', 'createdAt', 'updatedAt'].every((key) => Number.isFinite(card[key]))
+      || !(card.lastReviewedAt === null || Number.isFinite(card.lastReviewedAt))
+    );
+    const invalidLog = snapshot.reviewLogs.some((log) =>
+      !ratings.has(log.rating) || !states.has(log.previousState) || !states.has(log.nextState)
+      || !['reviewedAt', 'previousDueAt', 'nextDueAt', 'intervalDays'].every((key) => Number.isFinite(log[key]))
+    );
+    if (invalidCard || invalidLog) throw new Error('The backup contains an invalid Review record.');
+  }
+
   return {
     ...snapshot,
     schemaVersion: snapshot.schemaVersion >= 10 ? 10 : snapshot.schemaVersion === 9 ? 9 : 8,
