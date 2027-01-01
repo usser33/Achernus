@@ -1686,7 +1686,8 @@ function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorit
 
   if (widget.type === "upcoming") {
     const edge = new Date(todayStart); edge.setDate(edge.getDate() + 8);
-    const rows = tasks.filter((task) => task.archivedAt === null && !isCompleted(task) && task.dueAt !== null && task.dueAt < edge.getTime()).sort((a, b) => a.dueAt! - b.dueAt!).slice(0, config.limit);
+    const upcomingSource = pageProject ? projectTasks : tasks;
+    const rows = upcomingSource.filter((task) => task.archivedAt === null && !isCompleted(task) && task.dueAt !== null && task.dueAt < edge.getTime()).sort((a, b) => a.dueAt! - b.dueAt!).slice(0, config.limit);
     return rows.length ? <div className="tw-studio-task-list">{rows.map((task) => <button key={task.id} onClick={() => onSelectTask(task.id)}><span className={`tw-studio-date-chip ${task.dueAt! < todayStart.getTime() ? "is-overdue" : ""}`}>{formatDay(task.dueAt!)}</span><span><strong>{task.issueKey && <small className="tw-task-issue-key">{task.issueKey}</small>}{task.title}</strong><small>{task.projectId ? projects.find((project) => project.id === task.projectId)?.name ?? "Project" : "Personal task"}</small></span><time>{task.dueAt! < todayStart.getTime() ? "Overdue" : formatShortDate(task.dueAt!)}</time></button>)}</div> : <WidgetEmpty text="Nothing scheduled for the next seven days."/>;
   }
 
