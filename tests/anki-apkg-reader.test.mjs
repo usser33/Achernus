@@ -83,7 +83,7 @@ test("reads decks that deliberately omit media", async () => {
 });
 
 test("rejects non-ZIP input and unsafe archive entry paths", async () => {
-  await assert.rejects(() => readAnkiApkgData(new Uint8Array([1, 2, 3])), /valid \\.apkg ZIP/);
+  await assert.rejects(() => readAnkiApkgData(new Uint8Array([1, 2, 3])), (error) => error instanceof Error && error.message.includes("valid .apkg ZIP"));
   const evil = zipSync({
     "collection.anki2": new Uint8Array(16),
     "../escape.txt": strToU8("bad")
