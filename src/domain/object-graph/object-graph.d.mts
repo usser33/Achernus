@@ -28,10 +28,12 @@ export interface ObjectGraphSnapshot {
   edges: ObjectGraphEdge[];
   counts: { nodes: number; edges: number; byType: Record<string, number> };
 }
-export interface ObjectGraphPosition {
+export interface ObjectGraphClassicPosition {
   node: ObjectGraphNode;
   x: number;
   y: number;
+}
+export interface ObjectGraphPosition extends ObjectGraphClassicPosition {
   clusterId: string;
   clusterName: string;
   clusterColor: string;
@@ -62,7 +64,7 @@ export function buildObjectGraphClusters(nodes: ObjectGraphNode[], edges: Object
 export function buildObjectGraphLayout(nodes: ObjectGraphNode[], width?: number, height?: number, edges?: ObjectGraphEdge[]): ObjectGraphLayout;
 export function buildObjectGraphHullPath(points: ObjectGraphPosition[], padding?: number): string;
 export function buildObjectGraphEdgePath(edge: ObjectGraphEdge, positionById: Map<string, ObjectGraphPosition>, clusterById: Map<string, ObjectGraphLayoutCluster>): string;
-export function layoutGraphNodes(nodes: ObjectGraphNode[], width?: number, height?: number, edges?: ObjectGraphEdge[]): ObjectGraphPosition[];
+export function layoutGraphNodes(nodes: ObjectGraphNode[], width?: number, height?: number): ObjectGraphClassicPosition[];
 export function getObjectGraphLabelNodeIds(nodes: ObjectGraphNode[], selectedNodeId?: string | null): Set<string>;
 export function getObjectGraphConnections(snapshot: ObjectGraphSnapshot | null | undefined, nodeId: string | null | undefined): ObjectGraphConnection[];
 export function getObjectGraphTypeLabel(type: ObjectGraphNodeType): string;
