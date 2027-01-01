@@ -510,6 +510,42 @@ export interface HabitScheduleRevision { id: string; habitId: string; effectiveF
 export interface HabitEntry { id: string; habitId: string; localDate: string; trackingRevisionId: string; recordedAt: number; value: number | null; unitSnapshot: string | null; note: string; source: "manual" | "timer" | "task"; sourceId: string | null; createdAt: number; updatedAt: number; }
 export interface HabitException { id: string; habitId: string; startDate: string; endDate: string; kind: "rest" | "excused" | "skipped"; note: string; createdAt: number; }
 
+export type ReviewCardState = "new" | "learning" | "review" | "suspended";
+export type ReviewRating = "again" | "hard" | "good" | "easy";
+
+/** A local-first flashcard linked to an optional Vault note and project. */
+export interface ReviewCard {
+  id: string;
+  title: string;
+  prompt: string;
+  answer: string;
+  sourcePath: string | null;
+  projectId: string | null;
+  tags: string[];
+  state: ReviewCardState;
+  dueAt: number;
+  intervalDays: number;
+  easeFactor: number;
+  repetitions: number;
+  lapses: number;
+  lastReviewedAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Immutable scheduling history for one review response. */
+export interface ReviewLog {
+  id: string;
+  cardId: string;
+  rating: ReviewRating;
+  reviewedAt: number;
+  previousState: ReviewCardState;
+  nextState: ReviewCardState;
+  previousDueAt: number;
+  nextDueAt: number;
+  intervalDays: number;
+}
+
 export interface WorkspaceSnapshot {
   schemaVersion: number;
   exportedAt: number;
@@ -551,6 +587,9 @@ export interface WorkspaceSnapshot {
   habitScheduleRevisions?: HabitScheduleRevision[];
   habitEntries?: HabitEntry[];
   habitExceptions?: HabitException[];
+  /** Review cards and their scheduling history introduced in snapshot schema v10. */
+  reviewCards?: ReviewCard[];
+  reviewLogs?: ReviewLog[];
 }
 
 export const DEFAULT_STATUSES: TaskStatusDefinition[] = [
