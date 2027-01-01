@@ -39,3 +39,13 @@ This first layer measures review-based knowledge ownership. Practical exercises,
 ## Inspiration
 
 The feature direction was informed by the public Recall Lab project by Muhammad Younas: https://github.com/MYounas126/recall-lab. Recall Lab is MIT-licensed; this Achernus feature uses an original implementation and does not copy its source code.
+
+## Confidence-aware recall
+
+After revealing a card, the learner may mark the recall as **I guessed**, **Not sure**, or **I knew it** before choosing an FSRS grade.
+
+- A guessed response is scheduled as **Again**, regardless of which grade button is pressed.
+- An uncertain response caps **Easy** at **Good**; Again, Hard and Good remain unchanged.
+- A sure response preserves the selected grade.
+
+The immutable review log stores both the effective FSRS rating and the originally selected rating, plus the confidence declaration. This preserves honest scheduler inputs while retaining the learner's self-assessment for later analysis.
