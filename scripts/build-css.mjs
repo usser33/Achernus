@@ -37,7 +37,8 @@ const sources = [
   "src/styles/skins/black-amoled.css",
   "src/styles/skins/white-amoled.css",
   "src/styles/object-graph.css",
-  "src/styles/review.css"
+  "src/styles/review.css",
+  "src/styles/theme-review-overrides.css"
 ];
 
 const sections = [];
