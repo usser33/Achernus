@@ -213,8 +213,7 @@
   filter: drop-shadow(0 0 9px currentColor);
   transition: fill-opacity .2s ease, stroke-opacity .2s ease;
 }
-.tw-object-graph-cluster:hover .tw-object-graph-cluster-hull,
-.tw-object-graph-cluster:has(+ .tw-object-graph-edge.is-internal) .tw-object-graph-cluster-hull {
+.tw-object-graph-cluster:hover .tw-object-graph-cluster-hull {
   fill-opacity: .06;
 }
 .tw-object-graph-cluster-label {
@@ -262,6 +261,7 @@
 .tw-object-graph-node-aura {
   opacity: .22;
   filter: blur(5px);
+  stroke: none !important;
   pointer-events: none;
 }
 .tw-object-graph-node-core {
@@ -316,4 +316,3 @@
 @media (prefers-reduced-motion: reduce) {
   .tw-object-graph-edge.is-bridge { animation: none; }
 }
-
