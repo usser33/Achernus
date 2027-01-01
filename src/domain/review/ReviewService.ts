@@ -1,7 +1,15 @@
 import type { ReviewCard, ReviewLog, ReviewRating, ReviewCardState } from "../../core/models/entities";
 import type { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
-import { buildReviewQueue, DEFAULT_NEW_CARDS_PER_DAY, scheduleReviewCard } from "./spaced-repetition.mjs";
+import {
+  buildReviewQueue,
+  DEFAULT_NEW_CARDS_PER_DAY,
+  createFsrsState,
+  getMemoryStats,
+  getSchedulingPreview,
+  migrateLegacyReviewCard,
+  scheduleReview
+} from "./spaced-repetition.mjs";
 
 export interface CreateReviewCardInput {
   title: string;
@@ -24,6 +32,8 @@ export interface ReviewOverviewStats {
 }
 
 export class ReviewService {
+  private fsrsMigrationPromise: Promise<void> | null = null;
+
   constructor(private readonly persistence: PersistenceAdapter, private readonly events: EventBus) {}
 
   subscribe(listener: () => void): () => void {
@@ -33,10 +43,12 @@ export class ReviewService {
   }
 
   async listCards(): Promise<ReviewCard[]> {
+    await this.ensureFsrsMigration();
     return this.persistence.listReviewCards();
   }
 
   async getCard(id: string): Promise<ReviewCard | undefined> {
+    await this.ensureFsrsMigration();
     return this.persistence.getReviewCard(id);
   }
 
@@ -55,6 +67,7 @@ export class ReviewService {
       sourcePath: normalizeOptionalText(input.sourcePath, 1000),
       projectId: normalizeOptionalText(input.projectId, 128),
       tags: normalizeTags(input.tags),
+      fsrs: createFsrsState(now),
       state: "new",
       dueAt: now,
       intervalDays: 0,
@@ -91,13 +104,7 @@ export class ReviewService {
 
   async setSuspended(id: string, suspended: boolean): Promise<ReviewCard> {
     const current = await this.requireCard(id);
-    const state: ReviewCardState = suspended
-      ? "suspended"
-      : current.repetitions > 0
-        ? "review"
-        : current.lapses > 0
-          ? "learning"
-          : "new";
+    const state: ReviewCardState = suspended ? "suspended" : resumeState(current);
     const next = { ...current, state, updatedAt: Date.now() };
     await this.persistence.saveReviewCard(next);
     this.events.emit({ type: "reviews.changed", cardId: id });
@@ -117,13 +124,7 @@ export class ReviewService {
       .filter((card): card is ReviewCard => Boolean(card));
     const updatedAt = Date.now();
     await Promise.all(cards.map((current) => {
-      const state: ReviewCardState = suspended
-        ? "suspended"
-        : current.repetitions > 0
-          ? "review"
-          : current.lapses > 0
-            ? "learning"
-            : "new";
+      const state: ReviewCardState = suspended ? "suspended" : resumeState(current);
       return this.persistence.saveReviewCard({ ...current, state, updatedAt });
     }));
     if (cards.length) this.events.emit({ type: "reviews.changed", cardId: cards.map((card) => card.id).join(",") });
@@ -140,11 +141,20 @@ export class ReviewService {
     return buildReviewQueue(cards, now, newLimit);
   }
 
+  getSchedulingPreview(card: ReviewCard, now = Date.now()): Record<ReviewRating, string> {
+    return getSchedulingPreview(card, now);
+  }
+
+  getMemoryStats(card: ReviewCard, now = Date.now()) {
+    return getMemoryStats(card, now);
+  }
+
   async gradeCard(id: string, rating: ReviewRating, reviewedAt = Date.now()): Promise<ReviewCard> {
     const current = await this.requireCard(id);
     if (current.state === "suspended") throw new Error("Resume this card before reviewing it.");
     if (current.state !== "new" && current.dueAt > reviewedAt) throw new Error("This card is not due yet.");
-    const next = scheduleReviewCard(current, rating, reviewedAt);
+    const scheduled = scheduleReview(current, rating, reviewedAt);
+    const next = scheduled.card;
     const log: ReviewLog = {
       id: createId(),
       cardId: current.id,
@@ -154,7 +164,8 @@ export class ReviewService {
       nextState: next.state,
       previousDueAt: current.dueAt,
       nextDueAt: next.dueAt,
-      intervalDays: next.intervalDays
+      intervalDays: next.intervalDays,
+      fsrs: scheduled.fsrsLog
     };
     await this.persistence.recordReview(next, log);
     this.events.emit({ type: "reviews.changed", cardId: id });
@@ -180,14 +191,56 @@ export class ReviewService {
   }
 
   private async requireCard(id: string): Promise<ReviewCard> {
+    await this.ensureFsrsMigration();
     const card = await this.persistence.getReviewCard(id);
     if (!card) throw new Error("This review card no longer exists.");
-    return card;
+    if (card.fsrs) return card;
+    const logs = await this.persistence.listAllReviewLogs();
+    const migrated = migrateLegacyReviewCard(card, logs.filter((log) => log.cardId === id)).card;
+    await this.persistence.saveReviewCard(migrated);
+    return migrated;
+  }
+
+  private async ensureFsrsMigration(): Promise<void> {
+    if (this.fsrsMigrationPromise) return this.fsrsMigrationPromise;
+    const migration = (async () => {
+      const cards = await this.persistence.listReviewCards();
+      const legacyCards = cards.filter((card) => !card.fsrs || card.fsrs.model !== "FSRS-6");
+      if (!legacyCards.length) return;
+      const logs = await this.persistence.listAllReviewLogs();
+      const logsByCard = new Map<string, ReviewLog[]>();
+      for (const log of logs) {
+        const list = logsByCard.get(log.cardId) ?? [];
+        list.push(log);
+        logsByCard.set(log.cardId, list);
+      }
+      const migrated = legacyCards.map((card) =>
+        migrateLegacyReviewCard(card, logsByCard.get(card.id) ?? []).card
+      );
+      await Promise.all(migrated.map((card) => this.persistence.saveReviewCard(card)));
+    })();
+    this.fsrsMigrationPromise = migration;
+    try {
+      await migration;
+    } finally {
+      if (this.fsrsMigrationPromise === migration) this.fsrsMigrationPromise = null;
+    }
   }
 
   private async validateProject(projectId: string | null): Promise<void> {
     if (projectId && !(await this.persistence.getProject(projectId))) throw new Error("The linked project no longer exists.");
   }
+}
+
+
+function resumeState(card: ReviewCard): ReviewCardState {
+  const state = card.fsrs?.state;
+  if (state === 0) return "new";
+  if (state === 1 || state === 3) return "learning";
+  if (state === 2) return "review";
+  if (card.repetitions > 0) return "review";
+  if (card.lapses > 0) return "learning";
+  return "new";
 }
 
 function requiredText(value: unknown, label: string, maxLength: number): string {
