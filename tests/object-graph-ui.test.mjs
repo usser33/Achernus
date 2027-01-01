@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 
-const [app, view, main, cssBuild, graphService, vaultService, vaultIndex, projectDashboard] = await Promise.all([
+const [app, view, main, cssBuild, graphService, vaultService, vaultIndex, projectDashboard, crmView] = await Promise.all([
   readFile(new URL("../src/app/TaskWorkspaceApp.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/app/ObjectGraphView.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/main.ts", import.meta.url), "utf8"),
@@ -10,7 +10,8 @@ const [app, view, main, cssBuild, graphService, vaultService, vaultIndex, projec
   readFile(new URL("../src/domain/object-graph/ObjectGraphService.ts", import.meta.url), "utf8"),
   readFile(new URL("../src/domain/object-graph/VaultGraphService.ts", import.meta.url), "utf8"),
   readFile(new URL("../src/domain/object-graph/vault-graph-index.mjs", import.meta.url), "utf8"),
-  readFile(new URL("../src/app/ProjectDashboard.tsx", import.meta.url), "utf8")
+  readFile(new URL("../src/app/ProjectDashboard.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/app/CrmView.tsx", import.meta.url), "utf8")
 ]);
 
 test("Qubit Graph is reachable from navigation and starts disabled", () => {
@@ -25,6 +26,10 @@ test("Qubit Graph is reachable from navigation and starts disabled", () => {
   assert.ok(view.includes("CONNECTED OBJECTS"));
   assert.ok(view.includes("Project goals"));
   assert.ok(view.includes("Milestones"));
+  assert.ok(view.includes("CRM contacts"));
+  assert.ok(view.includes("CRM companies"));
+  assert.ok(view.includes("Opportunities"));
+  assert.ok(view.includes("CRM activities"));
   assert.ok(view.includes("selectedConnections.map"));
   assert.ok(app.includes("onOpenNode={openGraphNode}"));
   assert.ok(app.includes("onOpenWritingFile(node.recordId)"));
@@ -36,6 +41,12 @@ test("Qubit Graph is reachable from navigation and starts disabled", () => {
   assert.ok(app.includes('node.type === "project-goal" || node.type === "milestone"'));
   assert.ok(projectDashboard.includes("setEditingGoal(target)"));
   assert.ok(projectDashboard.includes("setEditingMilestone(target)"));
+  assert.ok(app.includes("node.type === \"crm-contact\""));
+  assert.ok(app.includes("initialObject={graphFocusCrmObject}"));
+  assert.ok(crmView.includes("setEditor({ type: \"contact\", record })"));
+  assert.ok(crmView.includes("setEditor({ type: \"company\", record })"));
+  assert.ok(crmView.includes("setEditor({ type: \"deal\", record })"));
+  assert.ok(crmView.includes("setTab(\"activities\")"));
   assert.match(view, /updateSettings\(\{ enabled: false, vaultEnabled: false \}\)/);
 });
 
@@ -54,6 +65,10 @@ test("Vault Graph needs its own explicit scope, enable action and manual scan", 
   assert.match(graphService, /listAllTaskTags\(\)/);
   assert.match(graphService, /listProjectGoals\(\)/);
   assert.match(graphService, /listProjectMilestones\(\)/);
+  assert.match(graphService, /listCrmContacts\(\)/);
+  assert.match(graphService, /listCrmCompanies\(\)/);
+  assert.match(graphService, /listCrmDeals\(\)/);
+  assert.match(graphService, /listCrmActivities\(\)/);
   assert.match(graphService, /taskTags/);
   assert.match(cssBuild, /src\/styles\/object-graph\.css/);
 });
