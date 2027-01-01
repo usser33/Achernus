@@ -2769,7 +2769,7 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
   min-height: 38px;
   height: 38px;
   display: grid;
-  grid-template-columns: 200px 80px 54px minmax(0, 1fr) 132px;
+  grid-template-columns: 200px 80px 54px minmax(0, 1fr) minmax(132px, 1fr) 88px;
   align-items: center;
   gap: 0;
   padding: 0;
@@ -2963,7 +2963,7 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-main { grid-column:2; grid-row:2; }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar {
-  grid-template-columns:54px 80px 54px minmax(0,1fr) 132px;
+  grid-template-columns:54px 80px 54px minmax(0,1fr) minmax(132px,1fr) 88px;
 }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-sidebar-toggle { margin-left:8px; }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-navigation { grid-column:2; }
@@ -2971,26 +2971,26 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-address { grid-column:4; }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar-actions { grid-column:5; }
 @media (max-width:1000px) {
-  .tw-browser-toolbar { grid-template-columns:200px 78px 50px minmax(0,1fr) 110px; }
-  .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar { grid-template-columns:54px 78px 50px minmax(0,1fr) 110px; }
+  .tw-browser-toolbar { grid-template-columns:200px 78px 50px minmax(0,1fr) minmax(110px,1fr) 84px; }
+  .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar { grid-template-columns:54px 78px 50px minmax(0,1fr) minmax(110px,1fr) 84px; }
 }
 @media (max-width:760px) {
-  .tw-browser-toolbar { grid-template-columns:200px 72px 48px minmax(0,1fr) 92px; }
-  .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar { grid-template-columns:54px 72px 48px minmax(0,1fr) 92px; }
+  .tw-browser-toolbar { grid-template-columns:200px 72px 48px minmax(0,1fr) minmax(92px,1fr) 78px; }
+  .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar { grid-template-columns:54px 72px 48px minmax(0,1fr) minmax(92px,1fr) 78px; }
   .tw-browser-toolbar-actions { padding-right:4px; }
   .tw-browser-toolbar-actions > button,.tw-browser-toolbar-menu > button { width:23px; min-width:23px; }
 }
 
 
 .tw-browser-shell[data-page-active="true"] .tw-browser-toolbar {
-  grid-template-columns:200px 80px 54px minmax(0,1fr) 230px;
+  grid-template-columns:200px 80px 54px minmax(0,1fr) 230px 88px;
 }
 .tw-browser-shell.is-sidebar-collapsed[data-page-active="true"] .tw-browser-toolbar {
-  grid-template-columns:54px 80px 54px minmax(0,1fr) 230px;
+  grid-template-columns:54px 80px 54px minmax(0,1fr) 230px 88px;
 }
 @media (max-width:1000px) {
-  .tw-browser-shell[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:200px 78px 50px minmax(0,1fr) 210px; }
-  .tw-browser-shell.is-sidebar-collapsed[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:54px 78px 50px minmax(0,1fr) 210px; }
+  .tw-browser-shell[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:200px 78px 50px minmax(0,1fr) 210px 84px; }
+  .tw-browser-shell.is-sidebar-collapsed[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:54px 78px 50px minmax(0,1fr) 210px 84px; }
 }
 
 
@@ -3789,6 +3789,42 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 [data-skin="white-amoled"] .tw-browser-tab-menu > button { color: #252631; }
 [data-skin="white-amoled"] .tw-browser-tab-menu > button:hover:not(:disabled) { background: rgba(30,34,45,.07); }
 .tw-browser-shell[data-tab-menu-behavior="always"] .tw-browser-tab-menu-trigger { opacity: 1; }
+
+/* Achernus Browser — top-right window controls. */
+.tw-browser-shell .tw-browser-toolbar { grid-template-columns:200px 80px 54px minmax(0,1fr) minmax(132px,1fr) 88px; }
+.tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar { grid-template-columns:54px 80px 54px minmax(0,1fr) minmax(132px,1fr) 88px; }
+.tw-browser-shell[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:200px 80px 54px minmax(0,1fr) 230px 88px; }
+.tw-browser-shell.is-sidebar-collapsed[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:54px 80px 54px minmax(0,1fr) 230px 88px; }
+.tw-browser-shell .tw-browser-toolbar-tools { grid-column:3; }
+.tw-browser-shell .tw-browser-address-wrap { grid-column:4; }
+.tw-browser-shell .tw-browser-toolbar-actions { grid-column:5; }
+.tw-browser-shell .tw-browser-window-controls {
+  grid-column:6; min-width:0; height:100%; display:flex; align-items:center;
+  justify-content:flex-end; gap:2px; padding:0 8px 0 0;
+}
+.tw-browser-window-control {
+  width:24px; min-width:24px; height:25px; display:grid; place-items:center;
+  padding:0; color:#a5a5a5; background:transparent; border:0; border-radius:4px;
+  font:inherit; font-family:Arial,Helvetica,sans-serif; font-size:14px;
+  line-height:1; cursor:pointer; transition:color .12s ease, background .12s ease;
+}
+.tw-browser-window-control:hover:not(:disabled) { color:#fff; background:#242424; }
+.tw-browser-window-control.is-close:hover { color:#fff; background:#a8323b; }
+.tw-browser-window-control:disabled { color:#575757; opacity:.42; cursor:default; }
+@media (max-width:1000px) {
+  .tw-browser-shell .tw-browser-toolbar { grid-template-columns:200px 78px 50px minmax(0,1fr) minmax(110px,1fr) 84px; }
+  .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar { grid-template-columns:54px 78px 50px minmax(0,1fr) minmax(110px,1fr) 84px; }
+  .tw-browser-shell[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:200px 78px 50px minmax(0,1fr) 210px 84px; }
+  .tw-browser-shell.is-sidebar-collapsed[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:54px 78px 50px minmax(0,1fr) 210px 84px; }
+}
+@media (max-width:760px) {
+  .tw-browser-shell .tw-browser-toolbar { grid-template-columns:200px 72px 48px minmax(0,1fr) minmax(92px,1fr) 78px; }
+  .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar { grid-template-columns:54px 72px 48px minmax(0,1fr) minmax(92px,1fr) 78px; }
+  .tw-browser-shell[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:200px 72px 48px minmax(0,1fr) 168px 78px; }
+  .tw-browser-shell.is-sidebar-collapsed[data-page-active="true"] .tw-browser-toolbar { grid-template-columns:54px 72px 48px minmax(0,1fr) 168px 78px; }
+  .tw-browser-window-controls { gap:0; padding-right:4px; }
+  .tw-browser-window-control { width:22px; min-width:22px; }
+}
 
 /* ===== src/styles/overview-tasks.css ===== */
 /* ===== Prime-inspired workspace overview ===== */
