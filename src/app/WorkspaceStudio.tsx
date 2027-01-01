@@ -1083,7 +1083,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
               const title = openTab?.title || historyEntry?.title || url;
               const faviconUrl = openTab?.faviconUrl || historyEntry?.faviconUrl || "";
               return <button type="button" key={url} className={selectedWebTab?.url === url && !browserPanel ? "is-active" : ""} onClick={() => openWebAddress(url, { title, faviconUrl })} title={title} aria-label={"Open bookmarked tab " + title}><span>{faviconUrl ? <img className="tw-browser-bookmark-favicon" src={faviconUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }}/> : "↗"}</span></button>;
-            })
+            })}
           </div>
         </section>}
         <button type="button" className="tw-browser-new-tab" onClick={() => { setShowSavedPages((value) => !value); setShowCreate(false); }} aria-expanded={showSavedPages}><span>＋</span> New Tab</button>
@@ -1100,13 +1100,13 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
         <nav className="tw-browser-tabs" aria-label="Open tabs">
           {openTabs.map((dashboard) => <div key={dashboard.id} className={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "tw-browser-tab is-active" : "tw-browser-tab"}>
             <button type="button" className="tw-browser-tab-open" aria-current={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
-              <span className="tw-browser-tab-icon">◇</span><span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong></span>
+              <span className="tw-browser-tab-icon">{browserTabIcons["page:" + dashboard.id] || "◇"}</span><span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong></span>
             </button>
             <button type="button" className="tw-browser-tab-menu-trigger" onClick={(event) => openTabOptions("page", dashboard.id, event)} title={"Tab options for " + dashboard.name} aria-label={"Tab options for " + dashboard.name} aria-haspopup="menu" aria-expanded={tabMenuTarget?.kind === "page" && tabMenuTarget.id === dashboard.id}>⋯</button>
           </div>)}
           {webTabs.map((tab) => <div key={tab.id} className={selectedWebTabId === tab.id && !browserPanel ? "tw-browser-tab is-active" : "tw-browser-tab"}>
             <button type="button" className="tw-browser-tab-open" aria-current={selectedWebTabId === tab.id && !browserPanel ? "page" : undefined} onClick={() => { setSelectedWebTabId(tab.id); setSelectedId(""); setBrowserPanel(null); setAddressDraft(tab.url); setWebFrameError(false); setWebFrameLoading(true); setShowWebDiagnostics(false); setWebFrameKey((current) => current + 1); }} title={tab.url}>
-              <span className="tw-browser-tab-icon" data-favicon-failed="false">{tab.faviconUrl && <img className="tw-browser-web-favicon" src={tab.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
+              <span className="tw-browser-tab-icon" data-favicon-failed="false">{browserTabIcons["web:" + tab.id] || (tab.faviconUrl && <img className="tw-browser-web-favicon" src={tab.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>)}</span>
               <span className="tw-browser-tab-copy"><strong>{tab.title}</strong></span>
             </button>
             <button type="button" className="tw-browser-tab-menu-trigger" onClick={(event) => openTabOptions("web", tab.id, event)} title={"Tab options for " + tab.title} aria-label={"Tab options for " + tab.title} aria-haspopup="menu" aria-expanded={tabMenuTarget?.kind === "web" && tabMenuTarget.id === tab.id}>⋯</button>
