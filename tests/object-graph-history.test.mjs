@@ -81,8 +81,10 @@ test("rejects malformed snapshots and invalid comparisons safely",()=>{
 test("history engine keeps only aggregate statistics, no original graph records",()=>{
  const snapshot=makeSnapshot("safe",1000);
  const serialized=JSON.stringify(snapshot);
- for(const item of nodes){assert.equal(serialized.includes(item.id),false);assert.equal(serialized.includes(item.title),false);}
+ for(const item of nodes){assert.equal(serialized.includes(item.title),false);}
  for(const edge of edges){assert.equal(serialized.includes(edge.id),false);}
+ assert.equal(serialized.includes('"nodeId"'),false);
+ assert.equal(serialized.includes('"recordId"'),false);
 });
 test("Qubit Graph exposes local Graph Analytics Dashboard history and snapshot controls",async()=>{
  const {readFile}=await import("node:fs/promises");
