@@ -17,8 +17,8 @@ const nodes=[
  {id:"c",type:"project",source:"native",status:"active",title:"Project"}
 ];
 const edges=[
- {id:"ab",source:"a",target:"b",type:"native",relation:"depends-on"},
- {id:"ac",source:"a",target:"c",type:"native",relation:"supports-project"}
+ {id:"relationship-secret-001",source:"a",target:"b",type:"native",relation:"depends-on"},
+ {id:"relationship-secret-002",source:"a",target:"c",type:"native",relation:"supports-project"}
 ];
 const makeSnapshot=(id,capturedAt,extraNodes=nodes,extraEdges=edges)=>createObjectGraphAnalyticsSnapshot(extraNodes,extraEdges,{id,capturedAt,scope:{objectType:"all",relationshipCategory:"all",relationshipOrigin:"all",relationshipType:"all",visibleNodeLimit:180,includeArchived:false,vaultEnabled:false,vaultScope:"none"}});
 
