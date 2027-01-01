@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { requestUrl } from "obsidian";
 import type { CrmWorkspaceData, Dashboard, DashboardWidget, PriorityDefinition, Project, ProjectWorkspaceData, Task, TaskStatusDefinition, TimeEntry, WorkspaceEntityReference, WorkspaceLayoutMode, WorkspacePageKind } from "../core/models/entities";
 import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../domain/dashboards/DashboardService";
-import { normalizeDashboardWidgetConfiguration } from "../domain/dashboards/dashboard-layout.mjs";
+import { normalizeDashboardWidgetConfiguration, normalizeWorkspaceColumns } from "../domain/dashboards/dashboard-layout.mjs";
 import { normalizeAchernusWebUrl } from "../domain/dashboards/achernus-web-url.mjs";
 import { resolveAchernusBrowserEmbed } from "../domain/dashboards/achernus-web-embeds.mjs";
 import {
@@ -1131,6 +1131,11 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
     await run(() => dashboardService.reorderWidgets(selectedId, ordered.map((widget) => widget.id)), selectedId);
   };
 
+  const moveWidgetIntoColumn = async (sourceWidgetId: string, targetWidgetId: string, columnId: string) => {
+    if (!selectedId || sourceWidgetId === targetWidgetId) return;
+    await run(() => dashboardService.moveWidgetIntoColumn(sourceWidgetId, targetWidgetId, columnId), selectedId);
+  };
+
   const duplicateCurrent = async () => {
     if (!selectedDashboard) return;
     try {
@@ -1591,7 +1596,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
             {widgets.length === 0 ? <div className="tw-studio-empty tw-browser-empty"><div className="tw-studio-empty-mark">▦</div><h2>This page is empty</h2><p>Add native widgets, text blocks and callouts to shape this space around your workflow.</p><button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse page blocks</button></div> : <div className={`tw-studio-grid tw-browser-block-grid layout-${selectedDashboard.layoutMode ?? "freeform"} ${editingLayout ? "is-editing" : ""}`}>
               {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <div className={`tw-studio-widget-shell span-${normalizeDashboardWidgetConfiguration(widget.type, widget.configuration).span} ${editingLayout ? "is-editing" : ""}`} key={widget.id}>
                 <StudioWidgetCard widget={widget} editing={editingLayout} layoutMode={selectedDashboard.layoutMode ?? "freeform"} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
-                  <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
+                  <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)} onMoveWidgetIntoColumn={moveWidgetIntoColumn}/>
                 </StudioWidgetCard>
                 {editingLayout && <InsertBlockControl catalog={availableWidgetCatalog} open={insertAfterWidgetId === widget.id} onToggle={() => setInsertAfterWidgetId((current) => current === widget.id ? null : widget.id)} onSelect={(type) => void addWidget(type, widget.id)} />}
               </div>)}
@@ -1697,10 +1702,11 @@ function StudioWidgetCard({ widget, editing, layoutMode, children, onUpdate, onR
   </section>;
 }
 
-function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorities, timeEntries, crmData, projectWorkspaceData, pageEntityRef, onSelectTask, editing, onUpdate }: {
+function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorities, timeEntries, crmData, projectWorkspaceData, pageEntityRef, onSelectTask, editing, onUpdate, onMoveWidgetIntoColumn }: {
   widget: DashboardWidget; tasks: Task[]; activeTasks: Task[]; projects: Project[]; statuses: TaskStatusDefinition[]; priorities: PriorityDefinition[]; timeEntries: TimeEntry[];
   crmData: CrmWorkspaceData; projectWorkspaceData: ProjectWorkspaceData | null; pageEntityRef?: WorkspaceEntityReference | null;
   onSelectTask: (id: string) => void; editing: boolean; onUpdate: (patch: Record<string, unknown>) => void;
+  onMoveWidgetIntoColumn: (sourceWidgetId: string, targetWidgetId: string, columnId: string) => void;
 }) {
   const config = normalizeDashboardWidgetConfiguration(widget.type, widget.configuration);
   const companyId = pageEntityRef?.type === "crm-company" ? pageEntityRef.id : null;
@@ -1750,7 +1756,23 @@ function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorit
     if (!person) return <WidgetEmpty text="Link this page to a CRM contact to display its activity." />;
     return personActivities.length ? <div className="tw-workspace-linked-list">{personActivities.slice(0, config.limit).map((activity) => <div key={activity.id}><span className="tw-workspace-activity-mark">◷</span><span className="tw-workspace-linked-copy"><strong>{activity.title}</strong><small>{activity.type.toUpperCase()} · {activity.description || "CRM interaction"}</small></span><em>{formatShortDate(activity.occurredAt)}</em></div>)}</div> : <WidgetEmpty text="No CRM activities are linked to this contact." />;
   }
-  if (widget.type === "columns-block") return <ColumnsBlockContent columns={(Array.isArray(config.columns) ? config.columns : []) as NestedWorkspaceColumn[]} gap={Number(config.columnGap ?? 12)} editing={editing} onChange={(columns) => onUpdate({ columns })} />;
+  if (widget.type === "columns-block") return <ColumnsBlockContent
+    columns={normalizeWorkspaceColumns(config.columns) as NestedWorkspaceColumn[]}
+    gap={Number(config.columnGap ?? 12)}
+    editing={editing}
+    widgetId={widget.id}
+    onChange={(columns) => onUpdate({ columns })}
+    onMoveWidgetIntoColumn={onMoveWidgetIntoColumn}
+    renderNativeWidget={(block) => {
+      const nestedWidget: DashboardWidget = {
+        id: block.id, dashboardId: widget.dashboardId, type: block.type, order: 0,
+        configuration: block.configuration ?? { title: block.title, body: block.body }
+      };
+      return <WidgetContent widget={nestedWidget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities}
+        timeEntries={timeEntries} crmData={crmData} projectWorkspaceData={projectWorkspaceData} pageEntityRef={pageEntityRef}
+        onSelectTask={onSelectTask} editing={false} onUpdate={() => undefined} onMoveWidgetIntoColumn={onMoveWidgetIntoColumn}/>;
+    }}
+  />;
   if (widget.type === "divider-block") return <div className="tw-browser-divider-block" aria-label="Section divider"><span /></div>;
   if (widget.type === "heading-block" || widget.type === "text-block" || widget.type === "callout-block") {
     return <EditablePageBlock widget={widget} body={String(config.body ?? "")} tone={String(config.tone ?? "info")} alignment={String(config.alignment ?? "left")} editing={editing} onUpdate={onUpdate} />;
@@ -1914,9 +1936,15 @@ function WorkspaceLayoutPicker({ mode, onChange }: { mode: WorkspaceLayoutMode; 
   </section>;
 }
 
-type NestedWorkspaceBlockType = "heading-block" | "text-block" | "callout-block" | "divider-block";
-interface NestedWorkspaceBlock { id: string; type: NestedWorkspaceBlockType; title: string; body: string; tone: string; alignment: string; }
+type NestedWorkspaceEditorialBlockType = "heading-block" | "text-block" | "callout-block" | "divider-block";
+type NestedWorkspaceBlockType = Exclude<DashboardWidgetType, "columns-block">;
+interface NestedWorkspaceBlock { id: string; type: NestedWorkspaceBlockType; title: string; body: string; tone: string; alignment: string; configuration?: Record<string, unknown>; }
+type NestedWorkspaceEditorialBlock = NestedWorkspaceBlock & { type: NestedWorkspaceEditorialBlockType };
 interface NestedWorkspaceColumn { id: string; blocks: NestedWorkspaceBlock[]; }
+
+function isNestedWorkspaceEditorialBlock(block: NestedWorkspaceBlock): block is NestedWorkspaceEditorialBlock {
+  return ["heading-block", "text-block", "callout-block", "divider-block"].includes(block.type);
+}
 
 function createNestedWorkspaceBlockId(): string {
   return `nested-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -1932,29 +1960,79 @@ function InsertBlockControl({ catalog, open, onToggle, onSelect }: {
   </div>;
 }
 
-function ColumnsBlockContent({ columns, gap, editing, onChange }: {
-  columns: NestedWorkspaceColumn[]; gap: number; editing: boolean; onChange: (columns: NestedWorkspaceColumn[]) => void;
+function ColumnsBlockContent({ columns, gap, editing, widgetId, onChange, onMoveWidgetIntoColumn, renderNativeWidget }: {
+  columns: NestedWorkspaceColumn[]; gap: number; editing: boolean; widgetId: string;
+  onChange: (columns: NestedWorkspaceColumn[]) => void;
+  onMoveWidgetIntoColumn: (sourceWidgetId: string, targetWidgetId: string, columnId: string) => void;
+  renderNativeWidget: (block: NestedWorkspaceBlock) => React.ReactNode;
 }) {
+  const [dragOverColumnId, setDragOverColumnId] = useState<string | null>(null);
   const updateColumn = (index: number, next: NestedWorkspaceColumn) => onChange(columns.map((column, i) => i === index ? next : column));
+  const updateBlock = (index: number, blockId: string, patch: Partial<NestedWorkspaceBlock>) => {
+    const column = columns[index];
+    updateColumn(index, { ...column, blocks: column.blocks.map((item) => item.id === blockId ? { ...item, ...patch } : item) });
+  };
   return <div className={`tw-workspace-columns-grid columns-${Math.max(2, Math.min(3, columns.length))}`} style={{ columnGap: gap }}>
-    {columns.map((column, index) => <section className="tw-workspace-column" key={column.id}>
-      <div className="tw-workspace-column-heading"><span>COLUMN {String(index + 1).padStart(2, "0")}</span>{editing && <small>{column.blocks.length} nested blocks</small>}</div>
-      {column.blocks.map((block) => <NestedWorkspaceBlockCard key={block.id} block={block} editing={editing}
-        onUpdate={(patch) => updateColumn(index, { ...column, blocks: column.blocks.map((item) => item.id === block.id ? { ...item, ...patch } : item) })}
-        onRemove={() => updateColumn(index, { ...column, blocks: column.blocks.filter((item) => item.id !== block.id) })}/>)}
-      {editing && <NestedWorkspaceColumnComposer onAdd={(type) => updateColumn(index, { ...column, blocks: [...column.blocks, { id: createNestedWorkspaceBlockId(), type, title: type === "heading-block" ? "New heading" : type === "callout-block" ? "Key information" : type === "divider-block" ? "Divider" : "Text block", body: "", tone: "info", alignment: "left" }] })}/>}
+    {columns.map((column, index) => <section
+      className={`tw-workspace-column ${dragOverColumnId === column.id ? "is-drop-target" : ""}`}
+      key={column.id}
+      onDragOver={editing ? (event) => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; setDragOverColumnId(column.id); } : undefined}
+      onDragLeave={editing ? () => setDragOverColumnId(null) : undefined}
+      onDrop={editing ? (event) => {
+        event.preventDefault(); event.stopPropagation(); setDragOverColumnId(null);
+        const sourceWidgetId = event.dataTransfer.getData("text/plain");
+        if (sourceWidgetId) onMoveWidgetIntoColumn(sourceWidgetId, widgetId, column.id);
+      } : undefined}
+    >
+      <div className="tw-workspace-column-heading"><span>COLUMN {String(index + 1).padStart(2, "0")}</span>{editing && <small>{column.blocks.length} blocks</small>}</div>
+      {column.blocks.map((block) => isNestedWorkspaceEditorialBlock(block)
+        ? <NestedWorkspaceBlockCard key={block.id} block={block} editing={editing}
+            onUpdate={(patch) => updateBlock(index, block.id, patch)}
+            onRemove={() => updateColumn(index, { ...column, blocks: column.blocks.filter((item) => item.id !== block.id) })}/>
+        : <NestedWorkspaceNativeWidgetCard key={block.id} block={block} editing={editing} renderWidget={renderNativeWidget}
+            onUpdate={(patch) => updateBlock(index, block.id, patch)}
+            onRemove={() => updateColumn(index, { ...column, blocks: column.blocks.filter((item) => item.id !== block.id) })}/>)}
+      {editing && <div className="tw-workspace-column-drop-hint">↳ Drag an existing widget here</div>}
+      {editing && <NestedWorkspaceColumnComposer onAdd={(type) => updateColumn(index, { ...column, blocks: [...column.blocks, { id: createNestedWorkspaceBlockId(), type, title: type === "heading-block" ? "New heading" : type === "callout-block" ? "Key information" : type === "divider-block" ? "Divider" : "Text block", body: "", tone: "info", alignment: "left" }] })} disabled={column.blocks.length >= 12}/>}
       {!editing && column.blocks.length === 0 && <div className="tw-workspace-column-empty">No content in this column.</div>}
     </section>)}
   </div>;
 }
 
-function NestedWorkspaceColumnComposer({ onAdd }: { onAdd: (type: NestedWorkspaceBlockType) => void }) {
-  const [type, setType] = useState<NestedWorkspaceBlockType>("text-block");
-  return <div className="tw-workspace-column-add"><select value={type} onChange={(event) => setType(event.target.value as NestedWorkspaceBlockType)} aria-label="Nested block type"><option value="text-block">Text</option><option value="heading-block">Heading</option><option value="callout-block">Callout</option><option value="divider-block">Divider</option></select><button type="button" onClick={() => onAdd(type)}>＋ Add nested block</button></div>;
+function NestedWorkspaceColumnComposer({ onAdd, disabled = false }: { onAdd: (type: NestedWorkspaceEditorialBlockType) => void; disabled?: boolean }) {
+  const [type, setType] = useState<NestedWorkspaceEditorialBlockType>("text-block");
+  return <div className="tw-workspace-column-add"><select value={type} onChange={(event) => setType(event.target.value as NestedWorkspaceEditorialBlockType)} aria-label="Nested block type"><option value="text-block">Text</option><option value="heading-block">Heading</option><option value="callout-block">Callout</option><option value="divider-block">Divider</option></select><button type="button" disabled={disabled} onClick={() => onAdd(type)}>＋ Add nested block</button></div>;
+}
+
+function NestedWorkspaceNativeWidgetCard({ block, editing, renderWidget, onUpdate, onRemove }: {
+  block: NestedWorkspaceBlock; editing: boolean; renderWidget: (block: NestedWorkspaceBlock) => React.ReactNode;
+  onUpdate: (patch: Partial<NestedWorkspaceBlock>) => void; onRemove: () => void;
+}) {
+  const configuration = normalizeDashboardWidgetConfiguration(block.type, block.configuration ?? { title: block.title });
+  const [title, setTitle] = useState(block.title || configuration.title);
+  useEffect(() => { setTitle(block.title || configuration.title); }, [block.id, block.title, configuration.title]);
+  const saveTitle = () => {
+    const nextTitle = title.trim().slice(0, 80);
+    if (nextTitle && nextTitle !== block.title) onUpdate({ title: nextTitle, configuration: { ...configuration, title: nextTitle } });
+  };
+  return <article className="tw-workspace-column-native">
+    <header className="tw-workspace-column-native-head">
+      <div><small>LIVE ACHERNUS WIDGET · {block.type.toUpperCase()}</small>{editing
+        ? <input value={title} maxLength={80} onChange={(event) => setTitle(event.target.value)} onBlur={saveTitle} aria-label="Nested widget title"/>
+        : <strong>{block.title || configuration.title}</strong>}</div>
+      {editing && <button type="button" onClick={onRemove} aria-label={`Remove ${configuration.title}`}>×</button>}
+    </header>
+    <div className="tw-workspace-column-native-body">{renderWidget({ ...block, title, configuration })}</div>
+    {editing && <label className="tw-workspace-column-native-limit">Maximum items
+      <select value={configuration.limit} onChange={(event) => onUpdate({ configuration: { ...configuration, limit: Number(event.target.value) } })}>
+        <option value={3}>3</option><option value={6}>6</option><option value={10}>10</option><option value={15}>15</option><option value={20}>20</option>
+      </select>
+    </label>}
+  </article>;
 }
 
 function NestedWorkspaceBlockCard({ block, editing, onUpdate, onRemove }: {
-  block: NestedWorkspaceBlock; editing: boolean; onUpdate: (patch: Partial<NestedWorkspaceBlock>) => void; onRemove: () => void;
+  block: NestedWorkspaceEditorialBlock; editing: boolean; onUpdate: (patch: Partial<NestedWorkspaceEditorialBlock>) => void; onRemove: () => void;
 }) {
   const [title, setTitle] = useState(block.title);
   const [body, setBody] = useState(block.body);
