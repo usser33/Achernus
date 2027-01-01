@@ -19,7 +19,3 @@ declare module "sql.js" {
   export default initSqlJs;
 }
 
-declare module "sql.js/dist/sql-wasm.wasm" {
-  const wasmUrl: string;
-  export default wasmUrl;
-}
