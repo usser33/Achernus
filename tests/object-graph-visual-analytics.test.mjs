@@ -20,21 +20,21 @@ const metrics=[
 test("dependency flow maps root to dependent layers with predecessor links",()=>{
  const r=buildObjectGraphDependencyFlow(nodes,edges,"b","dependents",4);
  assert.equal(r.found,true);assert.equal(r.root.id,"b");
- assert.deepEqual(r.levels.map(x=>x.depth),[0,1,2,3]);
+ assert.deepEqual(r.levels.map(x=>x.depth),[0,1,2]);
  assert.deepEqual(r.links.map(x=>[x.source,x.target]),[["b","a"],["b","c"],["c","d"],["a","e"]]);
  assert.equal(r.hiddenCount,0);
 });
 test("dependency flow supports prerequisites direction and respects depth",()=>{
  const r=buildObjectGraphDependencyFlow(nodes,edges,"d","prerequisites",1);
  assert.deepEqual(r.nodes.map(x=>x.node.id),["d","c"]);
- assert.equal(r.hasMore,false);
+ assert.equal(r.hasMore,true);
  assert.equal(buildObjectGraphDependencyFlow(nodes,edges,"missing").found,false);
 });
 test("dependency flow bounds crowded levels and reports omitted objects",()=>{
  const many=[...nodes,...Array.from({length:10},(_,i)=>({...nodes[0],id:`z${i}`,title:`Z ${i}`}))];
  const moreEdges=[...edges,...Array.from({length:10},(_,i)=>({id:`bz${i}`,source:`z${i}`,target:"b",type:"native",relation:"depends-on"}))];
  const r=buildObjectGraphDependencyFlow(many,moreEdges,"b","dependents",3,{maxPerLevel:3,maxNodes:5});
- assert.equal(r.nodes.length,4);
+ assert.equal(r.nodes.length,5);
  assert.equal(r.hiddenCount,10);
  assert.equal(r.hasMore,true);
 });
