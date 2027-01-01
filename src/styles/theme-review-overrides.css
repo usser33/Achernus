@@ -1,0 +1,101 @@
+/* ==========================================================================
+   ACHERNUS REVIEW — THEME CONSISTENCY
+   Review cards and analytics use the same palette as the active workspace.
+   Semantic learning states and rating colors remain intentionally distinct.
+   ========================================================================== */
+
+.tw-root .tw-review-page { color: var(--tw-text); }
+.tw-root .tw-review-welcome {
+  color: var(--tw-text);
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(var(--tw-accent-rgb), .13), transparent 48%),
+    linear-gradient(145deg, var(--tw-surface-raised), var(--tw-surface));
+  border-color: var(--tw-border);
+}
+.tw-root .tw-review-welcome::after { color: color-mix(in srgb, var(--tw-text) 4%, transparent); }
+.tw-root .tw-review-welcome-top,
+.tw-root .tw-review-welcome-footer { color: var(--tw-text-muted); }
+.tw-root .tw-review-welcome h2,
+.tw-root .tw-review-welcome-footer button { color: var(--tw-text); }
+.tw-root .tw-review-welcome p { color: var(--tw-text-muted); }
+.tw-root .tw-review-session-progress { background: var(--tw-surface-hover); }
+.tw-root .tw-review-side-heading span { color: var(--tw-green); }
+.tw-root .tw-review-flashcard,
+.tw-root .tw-review-preview-dialog { color: var(--tw-text); }
+.tw-root .tw-review-composer :is(input, textarea, select),
+.tw-root .tw-review-data-table :is(input, select),
+.tw-root .tw-review-analytics-periods button,
+.tw-root .tw-review-confidence button {
+  color: var(--tw-text);
+  background-color: var(--tw-surface-deep);
+  border-color: var(--tw-border);
+}
+
+/* BLACK AMOLED: true black welcome and review surfaces. */
+.tw-root[data-skin="black-amoled"] .tw-review-welcome {
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(255,255,255,.045), transparent 48%),
+    #000;
+  border-color: var(--tw-border);
+}
+.tw-root[data-skin="black-amoled"] .tw-review-flashcard,
+.tw-root[data-skin="black-amoled"] .tw-review-side-panel,
+.tw-root[data-skin="black-amoled"] .tw-review-composer,
+.tw-root[data-skin="black-amoled"] .tw-review-history,
+.tw-root[data-skin="black-amoled"] .tw-review-library-card,
+.tw-root[data-skin="black-amoled"] .tw-review-stat,
+.tw-root[data-skin="black-amoled"] .tw-review-insight-grid > div {
+  background-color: #050505;
+  border-color: var(--tw-border);
+}
+
+/* WHITE AMOLED: remove the dark Prismatica-style hero remnant. */
+.tw-root[data-skin="white-amoled"] .tw-review-welcome {
+  color: #17191e;
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(41,44,50,.055), transparent 48%),
+    #fff;
+  border-color: rgba(24,26,31,.13);
+  box-shadow: 0 4px 18px rgba(20,23,30,.035);
+}
+.tw-root[data-skin="white-amoled"] .tw-review-welcome::after { color: rgba(24,26,31,.035); }
+.tw-root[data-skin="white-amoled"] .tw-review-welcome-top,
+.tw-root[data-skin="white-amoled"] .tw-review-welcome-footer,
+.tw-root[data-skin="white-amoled"] .tw-review-welcome p { color: #646a74; }
+.tw-root[data-skin="white-amoled"] .tw-review-welcome h2,
+.tw-root[data-skin="white-amoled"] .tw-review-welcome-footer button { color: #202329; }
+.tw-root[data-skin="white-amoled"] .tw-review-session-progress { background: #e8e8eb; }
+.tw-root[data-skin="white-amoled"] .tw-review-flashcard,
+.tw-root[data-skin="white-amoled"] .tw-review-side-panel,
+.tw-root[data-skin="white-amoled"] .tw-review-composer,
+.tw-root[data-skin="white-amoled"] .tw-review-history,
+.tw-root[data-skin="white-amoled"] .tw-review-library-card,
+.tw-root[data-skin="white-amoled"] .tw-review-stat,
+.tw-root[data-skin="white-amoled"] .tw-review-insight-grid > div {
+  color: #202329;
+  background: #fff;
+  border-color: rgba(24,26,31,.13);
+  box-shadow: 0 3px 14px rgba(20,23,30,.035);
+}
+.tw-root[data-skin="white-amoled"] .tw-review-composer :is(input,textarea,select),
+.tw-root[data-skin="white-amoled"] .tw-review-data-table :is(input,select) {
+  color: #202329;
+  background: #f7f7f8;
+  border-color: rgba(24,26,31,.18);
+}
+
+/* EMERALD CITADEL: simple deep-green surfaces only, with no bronze ornament. */
+.tw-root[data-skin="emerald-citadel"] .tw-review-welcome {
+  color: #e1ebdf;
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(104,231,123,.055), transparent 48%),
+    #0b1a0e;
+  border-color: rgba(111,166,105,.19);
+  box-shadow: none;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-review-welcome h2,
+.tw-root[data-skin="emerald-citadel"] .tw-review-welcome-footer button { color: #e1ebdf; }
+.tw-root[data-skin="emerald-citadel"] .tw-review-welcome-top,
+.tw-root[data-skin="emerald-citadel"] .tw-review-welcome-footer,
+.tw-root[data-skin="emerald-citadel"] .tw-review-welcome p { color: #9eaf9d; }
+.tw-root[data-skin="emerald-citadel"] .tw-review-session-progress { background: #172d1b; }
