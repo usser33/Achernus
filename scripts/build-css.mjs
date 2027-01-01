@@ -36,7 +36,8 @@ const sources = [
   "src/styles/skins/emerald-citadel-detailing.css",
   "src/styles/skins/black-amoled.css",
   "src/styles/skins/white-amoled.css",
-  "src/styles/object-graph.css"
+  "src/styles/object-graph.css",
+  "src/styles/theme-module-overrides.css"
 ];
 
 const sections = [];
