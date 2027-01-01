@@ -74,7 +74,7 @@ test("supports a native Achernus-only library view", () => {
 
 const searchCards = [
   { id: "a", title: "Cell membrane", prompt: "What surrounds a cell?", answer: "A membrane", state: "new", dueAt: 1000, createdAt: 100, lastReviewedAt: null, repetitions: 0, lapses: 0, intervalDays: 0, easeFactor: 2.5, tags: ["biology", "cells"], anki: { sourceDeckName: "Science::Biology", fields: { Front: "Cell membrane", Back: "Controls transport" } } },
-  { id: "b", title: "Water", prompt: "Chemical formula?", answer: "H2O", state: "review", dueAt: 500, createdAt: 10, lastReviewedAt: 800, repetitions: 12, lapses: 2, intervalDays: 30, easeFactor: 2.6, tags: ["chemistry"], anki: { sourceDeckName: "Science::Chemistry", fields: { Front: "Water", Back: "H2O" } } },
+  { id: "b", title: "Water", prompt: "Chemical formula?", answer: "H2O", state: "review", dueAt: 500, createdAt: -259199000, lastReviewedAt: 800, repetitions: 12, lapses: 2, intervalDays: 30, easeFactor: 2.6, tags: ["chemistry"], anki: { sourceDeckName: "Science::Chemistry", fields: { Front: "Water", Back: "H2O" } } },
   { id: "c", title: "Native note", prompt: "What is a task?", answer: "An action", state: "suspended", dueAt: 900, createdAt: 200, lastReviewedAt: 700, repetitions: 3, lapses: 1, intervalDays: 7, easeFactor: 2.3, tags: ["workspace"] }
 ];
 
