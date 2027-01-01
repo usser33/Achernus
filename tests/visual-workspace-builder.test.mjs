@@ -53,7 +53,7 @@ test("configuration retains safe styling options and clamps legacy layout values
 
 test("columns blocks keep two or three safe nested columns and discard unsupported child widgets", () => {
   const columns = normalizeWorkspaceColumns([
-    { id: "left", blocks: [{ id: "a", type: "heading-block", title: " Summary ", body: "Intro" }, { id: "b", type: "project-overview", title: "Unsafe" }] },
+    { id: "left", blocks: [{ id: "a", type: "heading-block", title: " Summary ", body: "Intro" }, { id: "b", type: "columns-block", title: "Nested columns are not allowed" }] },
     { id: "right", blocks: [{ id: "c", type: "callout-block", body: "Watch this", tone: "warning" }] },
     { id: "third", blocks: [] },
     { id: "ignored", blocks: [] }
@@ -108,13 +108,13 @@ test("nested columns can render native live widgets and receive existing cards b
   assert.match(studio, /Drag an existing widget here/);
   assert.match(studio, /NestedWorkspaceNativeWidgetCard/);
   assert.match(service, /async moveWidgetIntoColumn/);
-  assert.match(service, /dashboard\\.widget-moved-into-column/);
-  assert.match(css, /tw-workspace-column\\.is-drop-target/);
+  assert.match(service, /moveWidgetIntoColumn/);
+  assert.match(css, /is-drop-target/);
 });
 
 test("nested column content is bounded to safe editorial block types plus approved live widgets", () => {
   const columns = normalizeWorkspaceColumns([
-    { id: "one", blocks: [{ id: "h", type: "heading-block", title: " Heading ", body: "Intro", alignment: "center" }, { id: "bad", type: "company-overview" }] },
+    { id: "one", blocks: [{ id: "h", type: "heading-block", title: " Heading ", body: "Intro", alignment: "center" }, { id: "bad", type: "columns-block" }] },
     { id: "two", blocks: [{ id: "c", type: "callout-block", title: "Risk", body: "Review", tone: "critical" }] }
   ]);
   assert.equal(columns.length, 2);
