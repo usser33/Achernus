@@ -531,6 +531,7 @@ export interface ReviewAnkiNoteType {
 }
 
 export interface ReviewAnkiCardSource {
+  deckId: string;
   sourceKey: string;
   sourceDeckName: string;
   sourceNoteGuid: string;
@@ -579,6 +580,7 @@ export interface ReviewCard {
   tags: string[];
   /** Stable importer key (Anki GUID + card ordinal) for safe re-imports. */
   sourceKey?: string;
+  sourceDeckId?: string;
   /** Rich source metadata for an imported Anki card. */
   anki?: ReviewAnkiCardSource;
   state: ReviewCardState;
