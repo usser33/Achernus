@@ -1185,7 +1185,7 @@ export function WorkspaceStudio({ dashboardService, crmService, tasks, projects,
           </div>
         </section>}
         <button type="button" className="tw-browser-new-tab" onClick={() => { setShowSavedPages((value) => !value); setShowCreate(false); setNavigatorQuery(""); }} aria-expanded={showSavedPages}><span>＋</span> Workspace Navigator</button>
-        {showSavedPages && <section className="tw-browser-page-library" aria-label="Workspace navigator">
+        {showSavedPages && <section className="tw-browser-page-library" aria-label="Saved pages">
           <div className="tw-browser-library-heading">WORKSPACE NAVIGATOR <span>{dashboards.length}</span></div>
           <label className="tw-browser-navigator-search"><span>⌕</span><input value={navigatorQuery} onChange={(event) => setNavigatorQuery(event.target.value)} placeholder="Find a workspace..." aria-label="Find a workspace"/></label>
           <div className="tw-browser-navigator-groups">
