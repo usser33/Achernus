@@ -18,7 +18,9 @@ const GRAPH_FILTERS: Array<{ value: ObjectGraphNodeType | "all"; label: string }
   { value: "all", label: "All objects" },
   { value: "task", label: "Tasks" },
   { value: "project", label: "Projects" },
-  { value: "goal", label: "Goals" },
+  { value: "goal", label: "Global goals" },
+  { value: "project-goal", label: "Project goals" },
+  { value: "milestone", label: "Milestones" },
   { value: "habit", label: "Habits" },
   { value: "board", label: "Boards" },
   { value: "note", label: "Vault notes" }
