@@ -264,8 +264,8 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     [visualFlowRequested, candidateVisibleNodes, visualFlowEdges, visualFlowRoot, visualFlowDirection, visualFlowDepth]
   );
   const graphStatistics = useMemo(
-    () => analyzeObjectGraphStatistics(candidateVisibleNodes, visualFlowEdges),
-    [candidateVisibleNodes, visualFlowEdges]
+    () => analyzeObjectGraphStatistics(candidateVisibleNodes, relationshipEdges),
+    [candidateVisibleNodes, relationshipEdges]
   );
   const statisticsMax = (items: Array<{ count:number }>) => Math.max(1, ...items.map((item) => item.count));
   const statisticsTypeMax = statisticsMax(graphStatistics.byObjectType);
@@ -944,7 +944,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
           </div>
         </div>
         <div className="tw-object-graph-statistics-footer">
-          <div><strong>Data quality & ranking</strong><span>Duplicate relationship signatures: {graphStatistics.duplicateRelationshipCount} · Self-loops: {graphStatistics.selfLoopCount} · Outside projection: {graphStatistics.danglingEdgeCount}</span></div>
+          <div><strong>Data quality & ranking</strong><span>Duplicate relationship signatures: {graphStatistics.duplicateRelationshipCount} · Self-loops: {graphStatistics.selfLoopCount} · Outside node scope: {graphStatistics.outOfScopeRelationshipCount}</span></div>
           <div className="tw-object-graph-statistics-top">
             <strong>Most connected objects</strong>
             {graphStatistics.topDegrees.slice(0,5).map((item,index) => (
