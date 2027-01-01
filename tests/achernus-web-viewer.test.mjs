@@ -38,7 +38,8 @@ test("Achernus Browser opens web pages as separate session tabs alongside intern
   assert.match(app, /webTabs\.map\(\(tab\)/);
   assert.match(app, /const selectedWebTab = webTabs\.find/);
   assert.ok(app.includes('setSelectedId("");'));
-  assert.match(app, /closeWebTab\(tab\.id\)/);
+  assert.match(app, /else closeWebTab\(target\.id\)/);
+  assert.match(app, /const closeWebTab = \(id: string\) =>/);
   assert.match(app, /normalizeAchernusWebUrl\(value\)/);
   assert.match(app, /disabled=\{!selectedWebTab && historyIndex <= 0\}/);
   assert.match(app, /disabled=\{!selectedWebTab && \(historyIndex < 0 \|\| historyIndex >= historyIds\.length - 1\)\}/);
@@ -80,7 +81,8 @@ test("Achernus Browser phase 2 persists web tabs, loads metadata, and exposes br
   assert.match(app, /addAchernusWebHistory\(current, nextTab, Date\.now\(\)\)/);
   assert.match(app, /browserPanel === "history"/);
   assert.match(app, /openBrowserPanel\("history"\)/);
-  assert.match(app, /closeWebTab\(tab\.id\)/);
+  assert.match(app, /else closeWebTab\(target\.id\)/);
+  assert.match(app, /const closeWebTab = \(id: string\) =>/);
   assert.match(session, /export function parseAchernusWebMetadata/);
   assert.match(session, /export function restoreAchernusWebTabs/);
   assert.match(session, /export function restoreAchernusWebHistory/);
@@ -94,7 +96,7 @@ test("Achernus Browser phase 3 shows loading feedback and a per-site compatibili
   const css = await read("../src/styles/workspace-studio.css");
   assert.match(app, /diagnoseAchernusWebResponse\(response\.headers/);
   assert.ok(app.includes('title="Site compatibility information" aria-label="Site compatibility information">&lt;/&gt;</button>'));
-  assert.match(app, /selectedWebTab && !selectedWebEmbed/);
+  assert.match(app, /!selectedWebEmbed && showWebDiagnostics/);
   assert.match(app, /className="tw-browser-toolbar-tools"/);
   assert.match(app, /aria-label="Site compatibility report"/);
   assert.match(app, /Loading page…/);
