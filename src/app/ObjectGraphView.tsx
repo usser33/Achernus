@@ -5,7 +5,7 @@ import { buildObjectGraphEdgePath, buildObjectGraphHullPath, buildObjectGraphLay
 import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "../domain/object-graph/object-graph.mjs";
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
-import { filterObjectGraphEdges, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel } from "../domain/object-graph/object-graph-relationships.mjs";
+import { filterObjectGraphEdges, getObjectGraphNeighborhood, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel, OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH } from "../domain/object-graph/object-graph-relationships.mjs";
 import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
 import type { ObjectGraphViewport } from "../domain/object-graph/object-graph-viewport.mjs";
 
@@ -63,6 +63,8 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const [relationshipOriginFilter, setRelationshipOriginFilter] = useState("all");
   const [relationshipTypeFilter, setRelationshipTypeFilter] = useState("all");
   const [relationshipDirectionFilter, setRelationshipDirectionFilter] = useState<"both" | "incoming" | "outgoing">("both");
+  const [explorationMode, setExplorationMode] = useState<"all" | "focus">("all");
+  const [neighborhoodDepth, setNeighborhoodDepth] = useState(1);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [folderChoices, setFolderChoices] = useState<string[]>([]);
@@ -137,14 +139,22 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     });
   }, [combinedSnapshot, filter, query]);
 
-  const visibleNodes = useMemo(
+  const candidateVisibleNodes = useMemo(
     () => filteredNodes.slice(0, settings.visibleNodeLimit),
     [filteredNodes, settings.visibleNodeLimit]
   );
-  const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
+  const candidateVisibleNodeIds = useMemo(() => new Set(candidateVisibleNodes.map((node) => node.id)), [candidateVisibleNodes]);
   const relationshipOptions = useMemo(
     () => getObjectGraphRelationshipFilterOptions(combinedSnapshot?.edges ?? []),
     [combinedSnapshot]
+  );
+  const relationshipEdges = useMemo(
+    () => filterObjectGraphEdges(combinedSnapshot?.edges ?? [], {
+      category: relationshipCategoryFilter,
+      origin: relationshipOriginFilter,
+      relation: relationshipTypeFilter
+    }),
+    [combinedSnapshot, relationshipCategoryFilter, relationshipOriginFilter, relationshipTypeFilter]
   );
   const filteredRelationshipEdges = useMemo(
     () => filterObjectGraphEdges(combinedSnapshot?.edges ?? [], {
@@ -160,10 +170,20 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     || relationshipOriginFilter !== "all"
     || relationshipTypeFilter !== "all"
     || relationshipDirectionFilter !== "both";
-  const visibleEdges = useMemo(
-    () => filteredRelationshipEdges.filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)),
-    [filteredRelationshipEdges, visibleNodeIds]
+  const allVisibleEdges = useMemo(
+    () => filteredRelationshipEdges.filter((edge) => candidateVisibleNodeIds.has(edge.source) && candidateVisibleNodeIds.has(edge.target)),
+    [filteredRelationshipEdges, candidateVisibleNodeIds]
   );
+  const neighborhoodProjection = useMemo(
+    () => explorationMode === "focus"
+      ? getObjectGraphNeighborhood(candidateVisibleNodes, relationshipEdges, selectedNodeId, neighborhoodDepth, relationshipDirectionFilter)
+      : { nodes: candidateVisibleNodes, edges: allVisibleEdges },
+    [explorationMode, candidateVisibleNodes, relationshipEdges, allVisibleEdges, selectedNodeId, neighborhoodDepth, relationshipDirectionFilter]
+  );
+  const visibleNodes = neighborhoodProjection.nodes;
+  const visibleEdges = neighborhoodProjection.edges;
+  const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
+  const canFocusSelection = Boolean(selectedNodeId && candidateVisibleNodeIds.has(selectedNodeId));
   const isClusterLayout = settings.layoutMode === "cluster";
   const graphLayout = useMemo(
     () => isClusterLayout
@@ -195,6 +215,9 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   );
   const visibleLabelNodeIds = useMemo(() => getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId), [visibleNodes, selectedNodeId]);
   const selectedNode = combinedSnapshot?.nodes.find((node) => node.id === selectedNodeId) ?? null;
+  useEffect(() => {
+    if (explorationMode === "focus" && !canFocusSelection) setExplorationMode("all");
+  }, [explorationMode, canFocusSelection]);
   const selectedConnections = useMemo(
     () => getObjectGraphConnections(
       combinedSnapshot ? { ...combinedSnapshot, nodes: visibleNodes, edges: visibleEdges } : null,
@@ -571,6 +594,50 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
           </label>
         </div>
         <p className="tw-object-graph-relationship-hint">Direction is relative to the selected object. Filters hide connections only; Objects remain visible when relationships are hidden.</p>
+      </section>
+
+      <section className="tw-object-graph-neighborhood" aria-label="Neighborhood exploration">
+        <div className="tw-object-graph-neighborhood-copy">
+          <span>CONTEXTUAL TRAVERSAL / OBJECT NEIGHBORHOOD</span>
+          <strong>Neighborhood exploration</strong>
+          <p>{explorationMode === "focus" && selectedNode
+            ? `Showing the ${neighborhoodDepth}-hop neighborhood around ${selectedNode.title}.`
+            : "Focus on an object to explore its connected neighborhood without changing the full graph."}</p>
+        </div>
+        <div className="tw-object-graph-neighborhood-actions">
+          <button
+            type="button"
+            className={`tw-object-graph-neighborhood-button ${explorationMode === "focus" ? "is-active" : ""}`}
+            aria-pressed={explorationMode === "focus"}
+            disabled={!canFocusSelection}
+            onClick={() => { setExplorationMode("focus"); setNeighborhoodDepth(1); }}
+          >Focus selection</button>
+          {explorationMode === "focus" ? (
+            <>
+              <span className="tw-object-graph-neighborhood-depth">{neighborhoodDepth} / {OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH} hops</span>
+              <button
+                type="button"
+                className="tw-object-graph-neighborhood-button"
+                onClick={() => setNeighborhoodDepth((current) => Math.max(1, current - 1))}
+                disabled={neighborhoodDepth <= 1}
+                aria-label="Collapse neighborhood by one level"
+              >−</button>
+              <button
+                type="button"
+                className="tw-object-graph-neighborhood-button"
+                onClick={() => setNeighborhoodDepth((current) => Math.min(OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH, current + 1))}
+                disabled={neighborhoodDepth >= OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH}
+              >Expand one level</button>
+              <button
+                type="button"
+                className="tw-object-graph-neighborhood-button"
+                onClick={() => { setExplorationMode("all"); setNeighborhoodDepth(1); }}
+              >Show all objects</button>
+            </>
+          ) : (
+            <span className="tw-object-graph-neighborhood-depth">{candidateVisibleNodes.length.toLocaleString()} objects available</span>
+          )}
+        </div>
       </section>
 
       <div className="tw-object-graph-metrics">
