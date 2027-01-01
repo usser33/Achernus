@@ -155,8 +155,9 @@ function fieldToken(token, context) {
   }
   if (filter === "type") {
     const expected = stripAnkiHtml(value);
-    return '<span class="anki-type-answer" data-anki-type-answer="' + escapeAnkiHtml(expected) +
-      '" data-anki-type-state="idle"><span class="anki-type-placeholder">Type your answer</span></span>';
+    return '<span class="anki-type-answer"><input type="text" class="anki-type-input" data-expected-answer="' +
+      escapeAnkiHtml(expected) + '" aria-label="Type your answer" autocomplete="off" />' +
+      '<span class="anki-type-status" aria-live="polite"></span></span>';
   }
   if (filter === "furigana" || filter === "kana" || filter === "kanji") return furigana(value, filter);
   if (filter === "tts") {
