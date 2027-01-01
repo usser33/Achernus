@@ -1,3 +1,5 @@
+import { getMemoryStats } from "./spaced-repetition.mjs";
+
 export function buildReviewLibraryDeckOptions(decks = []) {
   return decks.flatMap((deck) => {
     const names = deck.deckNames?.length ? deck.deckNames : [deck.name];
@@ -181,7 +183,7 @@ function compareLibraryValues(left, right) {
   return String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" });
 }
 
-export function sortReviewLibraryCards(cards = [], sortKey = "due", direction = "asc") {
+export function sortReviewLibraryCards(cards = [], sortKey = "due", direction = "asc", now = Date.now()) {
   const sign = direction === "desc" ? -1 : 1;
   return [...cards].sort((a, b) => {
     const getValue = (card) => {
@@ -199,6 +201,9 @@ export function sortReviewLibraryCards(cards = [], sortKey = "due", direction = 
         case "interval": return card.intervalDays;
         case "lastReview": return card.lastReviewedAt;
         case "created": return card.createdAt;
+        case "stability": return getMemoryStats(card, now).stability;
+        case "difficulty": return getMemoryStats(card, now).difficulty;
+        case "retrievability": return getMemoryStats(card, now).retrievability;
         default: return card.title || card.prompt;
       }
     };

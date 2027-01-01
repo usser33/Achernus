@@ -4,7 +4,7 @@ import type { VaultNote } from "../domain/notes/VaultNotesService";
 import type { ReviewService } from "../domain/review/ReviewService";
 import type { AnkiImportService, AnkiImportSummary } from "../domain/review/AnkiImportService";
 import { AnkiCardRenderer } from "./review/AnkiCardRenderer";
-import { formatReviewInterval } from "../domain/review/spaced-repetition.mjs";
+import { formatFsrsDue, formatReviewInterval, FSRS_DESIRED_RETENTION, FSRS_MODEL } from "../domain/review/spaced-repetition.mjs";
 import { buildReviewLibraryDeckOptions, projectReviewLibrary, filterReviewLibraryCards, sortReviewLibraryCards } from "../domain/review/review-library-table.mjs";
 import { extractAnkiPlainText } from "../domain/review/anki-template-renderer.mjs";
 
@@ -18,11 +18,11 @@ interface Props {
   onOpenNote: (path: string) => void;
 }
 
-const RATING_OPTIONS: Array<{ value: ReviewRating; label: string; hint: string }> = [
-  { value: "again", label: "Again", hint: "10 min" },
-  { value: "hard", label: "Hard", hint: "Difficult" },
-  { value: "good", label: "Good", hint: "Remembered" },
-  { value: "easy", label: "Easy", hint: "Effortless" }
+const RATING_OPTIONS: Array<{ value: ReviewRating; label: string }> = [
+  { value: "again", label: "Again" },
+  { value: "hard", label: "Hard" },
+  { value: "good", label: "Good" },
+  { value: "easy", label: "Easy" }
 ];
 
 export function ReviewView({ service, ankiImportService, notes, projects, onOpenNote }: Props) {
@@ -204,6 +204,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     setTab("today");
   };
   const activeCard = queue[0] ?? null;
+  const activeSchedulePreview = activeCard ? service.getSchedulingPreview(activeCard, now) : null;
+  const activeMemoryStats = activeCard ? service.getMemoryStats(activeCard, now) : null;
   const activeDeckId = activeCard?.sourceDeckId ?? activeCard?.anki?.deckId ?? null;
   const activeDeck = activeDeckId ? decks.find((deck) => deck.id === activeDeckId) ?? null : null;
   const activeDeckMedia = activeDeckId ? mediaFiles.filter((media) => media.deckId === activeDeckId) : [];
@@ -218,8 +220,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     [libraryProjection.cards, librarySearch, now]
   );
   const librarySortedCards = useMemo(
-    () => sortReviewLibraryCards(librarySearchResults, librarySort, librarySortDirection),
-    [librarySearchResults, librarySort, librarySortDirection]
+    () => sortReviewLibraryCards(librarySearchResults, librarySort, librarySortDirection, now),
+    [librarySearchResults, librarySort, librarySortDirection, now]
   );
   const defaultLibraryColumnKeys = [
     "card", "deck", "status",
@@ -240,13 +242,17 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     { key: "due", label: "Due", group: "Review" },
     { key: "reps", label: "Reviews", group: "Review" },
     { key: "lastReview", label: "Last review", group: "Review" },
-    { key: "lapses", label: "Lapses", group: "Review" }
+    { key: "lapses", label: "Lapses", group: "Review" },
+    { key: "stability", label: "Stability", group: "FSRS memory" },
+    { key: "difficulty", label: "Difficulty", group: "FSRS memory" },
+    { key: "retrievability", label: "Retrievability", group: "FSRS memory" }
   ];
   const visibleLibraryColumnKeys = (libraryVisibleColumns ?? defaultLibraryColumnKeys)
     .filter((key) => libraryColumnOptions.some((option) => option.key === key));
   const selectedPreviewCard = previewLibraryCardId
     ? cards.find((card) => card.id === previewLibraryCardId) ?? null
     : null;
+  const selectedPreviewMemoryStats = selectedPreviewCard ? service.getMemoryStats(selectedPreviewCard, now) : null;
   const allVisibleLibraryCardsSelected = librarySortedCards.length > 0 &&
     librarySortedCards.every((card) => selectedLibraryCards.includes(card.id));
   const selectedLibraryCardCount = selectedLibraryCards.length;
@@ -340,7 +346,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     <div className="tw-review-page">
       <header className="tw-review-header">
         <div>
-          <div className="tw-review-kicker"><span className="tw-review-pulse" /> KNOWLEDGE RETENTION SYSTEM</div>
+          <div className="tw-review-kicker"><span className="tw-review-pulse" /> FSRS-6 MEMORY SYSTEM</div>
           <h1>Review</h1>
           <p>Build durable knowledge, one session at a time.</p>
         </div>
@@ -415,7 +421,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
           <div className="tw-review-queue-row"><span className="tw-review-queue-icon is-due">◷</span><div><strong>Due now</strong><small>Scheduled repetitions</small></div><b>{dueCount}</b></div>
           <div className="tw-review-queue-row"><span className="tw-review-queue-icon is-new">✧</span><div><strong>New cards</strong><small>Daily limit: 20</small></div><b>{Math.min(newCount, 20)}</b></div>
           <div className="tw-review-queue-row"><span className="tw-review-queue-icon is-learning">⌁</span><div><strong>Learning</strong><small>Short-term steps</small></div><b>{learningCount}</b></div>
-          <div className="tw-review-note"><strong>SM-2 SCHEDULER</strong><p>Each answer updates the next interval. Difficult cards return sooner; easy cards move further into the future.</p></div>
+          <div className="tw-review-note"><strong>{FSRS_MODEL} SCHEDULER</strong><p>Per-card stability and difficulty · {(FSRS_DESIRED_RETENTION * 100).toFixed(0)}% desired retention · adaptive learning steps.</p></div>
         </aside>
       </div>}
 
@@ -433,7 +439,13 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
           {activeCard.sourcePath && <button type="button" className="tw-review-source-link" onClick={() => onOpenNote(activeCard.sourcePath!)}>↗ Open linked note</button>}
           {!revealed ? <button type="button" className="tw-review-reveal" onClick={() => setRevealed(true)}>Reveal answer <span>↵</span></button> : <div className="tw-review-rating">
             <div className="tw-review-rating-caption">HOW WELL DID YOU REMEMBER?</div>
-            {RATING_OPTIONS.map((option) => <button type="button" key={option.value} className={`tw-review-rating-${option.value}`} onClick={() => { void rate(option.value); }}><strong>{option.label}</strong><small>{option.hint}</small></button>)}
+            {activeMemoryStats && <div className="tw-review-memory-strip">
+              <span><b>STABILITY</b>{formatReviewInterval(activeMemoryStats.stability, "review")}</span>
+              <span><b>DIFFICULTY</b>{activeMemoryStats.difficulty.toFixed(1)} / 10</span>
+              <span><b>RETRIEVABILITY</b>{Math.round(activeMemoryStats.retrievability * 100)}%</span>
+              <span className="tw-review-fsrs-model">{activeMemoryStats.model}</span>
+            </div>}
+            {RATING_OPTIONS.map((option) => <button type="button" key={option.value} className={`tw-review-rating-${option.value}`} onClick={() => { void rate(option.value); }}><strong>{option.label}</strong><small>{activeSchedulePreview?.[option.value] ?? "—"}</small></button>)}
           </div>}
         </div> : <div className="tw-review-session-complete"><span>✦</span><h2>Session complete</h2><p>You have cleared your current review queue.</p><button type="button" className="tw-primary-button" onClick={() => setStudyMode(false)}>Back to Review</button></div>}
       </section>}
@@ -484,7 +496,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
               <th className="tw-review-table-select"><input type="checkbox" aria-label="Select all visible cards" checked={allVisibleLibraryCardsSelected} onChange={toggleAllLibraryCards} /></th>
               {visibleLibraryColumnKeys.map((key) => {
                 const option = libraryColumnOptions.find((item) => item.key === key);
-                const sortable = key === "card" || key === "deck" || key === "status" || key.startsWith("field:") || ["tags","due","reps","lapses","lastReview"].includes(key);
+                const sortable = key === "card" || key === "deck" || key === "status" || key.startsWith("field:") || ["tags","due","reps","lapses","lastReview","stability","difficulty","retrievability"].includes(key);
                 return <th key={key}><button type="button" disabled={!sortable} onClick={() => sortLibraryBy(key)}>{option?.label ?? key}{librarySort === key ? (librarySortDirection === "asc" ? " ↑" : " ↓") : ""}</button></th>;
               })}
               <th>Actions</th>
@@ -495,6 +507,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
               const noteType = sourcePackage?.noteTypes.find((item) => item.id === card.anki?.noteTypeId);
               const nativeCard = !card.anki && !card.sourceDeckId;
               const dueLabel = card.state === "new" ? "New" : card.state === "suspended" ? "Paused" : new Date(card.dueAt).toLocaleDateString();
+              const memoryStats = visibleLibraryColumnKeys.some((key) => ["stability", "difficulty", "retrievability"].includes(key)) ? service.getMemoryStats(card, now) : null;
               const cellContent = (key: string) => {
                 if (key === "card") return <div className="tw-review-table-card"><button type="button" onClick={() => setPreviewLibraryCardId(card.id)}>{card.anki?.templateName || card.title}</button><small>{card.anki ? noteType?.name ?? "Anki note" : "Achernus card"}</small></div>;
                 if (key === "deck") return <span className="tw-review-table-deck">{card.anki?.sourceDeckName ?? "Achernus"}</span>;
@@ -512,6 +525,9 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
                 if (key === "reps") return String(card.repetitions);
                 if (key === "lastReview") return card.lastReviewedAt ? new Date(card.lastReviewedAt).toLocaleDateString() : "—";
                 if (key === "lapses") return String(card.lapses);
+                if (key === "stability") return formatReviewInterval(memoryStats?.stability ?? 0, "review");
+                if (key === "difficulty") return (memoryStats?.difficulty ?? 0).toFixed(1) + " / 10";
+                if (key === "retrievability") return Math.round((memoryStats?.retrievability ?? 0) * 100) + "%";
                 return "—";
               };
               return <tr key={card.id} className={selectedLibraryCards.includes(card.id) ? "is-selected" : ""}>
@@ -529,6 +545,13 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
         <section className="tw-review-preview-dialog" role="dialog" aria-modal="true" aria-label="Card details" onClick={(event) => event.stopPropagation()}>
           <header><div><span>CARD INSPECTOR</span><h2>{selectedPreviewCard.title}</h2><small>{selectedPreviewCard.anki?.sourceDeckName ?? "Achernus"} · {selectedPreviewCard.anki?.templateName ?? "Native card"}</small></div><button type="button" aria-label="Close preview" onClick={() => setPreviewLibraryCardId(null)}>×</button></header>
           <div className="tw-review-preview-meta"><span className={`tw-review-state state-${selectedPreviewCard.state}`}>{stateLabel(selectedPreviewCard.state)}</span><span>{selectedPreviewCard.repetitions} reviews</span><span>{selectedPreviewCard.lapses} lapses</span><span>Due: {selectedPreviewCard.state === "new" ? "New" : selectedPreviewCard.state === "suspended" ? "Paused" : new Date(selectedPreviewCard.dueAt).toLocaleString()}</span></div>
+          {selectedPreviewMemoryStats && <div className="tw-review-inspector-memory">
+            <div><span>MODEL</span><strong>{selectedPreviewMemoryStats.model}</strong></div>
+            <div><span>STABILITY</span><strong>{formatReviewInterval(selectedPreviewMemoryStats.stability, "review")}</strong></div>
+            <div><span>DIFFICULTY</span><strong>{selectedPreviewMemoryStats.difficulty.toFixed(1)} / 10</strong></div>
+            <div><span>RETRIEVABILITY</span><strong>{Math.round(selectedPreviewMemoryStats.retrievability * 100)}%</strong></div>
+            <div><span>MIGRATION</span><strong>{selectedPreviewMemoryStats.migration}</strong></div>
+          </div>}
           {selectedPreviewCard.anki ? <div className="tw-review-preview-fields">
             {Object.entries(selectedPreviewCard.anki.fields).map(([field, value]) => <article key={field}><span>{field}</span><p>{formatReviewLibraryFieldPreview(value, 10000) || "—"}</p></article>)}
           </div> : <div className="tw-review-preview-fields"><article><span>Question</span><p>{selectedPreviewCard.prompt}</p></article><article><span>Answer</span><p>{selectedPreviewCard.answer}</p></article></div>}
@@ -542,7 +565,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
         <div className="tw-review-insight-grid"><div><span>RETENTION RATE</span><strong>{retention}%</strong><small>Hard, Good + Easy ratings</small></div><div><span>TOTAL REVIEWS</span><strong>{recentLogs.length}</strong><small>Recorded in the last 30 days</small></div><div><span>ACTIVE LIBRARY</span><strong>{cards.filter((card) => card.state !== "suspended").length}</strong><small>Cards not suspended</small></div></div>
         <div className="tw-review-history"><div className="tw-review-history-heading">RECENT ACTIVITY <span>{logs.length} records</span></div>{logs.slice(0, 12).map((log) => {
           const card = cards.find((item) => item.id === log.cardId);
-          return <div className="tw-review-history-row" key={log.id}><span className={`rating-${log.rating}`}>{log.rating.toUpperCase()}</span><strong>{card?.title ?? "Deleted card"}</strong><time>{new Date(log.reviewedAt).toLocaleString()}</time><small>{formatReviewInterval(log.intervalDays, log.nextState)}</small></div>;
+          return <div className="tw-review-history-row" key={log.id}><span className={`rating-${log.rating}`}>{log.rating.toUpperCase()}</span><strong>{card?.title ?? "Deleted card"}</strong><time>{new Date(log.reviewedAt).toLocaleString()}</time><small>{formatFsrsDue(log.nextDueAt - log.reviewedAt)}</small></div>;
         })}{!logs.length && <p className="tw-review-muted">Your review history will appear here after your first session.</p>}</div>
       </section>}
     </div>

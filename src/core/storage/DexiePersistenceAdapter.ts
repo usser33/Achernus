@@ -242,6 +242,10 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
     return this.db.reviewLogs.orderBy("reviewedAt").reverse().limit(safeLimit).toArray();
   }
 
+  async listAllReviewLogs(): Promise<ReviewLog[]> {
+    return this.db.reviewLogs.orderBy("reviewedAt").toArray();
+  }
+
   async listHabits(): Promise<Habit[]> { return this.db.habits.orderBy("order").toArray(); }
   async getHabit(id: string): Promise<Habit | undefined> { return this.db.habits.get(id); }
   async saveHabit(habit: Habit): Promise<void> {

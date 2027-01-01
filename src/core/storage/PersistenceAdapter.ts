@@ -70,6 +70,7 @@ export interface PersistenceAdapter {
   recordReview(card: ReviewCard, log: ReviewLog): Promise<void>;
   deleteReviewCard(id: string): Promise<void>;
   listReviewLogs(limit?: number): Promise<ReviewLog[]>;
+  listAllReviewLogs(): Promise<ReviewLog[]>;
   listHabits(): Promise<Habit[]>;
   getHabit(id: string): Promise<Habit | undefined>;
   saveHabit(habit: Habit): Promise<void>;
