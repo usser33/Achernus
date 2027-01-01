@@ -37,11 +37,11 @@ export function analyzeObjectGraphStatistics(nodes, edges) {
   const nodeIds = new Set(safeNodes.map((node) => node.id));
   const rawEdges = list(edges);
   let selfLoopCount = 0;
-  let danglingEdgeCount = 0;
+  let outOfScopeRelationshipCount = 0;
   for (const edge of rawEdges) {
     if (typeof edge?.source !== "string" || typeof edge?.target !== "string"
       || !nodeIds.has(edge.source) || !nodeIds.has(edge.target)) {
-      danglingEdgeCount += 1;
+      outOfScopeRelationshipCount += 1;
     } else if (edge.source === edge.target) {
       selfLoopCount += 1;
     }
@@ -98,7 +98,7 @@ export function analyzeObjectGraphStatistics(nodes, edges) {
     relationshipCount: totalRelationships,
     uniqueRelationshipCount: uniqueEdgeCount,
     duplicateRelationshipCount,
-    danglingEdgeCount,
+    outOfScopeRelationshipCount,
     selfLoopCount,
     connectedObjectCount: connectedObjects,
     isolatedObjectCount: totalObjects - connectedObjects,
