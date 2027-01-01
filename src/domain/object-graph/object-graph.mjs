@@ -1,4 +1,4 @@
-const NODE_TYPES = ["task", "project", "goal", "project-goal", "milestone", "habit", "board", "note"];
+const NODE_TYPES = ["task", "project", "goal", "project-goal", "milestone", "habit", "board", "crm-contact", "crm-company", "crm-deal", "crm-activity", "note"];
 
 function list(value) { return Array.isArray(value) ? value : []; }
 function text(value, fallback = "") { return typeof value === "string" && value.trim() ? value.trim() : fallback; }
@@ -16,6 +16,10 @@ export function buildNativeObjectGraph(input = {}, options = {}) {
   const taskTags = list(input.taskTags);
   const projectGoals = list(input.projectGoals);
   const milestones = list(input.milestones);
+  const crmContacts = list(input.crmContacts);
+  const crmCompanies = list(input.crmCompanies);
+  const crmDeals = list(input.crmDeals);
+  const crmActivities = list(input.crmActivities);
   const nodes = [];
   const nodeIds = new Set();
   const edges = [];
@@ -41,6 +45,10 @@ export function buildNativeObjectGraph(input = {}, options = {}) {
   for (const goal of goals) addNode("goal", goal, goal.title, goal.category || "Global goal", goal.status);
   for (const goal of projectGoals) addNode("project-goal", goal, goal.title, "Project goal", goal.status, null, goal.projectId);
   for (const milestone of milestones) addNode("milestone", milestone, milestone.title, "Project milestone", milestone.status, null, milestone.projectId);
+  for (const contact of crmContacts) addNode("crm-contact", contact, contact.name, contact.role || "CRM contact", contact.lifecycleStage);
+  for (const company of crmCompanies) addNode("crm-company", company, company.name, company.industry || company.domain || "CRM company", "company");
+  for (const deal of crmDeals) addNode("crm-deal", deal, deal.title, deal.currency ? `${deal.currency} ${deal.value}` : "Opportunity", deal.stage);
+  for (const activity of crmActivities) addNode("crm-activity", activity, activity.title, activity.type || "CRM activity", activity.type);
   for (const board of boards) addNode("board", board, board.name, "Board", "active");
 
   const addEdge = (fromType, fromId, toType, toId, relation) => {
@@ -75,6 +83,27 @@ export function buildNativeObjectGraph(input = {}, options = {}) {
     for (const taskId of list(milestone.linkedTaskIds)) addEdge("milestone", milestone.id, "task", taskId, "tracks-task");
     for (const prerequisiteId of list(milestone.dependsOnMilestoneIds)) addEdge("milestone", milestone.id, "milestone", prerequisiteId, "depends-on-milestone");
   }
+  for (const contact of crmContacts) {
+    if (contact.companyId) addEdge("crm-contact", contact.id, "crm-company", contact.companyId, "works-with");
+    for (const projectId of list(contact.projectIds)) addEdge("crm-contact", contact.id, "project", projectId, "involved-in");
+    for (const taskId of list(contact.linkedTaskIds)) addEdge("crm-contact", contact.id, "task", taskId, "related-task");
+  }
+  for (const company of crmCompanies) {
+    for (const projectId of list(company.projectIds)) addEdge("crm-company", company.id, "project", projectId, "linked-project");
+  }
+  for (const deal of crmDeals) {
+    if (deal.companyId) addEdge("crm-deal", deal.id, "crm-company", deal.companyId, "belongs-to-company");
+    if (deal.contactId) addEdge("crm-deal", deal.id, "crm-contact", deal.contactId, "owned-by-contact");
+    if (deal.projectId) addEdge("crm-deal", deal.id, "project", deal.projectId, "linked-project");
+    for (const taskId of list(deal.linkedTaskIds)) addEdge("crm-deal", deal.id, "task", taskId, "supports-deal");
+  }
+  for (const activity of crmActivities) {
+    if (activity.contactId) addEdge("crm-activity", activity.id, "crm-contact", activity.contactId, "about-contact");
+    if (activity.companyId) addEdge("crm-activity", activity.id, "crm-company", activity.companyId, "about-company");
+    if (activity.dealId) addEdge("crm-activity", activity.id, "crm-deal", activity.dealId, "about-deal");
+    if (activity.projectId) addEdge("crm-activity", activity.id, "project", activity.projectId, "about-project");
+    if (activity.taskId) addEdge("crm-activity", activity.id, "task", activity.taskId, "about-task");
+  }
   for (const habit of habits) {
     for (const projectId of list(habit.linkedProjectIds)) addEdge("habit", habit.id, "project", projectId, "contributes-to");
     for (const goalId of list(habit.linkedGlobalGoalIds)) addEdge("habit", habit.id, "goal", goalId, "supports-goal");
@@ -108,8 +137,8 @@ export function layoutGraphNodes(nodes, width = 1000, height = 640) {
   const safeNodes = list(nodes);
   const centerX = width / 2;
   const centerY = height / 2;
-  const rings = { project: 95, goal: 150, "project-goal": 205, milestone: 255, habit: 300, board: 340, task: 380, note: 420 };
-  const offsets = { project: -Math.PI / 2, goal: -Math.PI / 3, "project-goal": -Math.PI / 5, milestone: Math.PI / 4, habit: Math.PI / 6, board: Math.PI, task: 0, note: Math.PI / 2 };
+  const rings = { project: 85, goal: 120, "project-goal": 155, milestone: 190, habit: 225, board: 260, "crm-company": 295, "crm-contact": 325, "crm-deal": 355, "crm-activity": 380, task: 390, note: 390 };
+  const offsets = { project: -Math.PI / 2, goal: -Math.PI / 3, "project-goal": -Math.PI / 5, milestone: Math.PI / 4, habit: Math.PI / 6, board: Math.PI, "crm-company": Math.PI / 2, "crm-contact": -Math.PI / 2, "crm-deal": 0, "crm-activity": Math.PI, task: Math.PI / 6, note: Math.PI / 2 };
   const groups = new Map(NODE_TYPES.map((type) => [type, []]));
   for (const node of safeNodes) {
     if (!groups.has(node.type)) groups.set(node.type, []);
@@ -149,5 +178,5 @@ export function getObjectGraphConnections(snapshot, nodeId) {
 }
 
 export function getObjectGraphTypeLabel(type) {
-  return ({ task: "Tasks", project: "Projects", habit: "Habits", goal: "Global goals", "project-goal": "Project goals", milestone: "Milestones", board: "Boards", note: "Notes" })[type] ?? "Objects";
+  return ({ task: "Tasks", project: "Projects", habit: "Habits", goal: "Global goals", "project-goal": "Project goals", milestone: "Milestones", board: "Boards", "crm-contact": "CRM contacts", "crm-company": "CRM companies", "crm-deal": "Opportunities", "crm-activity": "CRM activities", note: "Notes" })[type] ?? "Objects";
 }
