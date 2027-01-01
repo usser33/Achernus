@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 
-const [view, css, graph, settings] = await Promise.all([
+const [view, css, graph, settings, viewport] = await Promise.all([
   readFile(new URL("../src/app/ObjectGraphView.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/styles/object-graph.css", import.meta.url), "utf8"),
   readFile(new URL("../src/domain/object-graph/object-graph.mjs", import.meta.url), "utf8"),
-  readFile(new URL("../src/domain/object-graph/object-graph-settings.mjs", import.meta.url), "utf8")
+  readFile(new URL("../src/domain/object-graph/object-graph-settings.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../src/domain/object-graph/object-graph-viewport.mjs", import.meta.url), "utf8")
 ]);
 
 test("Qubit Graph presents relationship communities as soft islands and curved bridges", () => {
@@ -54,9 +55,9 @@ test("Qubit Graph pans, zooms, fits and recenters both layout modes", () => {
   assert.match(view, /Canvas navigation/);
   assert.match(view, />Fit<\/button>/);
   assert.match(view, />Center<\/button>/);
-  assert.match(graph, /export function fitGraphViewport/);
-  assert.match(graph, /export function zoomGraphViewportAtPoint/);
-  assert.match(graph, /export function panGraphViewport/);
+  assert.match(viewport, /export function fitGraphViewport/);
+  assert.match(viewport, /export function zoomGraphViewportAtPoint/);
+  assert.match(viewport, /export function panGraphViewport/);
   assert.match(css, /\.tw-object-graph-viewport-controls/);
   assert.match(css, /touch-action: none/);
 });
