@@ -9,6 +9,7 @@ import { findObjectGraphRelationshipPath } from "../domain/object-graph/object-g
 import { analyzeObjectGraphIntelligence } from "../domain/object-graph/object-graph-intelligence.mjs";
 import { analyzeObjectGraphImpact } from "../domain/object-graph/object-graph-impact.mjs";
 import { simulateObjectGraphScenario } from "../domain/object-graph/object-graph-scenario.mjs";
+import { analyzeObjectGraphStatistics } from "../domain/object-graph/object-graph-statistics.mjs";
 import { buildObjectGraphDependencyFlow, buildObjectGraphStructuralHeatmap, rankObjectGraphCentrality } from "../domain/object-graph/object-graph-visual-analytics.mjs";
 import { filterObjectGraphEdges, getObjectGraphNeighborhood, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel, OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH } from "../domain/object-graph/object-graph-relationships.mjs";
 import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
@@ -262,6 +263,18 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
       : null,
     [visualFlowRequested, candidateVisibleNodes, visualFlowEdges, visualFlowRoot, visualFlowDirection, visualFlowDepth]
   );
+  const graphStatistics = useMemo(
+    () => analyzeObjectGraphStatistics(candidateVisibleNodes, visualFlowEdges),
+    [candidateVisibleNodes, visualFlowEdges]
+  );
+  const statisticsMax = (items: Array<{ count:number }>) => Math.max(1, ...items.map((item) => item.count));
+  const statisticsTypeMax = statisticsMax(graphStatistics.byObjectType);
+  const statisticsCategoryMax = statisticsMax(graphStatistics.byRelationshipCategory);
+  const statisticsRelationMax = statisticsMax(graphStatistics.byRelationshipType.slice(0,8));
+  const statisticsSourceMax = statisticsMax(graphStatistics.bySource);
+  const statisticsStatusMax = statisticsMax(graphStatistics.byStatus);
+  const statisticsBarWidth = (count:number, maximum:number) => `${Math.max(0, Math.min(100, count / maximum * 100))}%`;
+
   const visualFlowLayout = useMemo(() => {
     if (!visualFlowMap?.found) return null;
     const largestLayer = Math.max(1, ...visualFlowMap.levels.map((level) => level.nodes.length));
@@ -828,6 +841,124 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
 
 
 
+
+
+      <section className="tw-object-graph-statistics" aria-label="Graph Statistics">
+        <div className="tw-object-graph-statistics-header">
+          <div><span>QUANTITATIVE PROFILE / CURRENT FILTERED PROJECTION</span><strong>Graph Statistics</strong></div>
+          <span>Read-only · Updates with graph filters</span>
+        </div>
+        <div className="tw-object-graph-statistics-kpis">
+          <div className="tw-object-graph-statistics-kpi"><span>OBJECTS</span><strong>{graphStatistics.objectCount.toLocaleString()}</strong></div>
+          <div className="tw-object-graph-statistics-kpi"><span>RELATIONSHIPS</span><strong>{graphStatistics.relationshipCount.toLocaleString()}</strong><small>{graphStatistics.uniqueRelationshipCount.toLocaleString()} unique signatures</small></div>
+          <div className="tw-object-graph-statistics-kpi"><span>CONNECTED OBJECTS</span><strong>{graphStatistics.connectedObjectCount.toLocaleString()}</strong><small>{(graphStatistics.connectedObjectShare * 100).toFixed(1)}% of visible objects</small></div>
+          <div className="tw-object-graph-statistics-kpi"><span>AVERAGE DEGREE</span><strong>{graphStatistics.averageDegree.toFixed(2)}</strong><small>Unique neighboring objects</small></div>
+          <div className="tw-object-graph-statistics-kpi"><span>NETWORK DENSITY</span><strong>{(graphStatistics.density * 100).toFixed(1)}%</strong><small>{graphStatistics.componentCount} weak components</small></div>
+          <div className="tw-object-graph-statistics-kpi"><span>LARGEST COMPONENT</span><strong>{graphStatistics.largestComponentSize.toLocaleString()}</strong><small>{(graphStatistics.largestComponentShare * 100).toFixed(1)}% of graph</small></div>
+        </div>
+        <div className="tw-object-graph-statistics-secondary">
+          <div><span>MEDIAN DEGREE</span><strong>{graphStatistics.medianDegree}</strong></div>
+          <div><span>95TH PERCENTILE</span><strong>{graphStatistics.p95Degree}</strong></div>
+          <div><span>MAX DEGREE</span><strong>{graphStatistics.maxDegree}</strong></div>
+          <div><span>AVG. INCOMING</span><strong>{graphStatistics.averageInDegree.toFixed(2)}</strong></div>
+          <div><span>AVG. OUTGOING</span><strong>{graphStatistics.averageOutDegree.toFixed(2)}</strong></div>
+          <div><span>ISOLATED</span><strong>{graphStatistics.isolatedObjectCount}</strong></div>
+        </div>
+        <div className="tw-object-graph-statistics-grid">
+          <div className="tw-object-graph-statistics-card">
+            <div className="tw-object-graph-statistics-card-header"><strong>Degree distribution</strong><span>Unique neighbors per object</span></div>
+            <div className="tw-object-graph-statistics-bars">
+              {graphStatistics.degreeBuckets.map((bucket) => (
+                <div key={bucket.key} className="tw-object-graph-statistics-bar-row">
+                  <span>{bucket.label} links</span>
+                  <div className="tw-object-graph-statistics-track"><i style={{ width:statisticsBarWidth(bucket.count, statisticsMax(graphStatistics.degreeBuckets)) }} /></div>
+                  <strong>{bucket.count}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="tw-object-graph-statistics-card">
+            <div className="tw-object-graph-statistics-card-header"><strong>Objects by type</strong><span>{graphStatistics.byObjectType.length} categories</span></div>
+            <div className="tw-object-graph-statistics-bars">
+              {graphStatistics.byObjectType.slice(0,10).map((item) => (
+                <div key={item.key} className="tw-object-graph-statistics-bar-row">
+                  <span title={item.label}>{item.label}</span>
+                  <div className="tw-object-graph-statistics-track"><i style={{ width:statisticsBarWidth(item.count,statisticsTypeMax) }} /></div>
+                  <strong>{item.count}</strong>
+                </div>
+              ))}
+              {graphStatistics.byObjectType.length > 10 && <small className="tw-object-graph-statistics-footnote">{graphStatistics.byObjectType.length - 10} more types.</small>}
+            </div>
+          </div>
+          <div className="tw-object-graph-statistics-card">
+            <div className="tw-object-graph-statistics-card-header"><strong>Relationships by category</strong><span>Taxonomy</span></div>
+            <div className="tw-object-graph-statistics-bars">
+              {graphStatistics.byRelationshipCategory.map((item) => (
+                <div key={item.key} className="tw-object-graph-statistics-bar-row">
+                  <span title={item.label}>{item.label}</span>
+                  <div className="tw-object-graph-statistics-track"><i style={{ width:statisticsBarWidth(item.count,statisticsCategoryMax) }} /></div>
+                  <strong>{item.count}</strong>
+                </div>
+              ))}
+              {!graphStatistics.byRelationshipCategory.length && <span className="tw-object-graph-statistics-empty">No relationships in this projection.</span>}
+            </div>
+          </div>
+          <div className="tw-object-graph-statistics-card">
+            <div className="tw-object-graph-statistics-card-header"><strong>Most common relationship types</strong><span>Top 8</span></div>
+            <div className="tw-object-graph-statistics-bars">
+              {graphStatistics.byRelationshipType.slice(0,8).map((item) => (
+                <div key={item.key} className="tw-object-graph-statistics-bar-row">
+                  <span title={item.label}>{item.label}</span>
+                  <div className="tw-object-graph-statistics-track"><i style={{ width:statisticsBarWidth(item.count,statisticsRelationMax) }} /></div>
+                  <strong>{item.count}</strong>
+                </div>
+              ))}
+              {!graphStatistics.byRelationshipType.length && <span className="tw-object-graph-statistics-empty">No relationships in this projection.</span>}
+            </div>
+          </div>
+          <div className="tw-object-graph-statistics-card">
+            <div className="tw-object-graph-statistics-card-header"><strong>Objects by source</strong><span>Native / Vault</span></div>
+            <div className="tw-object-graph-statistics-bars">
+              {graphStatistics.bySource.map((item) => (
+                <div key={item.key} className="tw-object-graph-statistics-bar-row">
+                  <span>{item.label}</span>
+                  <div className="tw-object-graph-statistics-track"><i style={{ width:statisticsBarWidth(item.count,statisticsSourceMax) }} /></div>
+                  <strong>{item.count}</strong>
+                </div>
+              ))}
+              {!graphStatistics.bySource.length && <span className="tw-object-graph-statistics-empty">No objects in this projection.</span>}
+            </div>
+          </div>
+          <div className="tw-object-graph-statistics-card">
+            <div className="tw-object-graph-statistics-card-header"><strong>Objects by status</strong><span>Current snapshot</span></div>
+            <div className="tw-object-graph-statistics-bars">
+              {graphStatistics.byStatus.slice(0,8).map((item) => (
+                <div key={item.key} className="tw-object-graph-statistics-bar-row">
+                  <span title={item.label}>{item.label}</span>
+                  <div className="tw-object-graph-statistics-track"><i style={{ width:statisticsBarWidth(item.count,statisticsStatusMax) }} /></div>
+                  <strong>{item.count}</strong>
+                </div>
+              ))}
+              {graphStatistics.byStatus.length > 8 && <small className="tw-object-graph-statistics-footnote">{graphStatistics.byStatus.length - 8} more statuses.</small>}
+            </div>
+          </div>
+        </div>
+        <div className="tw-object-graph-statistics-footer">
+          <div><strong>Data quality & ranking</strong><span>Duplicate relationship signatures: {graphStatistics.duplicateRelationshipCount} · Self-loops: {graphStatistics.selfLoopCount} · Outside projection: {graphStatistics.danglingEdgeCount}</span></div>
+          <div className="tw-object-graph-statistics-top">
+            <strong>Most connected objects</strong>
+            {graphStatistics.topDegrees.slice(0,5).map((item,index) => (
+              <button key={item.node.id} type="button" onClick={() => setSelectedNodeId(item.node.id)}>
+                <span>{index + 1}. {item.node.title}</span><small>{item.degree} neighbors</small>
+              </button>
+            ))}
+            {!graphStatistics.topDegrees.length && <span className="tw-object-graph-statistics-empty">No objects to rank.</span>}
+          </div>
+        </div>
+        <div className="tw-object-graph-statistics-disclaimer">
+          All values describe the current filtered projection. Degree counts unique neighboring objects; relationship totals count edge records. Density uses unique undirected pairs. "Outside projection" includes edges whose endpoints are excluded by the current object filters or visible-node limit; it does not automatically indicate corrupted data.
+        </div>
+      </section>
 
       <section className="tw-object-graph-visual-analytics" aria-label="Graph Visual Analytics">
         <div className="tw-object-graph-visual-header">
