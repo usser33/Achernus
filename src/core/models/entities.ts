@@ -439,12 +439,27 @@ export interface SavedView {
   updatedAt: number;
 }
 
+export type WorkspacePageKind = "general" | "company" | "project" | "team" | "person";
+export type WorkspaceEntityReferenceType = "crm-company" | "project" | "project-team" | "crm-contact";
+
+/** A stable reference to an existing Achernus object; pages never own copies of entity data. */
+export interface WorkspaceEntityReference {
+  type: WorkspaceEntityReferenceType;
+  id: string;
+}
+
 export interface Dashboard {
   id: string;
   name: string;
   description: string;
   createdAt: number;
   updatedAt: number;
+  /** Optional page classification. Missing values are treated as legacy general pages. */
+  pageKind?: WorkspacePageKind;
+  /** Optional binding to an existing entity in the Achernus data layer. */
+  entityRef?: WorkspaceEntityReference | null;
+  icon?: string | null;
+  coverImage?: string | null;
 }
 
 export interface DashboardWidget {
