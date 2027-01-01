@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Project, ReviewCard, ReviewLog, ReviewRating } from "../core/models/entities";
 import type { VaultNote } from "../domain/notes/VaultNotesService";
-import { ReviewService } from "../domain/review/ReviewService";
+import type { ReviewService } from "../domain/review/ReviewService";
 import { formatReviewInterval } from "../domain/review/spaced-repetition.mjs";
 
 type ReviewTab = "today" | "library" | "insights";
