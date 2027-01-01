@@ -513,6 +513,43 @@ export interface HabitException { id: string; habitId: string; startDate: string
 export type ReviewCardState = "new" | "learning" | "review" | "suspended";
 export type ReviewRating = "again" | "hard" | "good" | "easy";
 
+export type ReviewFSRSStateValue = 0 | 1 | 2 | 3;
+export type ReviewFSRSMigration = "fresh" | "replayed" | "estimated";
+
+/** Persisted FSRS-6 memory state. The due date is retained on SM-2 migration. */
+export interface ReviewFSRSState {
+  version: 1;
+  model: "FSRS-6";
+  state: ReviewFSRSStateValue;
+  dueAt: number;
+  stability: number;
+  difficulty: number;
+  elapsedDays: number;
+  scheduledDays: number;
+  learningSteps: number;
+  repetitions: number;
+  lapses: number;
+  lastReviewedAt: number | null;
+  migration: ReviewFSRSMigration;
+}
+
+export interface ReviewFSRSLog {
+  model: "FSRS-6";
+  before: ReviewFSRSState;
+  after: ReviewFSRSState;
+  schedulerLog: {
+    state: ReviewFSRSStateValue;
+    dueAt: number;
+    stability: number;
+    difficulty: number;
+    elapsedDays: number;
+    lastElapsedDays: number;
+    scheduledDays: number;
+    learningSteps: number;
+    reviewedAt: number;
+  };
+}
+
 /** A local-first flashcard linked to an optional Vault note and project. */
 export interface ReviewAnkiTemplate {
   name: string;
@@ -584,6 +621,8 @@ export interface ReviewCard {
   sourceDeckId?: string;
   /** Rich source metadata for an imported Anki card. */
   anki?: ReviewAnkiCardSource;
+  /** Canonical FSRS-6 memory state; absent only on legacy records awaiting migration. */
+  fsrs?: ReviewFSRSState;
   state: ReviewCardState;
   dueAt: number;
   intervalDays: number;
@@ -606,6 +645,8 @@ export interface ReviewLog {
   previousDueAt: number;
   nextDueAt: number;
   intervalDays: number;
+  /** FSRS memory-state transition and scheduler log; absent on pre-FSRS history. */
+  fsrs?: ReviewFSRSLog;
 }
 
 export interface WorkspaceSnapshot {
