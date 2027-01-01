@@ -7,6 +7,7 @@ import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mj
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
 import { findObjectGraphRelationshipPath } from "../domain/object-graph/object-graph-pathfinding.mjs";
 import { analyzeObjectGraphIntelligence } from "../domain/object-graph/object-graph-intelligence.mjs";
+import { analyzeObjectGraphImpact } from "../domain/object-graph/object-graph-impact.mjs";
 import { filterObjectGraphEdges, getObjectGraphNeighborhood, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel, OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH } from "../domain/object-graph/object-graph-relationships.mjs";
 import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
 import type { ObjectGraphViewport } from "../domain/object-graph/object-graph-viewport.mjs";
@@ -72,6 +73,10 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const [pathEndId, setPathEndId] = useState<string>("");
   const [pathDirection, setPathDirection] = useState<"directed" | "both">("directed");
   const [pathRequested, setPathRequested] = useState(false);
+  const [impactRootId, setImpactRootId] = useState<string>("");
+  const [impactFlow, setImpactFlow] = useState<"dependents" | "prerequisites">("dependents");
+  const [impactDepth, setImpactDepth] = useState(3);
+  const [impactRequested, setImpactRequested] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [folderChoices, setFolderChoices] = useState<string[]>([]);
   const [folderLoading, setFolderLoading] = useState(false);
@@ -227,6 +232,23 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
       relationshipEdges.filter((edge) => candidateVisibleNodeIds.has(edge.source) && candidateVisibleNodeIds.has(edge.target))
     ),
     [candidateVisibleNodes, candidateVisibleNodeIds, relationshipEdges]
+  );
+  const impactRoot = candidateVisibleNodeIds.has(impactRootId)
+    ? impactRootId
+    : selectedNodeId && candidateVisibleNodeIds.has(selectedNodeId)
+      ? selectedNodeId
+      : candidateVisibleNodes[0]?.id || "";
+  const impactAnalysis = useMemo(
+    () => impactRequested
+      ? analyzeObjectGraphImpact(
+        candidateVisibleNodes,
+        relationshipEdges.filter((edge) => candidateVisibleNodeIds.has(edge.source) && candidateVisibleNodeIds.has(edge.target)),
+        impactRoot,
+        impactFlow,
+        impactDepth
+      )
+      : null,
+    [impactRequested, candidateVisibleNodes, candidateVisibleNodeIds, relationshipEdges, impactRoot, impactFlow, impactDepth]
   );
   const pathStart = pathStartId || selectedNodeId || candidateVisibleNodes[0]?.id || "";
   const pathEnd = pathEndId || candidateVisibleNodes.find((node) => node.id !== pathStart)?.id || pathStart;
@@ -718,6 +740,82 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
             </div>
           </div>
         </div>
+      </section>
+
+
+      <section className="tw-object-graph-impact" aria-label="Graph Impact Analysis">
+        <div className="tw-object-graph-impact-header">
+          <div><span>DEPENDENCY PROPAGATION / CHANGE SCOPE</span><strong>Graph Impact Analysis</strong></div>
+          <span className="tw-object-graph-impact-scope">Dependency-only traversal · Context shown separately</span>
+        </div>
+        <div className="tw-object-graph-impact-controls">
+          <label>FOCUS OBJECT
+            <select value={impactRoot} onChange={(event) => { setImpactRootId(event.target.value); setImpactRequested(false); }}>
+              {candidateVisibleNodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
+            </select>
+          </label>
+          <label>IMPACT DIRECTION
+            <select value={impactFlow} onChange={(event) => { setImpactFlow(event.target.value as "dependents" | "prerequisites"); setImpactRequested(false); }}>
+              <option value="dependents">Find dependents</option>
+              <option value="prerequisites">Find prerequisites</option>
+            </select>
+          </label>
+          <label>MAX DEPTH
+            <select value={impactDepth} onChange={(event) => { setImpactDepth(Number(event.target.value)); setImpactRequested(false); }}>
+              <option value={1}>1 hop</option><option value={2}>2 hops</option><option value={3}>3 hops</option><option value={4}>4 hops</option><option value={5}>5 hops</option>
+            </select>
+          </label>
+          <button type="button" className="tw-object-graph-secondary" disabled={!impactRoot || candidateVisibleNodes.length === 0} onClick={() => setImpactRequested(true)}>Analyze impact</button>
+        </div>
+        {impactAnalysis && (
+          <>
+            <div className="tw-object-graph-impact-metrics">
+              <div className="tw-object-graph-impact-metric"><span>DIRECT {impactFlow.toUpperCase()}</span><strong>{impactAnalysis.direct.length}</strong></div>
+              <div className="tw-object-graph-impact-metric"><span>INDIRECT {impactFlow.toUpperCase()}</span><strong>{impactAnalysis.indirect.length}</strong></div>
+              <div className="tw-object-graph-impact-metric"><span>RELATED CONTEXT</span><strong>{impactAnalysis.relatedContext.length}</strong></div>
+              <div className="tw-object-graph-impact-metric"><span>DEPENDENCY EDGES</span><strong>{impactAnalysis.dependencyEdgeCount}</strong></div>
+            </div>
+            <div className="tw-object-graph-impact-columns">
+              <div className="tw-object-graph-impact-card">
+                <strong>{impactFlow === "dependents" ? "Direct dependents" : "Direct prerequisites"}</strong>
+                <div className="tw-object-graph-impact-list">
+                  {impactAnalysis.direct.length ? impactAnalysis.direct.map((item) => (
+                    <button key={item.node.id} type="button" className="tw-object-graph-impact-item" onClick={() => setSelectedNodeId(item.node.id)} title={`Connected through ${item.edge.relation}`}>
+                      <span>{item.node.title}</span><small>{getObjectGraphRelationshipLabel(item.edge.relation)}</small>
+                    </button>
+                  )) : <span className="tw-object-graph-impact-empty">No direct dependency links in this direction.</span>}
+                </div>
+              </div>
+              <div className="tw-object-graph-impact-card">
+                <strong>{impactFlow === "dependents" ? "Indirect dependents" : "Indirect prerequisites"}</strong>
+                <div className="tw-object-graph-impact-list">
+                  {impactAnalysis.indirect.length ? impactAnalysis.indirect.map((item) => (
+                    <button key={item.node.id} type="button" className="tw-object-graph-impact-item" onClick={() => setSelectedNodeId(item.node.id)} title={`Reached through ${item.viaNodeId} at depth ${item.depth}`}>
+                      <span>{item.node.title}</span><small>{item.depth} hops</small>
+                    </button>
+                  )) : <span className="tw-object-graph-impact-empty">No indirect dependency chain found.</span>}
+                </div>
+                {impactAnalysis.hasMore && <span className="tw-object-graph-impact-note">More dependency impact exists beyond this depth. Increase Max depth to continue.</span>}
+              </div>
+              <div className="tw-object-graph-impact-card">
+                <strong>Related context</strong>
+                <div className="tw-object-graph-impact-list">
+                  {impactAnalysis.relatedContext.length ? impactAnalysis.relatedContext.slice(0, 12).map((item) => (
+                    <button key={item.node.id} type="button" className="tw-object-graph-impact-item" onClick={() => setSelectedNodeId(item.node.id)} title={item.relationships.map((entry) => entry.edge.relation).join(", ")}>
+                      <span>{item.node.title}</span><small>{getObjectGraphTypeLabel(item.node.type)}</small>
+                    </button>
+                  )) : <span className="tw-object-graph-impact-empty">No non-dependency context links found.</span>}
+                </div>
+                {impactAnalysis.relatedContext.length > 12 && <span className="tw-object-graph-impact-note">Showing 12 of {impactAnalysis.relatedContext.length} contextual objects.</span>}
+              </div>
+            </div>
+            <p className="tw-object-graph-impact-note">
+              {impactFlow === "dependents"
+                ? "Dependents are traced backwards from objects they depend on. Contextual links are not counted as propagated impact."
+                : "Prerequisites follow the stored dependency direction. Contextual links are not counted as propagated impact."}
+            </p>
+          </>
+        )}
       </section>
 
       <section className="tw-object-graph-pathfinding" aria-label="Relationship pathfinding">
