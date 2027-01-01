@@ -239,7 +239,7 @@ function parseModernModels(database) {
       fields,
       css: protoString(config, 3),
       templates,
-      kind: protoVarint(config, 1) === 1 ? "cloze" : "standard"
+      kind: protoVarint(config, 1) === 1 ? "cloze" : protoVarint(config, 1) === 2 ? "image-occlusion" : "standard"
     };
   });
   return { noteTypes, deckRows };
