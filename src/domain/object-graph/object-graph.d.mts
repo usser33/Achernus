@@ -1,4 +1,4 @@
-export type ObjectGraphNodeType = "task" | "project" | "habit" | "goal" | "board" | "note";
+export type ObjectGraphNodeType = "task" | "project" | "habit" | "goal" | "project-goal" | "milestone" | "board" | "note";
 export type ObjectGraphEdgeType = "native" | "vault" | "explicit" | "suggested";
 
 export interface ObjectGraphNode {
@@ -6,6 +6,7 @@ export interface ObjectGraphNode {
   recordId: string;
   type: ObjectGraphNodeType;
   source: "native" | "vault";
+  contextId?: string | null;
   title: string;
   subtitle: string;
   status: string;
@@ -30,7 +31,7 @@ export interface ObjectGraphSnapshot {
 export interface ObjectGraphPosition { node: ObjectGraphNode; x: number; y: number; }
 export interface ObjectGraphConnection { edge: ObjectGraphEdge; node: ObjectGraphNode; direction: "incoming" | "outgoing"; }
 export function buildNativeObjectGraph(input?: {
-  tasks?: unknown[]; projects?: unknown[]; habits?: unknown[]; goals?: unknown[]; boards?: unknown[]; dependencies?: unknown[]; taskTags?: unknown[];
+  tasks?: unknown[]; projects?: unknown[]; habits?: unknown[]; goals?: unknown[]; projectGoals?: unknown[]; milestones?: unknown[]; boards?: unknown[]; dependencies?: unknown[]; taskTags?: unknown[];
 }, options?: { includeArchived?: boolean }): ObjectGraphSnapshot;
 export function layoutGraphNodes(nodes: ObjectGraphNode[], width?: number, height?: number): ObjectGraphPosition[];
 export function getObjectGraphConnections(snapshot: ObjectGraphSnapshot | null | undefined, nodeId: string | null | undefined): ObjectGraphConnection[];
