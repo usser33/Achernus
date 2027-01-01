@@ -50,7 +50,7 @@ function sanitizeCardHtml(source: string, mediaByName: Map<string, string>): str
     const name = original.split(/[\\/]/).pop() ?? original;
     const url = mediaByName.get(name.toLowerCase());
     if (!url) return "";
-    return " " + attribute + "=" + quote + escapeAttribute(url) + quote;
+    return " " + (attribute.toLowerCase() === "data-anki-media" ? "src" : attribute) + "=" + quote + escapeAttribute(url) + quote;
   });
   html = html.replace(/\s+href\s*=\s*(["'])(.*?)\1/gi, (_all, quote, raw) => {
     const url = String(raw).trim();
