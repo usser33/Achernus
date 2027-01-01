@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildNativeObjectGraph, layoutGraphNodes, getObjectGraphTypeLabel } from "../src/domain/object-graph/object-graph.mjs";
+import { buildNativeObjectGraph, getObjectGraphConnections, layoutGraphNodes, getObjectGraphTypeLabel } from "../src/domain/object-graph/object-graph.mjs";
 import { DEFAULT_OBJECT_GRAPH_SETTINGS, normalizeObjectGraphSettings } from "../src/domain/object-graph/object-graph-settings.mjs";
 
 test("Qubit Graph settings default to disabled and normalize invalid values", () => {
@@ -34,6 +34,23 @@ test("native graph joins existing records with namespaced nodes and relationship
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:board:b1" && edge.target === "achernus:project:p1"));
 });
 
+test("boards connect to active tasks matching project, priority and tag filters", () => {
+  const graph = buildNativeObjectGraph({
+    tasks: [
+      { id: "match", title: "Matching task", projectId: null, priority: 2, archivedAt: null },
+      { id: "wrong-project", title: "Wrong project", projectId: "p1", priority: 2, archivedAt: null },
+      { id: "wrong-priority", title: "Wrong priority", projectId: null, priority: 1, archivedAt: null },
+      { id: "wrong-tag", title: "Wrong tag", projectId: null, priority: 2, archivedAt: null },
+      { id: "archived", title: "Archived match", projectId: null, priority: 2, archivedAt: 10 }
+    ],
+    boards: [{ id: "b1", name: "Filtered board", filters: { projectId: "unassigned", priority: 2, tagId: "tag-work" } }],
+    taskTags: [{ taskId: "match", tagId: "tag-work" }, { taskId: "wrong-project", tagId: "tag-work" }, { taskId: "wrong-priority", tagId: "tag-work" }, { taskId: "archived", tagId: "tag-work" }]
+  }, { includeArchived: true });
+  const boardEdges = graph.edges.filter((edge) => edge.source === "achernus:board:b1");
+  assert.deepEqual(boardEdges.map((edge) => edge.target), ["achernus:task:match"]);
+  assert.equal(boardEdges[0].relation, "filters-task");
+});
+
 test("archived objects are filtered by default and relation targets must exist", () => {
   const graph = buildNativeObjectGraph({
     tasks: [{ id: "t1", title: "Archived task", archivedAt: 1 }],
@@ -42,6 +59,24 @@ test("archived objects are filtered by default and relation targets must exist",
   }, { includeArchived: true });
   assert.equal(graph.nodes.length, 1);
   assert.equal(graph.edges.length, 0);
+});
+
+test("connection inspector returns incoming and outgoing neighbors in stable order", () => {
+  const graph = buildNativeObjectGraph({
+    tasks: [
+      { id: "t1", title: "Write", projectId: "p1", parentId: null, archivedAt: null },
+      { id: "t2", title: "Review", projectId: "p1", parentId: null, archivedAt: null }
+    ],
+    projects: [{ id: "p1", name: "Project", archivedAt: null }],
+    dependencies: [{ taskId: "t2", dependsOnTaskId: "t1", relationType: "depends-on" }]
+  });
+  const connections = getObjectGraphConnections(graph, "achernus:task:t1");
+  assert.deepEqual(connections.map((item) => [item.node.id, item.direction, item.edge.relation]), [
+    ["achernus:project:p1", "outgoing", "belongs-to"],
+    ["achernus:task:t2", "incoming", "depends-on"]
+  ]);
+  assert.deepEqual(getObjectGraphConnections(graph, "missing"), []);
+  assert.deepEqual(getObjectGraphConnections(null, "achernus:task:t1"), []);
 });
 
 test("layout is deterministic and labels cover native object types", () => {
