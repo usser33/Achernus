@@ -12104,3 +12104,31 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-object-graph-pathfinding-arrow { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:9px; }
 .tw-object-graph-pathfinding-detail { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:9px; line-height:1.5; }
 @media(max-width:760px) { .tw-object-graph-pathfinding-controls { grid-template-columns:1fr 1fr; } }
+
+/* Read-only structural analysis for the current filtered Qubit Graph. */
+.tw-object-graph-intelligence { display:flex; flex-direction:column; gap:11px; padding:13px 14px; border:1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.1))); border-radius:9px; background:var(--tw-panel,var(--background-secondary,rgba(255,255,255,.018))); }
+.tw-object-graph-intelligence-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.tw-object-graph-intelligence-header > div { display:flex; flex-direction:column; gap:3px; }
+.tw-object-graph-intelligence-header span { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; font-weight:800; letter-spacing:.12em; }
+.tw-object-graph-intelligence-header strong { color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:11px; }
+.tw-object-graph-intelligence-scope { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; }
+.tw-object-graph-intelligence-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
+.tw-object-graph-intelligence-metric { display:flex; flex-direction:column; gap:4px; min-width:0; padding:8px 9px; border:1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.08))); border-radius:7px; background:rgba(127,127,127,.025); }
+.tw-object-graph-intelligence-metric span { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; font-weight:800; letter-spacing:.1em; }
+.tw-object-graph-intelligence-metric strong { color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:17px; font-variant-numeric:tabular-nums; }
+.tw-object-graph-intelligence-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.tw-object-graph-intelligence-card { display:flex; flex-direction:column; gap:7px; min-width:0; padding:9px; border:1px solid var(--tw-border,var(--background-modifier-border,rgba(255,255,255,.08))); border-radius:7px; }
+.tw-object-graph-intelligence-card > strong { color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:9px; }
+.tw-object-graph-intelligence-list { display:flex; flex-direction:column; gap:4px; min-height:30px; max-height:125px; overflow:auto; }
+.tw-object-graph-intelligence-item { display:flex; align-items:flex-start; justify-content:space-between; gap:6px; width:100%; padding:4px 5px; border:0; border-radius:4px; background:transparent; color:var(--tw-text-primary,var(--text-normal,#eee)); text-align:left; cursor:pointer; font-size:8px; }
+.tw-object-graph-intelligence-item:hover { background:rgba(137,120,231,.1); }
+.tw-object-graph-intelligence-item span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tw-object-graph-intelligence-item small { flex:0 0 auto; color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; }
+.tw-object-graph-intelligence-empty { color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; line-height:1.5; }
+.tw-object-graph-intelligence-groups { display:flex; flex-direction:column; gap:4px; }
+.tw-object-graph-intelligence-group { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 5px; color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:8px; }
+.tw-object-graph-intelligence-group > div { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.tw-object-graph-intelligence-group small { max-width:180px; overflow:hidden; color:var(--tw-text-muted,var(--text-muted,#9699a7)); font-size:7px; text-overflow:ellipsis; white-space:nowrap; }
+.tw-object-graph-intelligence-group strong { color:var(--tw-text-primary,var(--text-normal,#eee)); font-size:8px; }
+@media(max-width:1000px) { .tw-object-graph-intelligence-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .tw-object-graph-intelligence-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:620px) { .tw-object-graph-intelligence-grid { grid-template-columns:1fr; } .tw-object-graph-intelligence-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .tw-object-graph-intelligence-header { align-items:flex-start; flex-direction:column; } }
