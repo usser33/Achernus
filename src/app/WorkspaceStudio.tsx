@@ -1983,7 +1983,7 @@ function widgetGlyph(type: DashboardWidgetType): string {
     "project-overview": "▦", "project-tasks": "✓", "company-overview": "◈",
     "company-contacts": "♙", "company-deals": "◇", "company-projects": "▤",
     "company-activity": "◷", "company-notes": "¶",
-    "team-overview": "♙", "team-members": "♧", "team-capacity": "◴", "person-overview": "◎", "person-projects": "▤", "person-work": "✓", "person-activity": "◷"
+    "team-overview": "♙", "team-members": "♧", "team-capacity": "◴", "person-overview": "◎", "person-projects": "▤", "person-work": "✓", "person-activity": "◷", "columns-block": "▥"
   } as Record<DashboardWidgetType, string>)[type];
 }
 function formatBrowserVisit(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(timestamp)); }

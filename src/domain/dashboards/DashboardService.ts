@@ -204,10 +204,10 @@ export class DashboardService {
     const current = await this.persistence.listDashboardWidgets(targetDashboardId);
     for (const widget of current) await this.persistence.deleteDashboardWidget(widget.id);
     const source = (await this.persistence.listDashboardWidgets(templateId)).slice().sort((a, b) => a.order - b.order);
-    source.forEach((widget, order) => {
+    for (const [order, widget] of source.entries()) {
       const copy: DashboardWidget = { ...widget, id: createId(), dashboardId: targetDashboardId, order, configuration: structuredCloneSafe(widget.configuration) };
-      void this.persistence.saveDashboardWidget(copy);
-    });
+      await this.persistence.saveDashboardWidget(copy);
+    }
     await this.updateDashboard(targetDashboardId, { layoutMode: template.layoutMode ?? "freeform" });
     await this.activity.record("dashboard", targetDashboardId, "dashboard.template-applied", { templateId, templateName: template.name });
     this.events.emit({ type: "dashboards.changed", dashboardId: targetDashboardId });
