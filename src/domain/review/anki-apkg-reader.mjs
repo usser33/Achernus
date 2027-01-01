@@ -306,6 +306,14 @@ export async function readAnkiApkgData(bytes, filename = "shared-deck.apkg") {
 
   const collectionName = ["collection.anki21b", "collection.anki21", "collection.anki2"].find((name) => archive[name]);
   if (!collectionName) throw new Error("This file does not contain an Anki collection database.");
+  const metadataVersion = archive.meta ? protoVarint(archive.meta, 1) : 0;
+  if (metadataVersion > 3) throw new Error("This Anki package was created with a newer, unsupported package format.");
+  const packageFormat = metadataVersion || (collectionName === "collection.anki2" ? 1 : collectionName === "collection.anki21" ? 2 : 3);
+  if ((packageFormat === 1 && collectionName !== "collection.anki2")
+    || (packageFormat === 2 && collectionName !== "collection.anki21")
+    || (packageFormat === 3 && collectionName !== "collection.anki21b")) {
+    throw new Error("The Anki package metadata does not match its collection database.");
+  }
   let collectionBytes = archive[collectionName];
   if (isZstd(collectionBytes)) collectionBytes = decodeZstd(collectionBytes, "Anki collection database");
   if (!isSqlite(collectionBytes)) throw new Error("The Anki collection entry is not a valid SQLite database.");
@@ -373,7 +381,7 @@ export async function readAnkiApkgData(bytes, filename = "shared-deck.apkg") {
     const rootName = deckNames.slice().sort((a, b) => a.split("::").length - b.split("::").length || a.localeCompare(b))[0] ?? filename.replace(/\.apkg$/i, "");
     return {
       packageName: filename,
-      packageFormat: collectionName === "collection.anki21b" || isZstd(archive[collectionName]) ? 3 : collectionName === "collection.anki21" ? 2 : 1,
+      packageFormat,
       rootDeckName: rootName,
       decks: metadata.deckRows,
       noteTypes: metadata.noteTypes,
