@@ -154,7 +154,7 @@ export class ReviewService {
     return getMemoryStats(card, now);
   }
 
-  async gradeCard(id: string, rating: ReviewRating, reviewedAt = Date.now(), confidence: ReviewConfidence = "unsure"): Promise<ReviewCard> {
+  async gradeCard(id: string, rating: ReviewRating, reviewedAt = Date.now(), confidence: ReviewConfidence = "unsure", timeSpentMs = 0): Promise<ReviewCard> {
     const current = await this.requireCard(id);
     if (current.state === "suspended") throw new Error("Resume this card before reviewing it.");
     if (current.state !== "new" && current.dueAt > reviewedAt) throw new Error("This card is not due yet.");
@@ -167,6 +167,7 @@ export class ReviewService {
       rating: effectiveRating,
       confidence,
       selectedRating: rating,
+      timeSpentMs: Number.isFinite(timeSpentMs) ? Math.min(60_000, Math.max(0, Math.round(timeSpentMs))) : 0,
       reviewedAt,
       previousState: current.state,
       nextState: next.state,
