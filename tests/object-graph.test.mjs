@@ -5,9 +5,11 @@ import { DEFAULT_OBJECT_GRAPH_SETTINGS, normalizeObjectGraphSettings } from "../
 
 test("Qubit Graph settings default to disabled and normalize invalid values", () => {
   assert.equal(DEFAULT_OBJECT_GRAPH_SETTINGS.enabled, false);
-  assert.deepEqual(normalizeObjectGraphSettings(undefined), { enabled: false, includeArchived: false, visibleNodeLimit: 180, vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
-  assert.deepEqual(normalizeObjectGraphSettings({ enabled: true, includeArchived: true, visibleNodeLimit: 999 }), { enabled: true, includeArchived: true, visibleNodeLimit: 300, vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
+  assert.deepEqual(normalizeObjectGraphSettings(undefined), { enabled: false, includeArchived: false, visibleNodeLimit: 180, layoutMode: "cluster", vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
+  assert.deepEqual(normalizeObjectGraphSettings({ enabled: true, includeArchived: true, visibleNodeLimit: 999 }), { enabled: true, includeArchived: true, visibleNodeLimit: 300, layoutMode: "cluster", vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
   assert.equal(normalizeObjectGraphSettings({ visibleNodeLimit: 2 }).visibleNodeLimit, 60);
+  assert.equal(normalizeObjectGraphSettings({ layoutMode: "classic" }).layoutMode, "classic");
+  assert.equal(normalizeObjectGraphSettings({ layoutMode: "unknown" }).layoutMode, "cluster");
   assert.equal(normalizeObjectGraphSettings({ enabled: false, vaultEnabled: true, vaultScope: "vault" }).vaultEnabled, false);
 });
 
@@ -143,4 +145,26 @@ test("Vault scope requires a separate enable action and selected folders", () =>
   assert.equal(normalizeObjectGraphSettings({
     enabled: true, vaultEnabled: true, vaultScope: "vault"
   }).vaultEnabled, true);
+});
+
+
+test("Classic Graph restores the original type-specific radial layout", () => {
+  const nodes = [
+    { id: "project", type: "project", title: "Project" },
+    { id: "task-a", type: "task", title: "Task A" },
+    { id: "task-b", type: "task", title: "Task B" },
+    { id: "note", type: "note", title: "Note" }
+  ];
+  const positions = layoutGraphNodes(nodes, 1000, 800);
+  const byId = new Map(positions.map((point) => [point.node.id, point]));
+
+  assert.deepEqual(positions.map((point) => point.node.id), ["task-a", "task-b", "project", "note"]);
+  assert.equal(byId.get("project").x, 500);
+  assert.equal(byId.get("project").y, 315);
+  assert.ok(Math.abs(byId.get("task-a").x - (500 + Math.cos(Math.PI / 6) * 390)) < 1e-9);
+  assert.ok(Math.abs(byId.get("task-a").y - (400 + Math.sin(Math.PI / 6) * 390)) < 1e-9);
+  assert.equal(byId.get("note").x, 500);
+  assert.equal(byId.get("note").y, 790);
+  assert.ok(positions.every((point) => !("clusterId" in point)));
+  assert.deepEqual(positions, layoutGraphNodes(nodes, 1000, 800));
 });
