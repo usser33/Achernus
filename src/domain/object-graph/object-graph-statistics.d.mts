@@ -21,7 +21,7 @@ export interface ObjectGraphStatistics {
   relationshipCount:number;
   uniqueRelationshipCount:number;
   duplicateRelationshipCount:number;
-  danglingEdgeCount:number;
+  outOfScopeRelationshipCount:number;
   selfLoopCount:number;
   connectedObjectCount:number;
   isolatedObjectCount:number;
