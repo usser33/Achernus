@@ -4,7 +4,7 @@ import type { VaultNote } from "../domain/notes/VaultNotesService";
 import type { ReviewService } from "../domain/review/ReviewService";
 import type { AnkiImportService, AnkiImportSummary } from "../domain/review/AnkiImportService";
 import { AnkiCardRenderer } from "./review/AnkiCardRenderer";
-import { formatFsrsDue, formatReviewInterval } from "../domain/review/spaced-repetition.mjs";
+import { formatFsrsDue, formatReviewInterval, FSRS_DESIRED_RETENTION, FSRS_MODEL } from "../domain/review/spaced-repetition.mjs";
 import { buildReviewLibraryDeckOptions, projectReviewLibrary, filterReviewLibraryCards, sortReviewLibraryCards } from "../domain/review/review-library-table.mjs";
 import { extractAnkiPlainText } from "../domain/review/anki-template-renderer.mjs";
 
@@ -421,7 +421,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
           <div className="tw-review-queue-row"><span className="tw-review-queue-icon is-due">◷</span><div><strong>Due now</strong><small>Scheduled repetitions</small></div><b>{dueCount}</b></div>
           <div className="tw-review-queue-row"><span className="tw-review-queue-icon is-new">✧</span><div><strong>New cards</strong><small>Daily limit: 20</small></div><b>{Math.min(newCount, 20)}</b></div>
           <div className="tw-review-queue-row"><span className="tw-review-queue-icon is-learning">⌁</span><div><strong>Learning</strong><small>Short-term steps</small></div><b>{learningCount}</b></div>
-          <div className="tw-review-note"><strong>FSRS-6 SCHEDULER</strong><p>Each card maintains its own stability and difficulty. Rating previews are calculated from its memory state and desired retention.</p></div>
+          <div className="tw-review-note"><strong>{FSRS_MODEL} SCHEDULER</strong><p>Per-card stability and difficulty · {(FSRS_DESIRED_RETENTION * 100).toFixed(0)}% desired retention · adaptive learning steps.</p></div>
         </aside>
       </div>}
 
