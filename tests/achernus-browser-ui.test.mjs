@@ -94,7 +94,8 @@ test("Achernus Browser fullscreen uses the Fullscreen API and can be exited", as
   assert.match(app, /document\.exitFullscreen\(\)/);
   assert.match(app, /fullscreenchange/);
   assert.match(app, /\(event\.ctrlKey \|\| event\.metaKey\) && event\.shiftKey && event\.key\.toLowerCase\(\) === "f"/);
-  assert.match(app, /aria-label=\{isFullscreen \? "Exit fullscreen" : "Fullscreen"\}/);
+  assert.match(app, /aria-label=\{isFullscreen \? "Fullscreen active" : "Enter fullscreen"\}/);
+  assert.match(app, /aria-label="Exit fullscreen"/);
   assert.match(css, /\.tw-browser-shell:fullscreen/);
 });
 
@@ -150,7 +151,8 @@ test("Achernus Browser uses a full-width 38px toolbar row above the sidebar and 
   assert.ok(css.includes('grid-template-rows: 38px minmax(0, 1fr)'));
   assert.ok(css.includes('.tw-browser-toolbar {'));
   assert.ok(css.includes('grid-column: 1 / -1;'));
-  assert.ok(css.includes('grid-template-columns: 200px 80px 54px minmax(0, 1fr) 132px'));
+  assert.ok(css.includes('grid-template-columns: 200px 80px 54px minmax(0, 1fr) minmax(132px, 1fr) 88px'));
+  assert.ok(css.includes('grid-column:6;'));
   assert.ok(css.includes('.tw-browser-toolbar-tools'));
   assert.ok(css.includes('.tw-browser-menu-panel'));
 });
@@ -215,4 +217,24 @@ test("Achernus Browser tab controls use a three-dot options menu with Close Tab 
   assert.ok(css.includes(".tw-browser-tab-menu-trigger"));
   assert.ok(css.includes(".tw-browser-tab-menu-backdrop"));
   assert.ok(css.includes(".tw-browser-tab-menu-separator"));
+});
+
+
+test("Achernus Browser has top-right window controls with separate fullscreen, exit, and Overview actions", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const parent = await read("../src/app/TaskWorkspaceApp.tsx");
+  const css = await read("../src/styles/workspace-studio.css");
+  assert.match(app, /onNavigateToOverview\?: \(\) => void/);
+  assert.match(app, /const enterBrowserFullscreen = async \(\)/);
+  assert.match(app, /const exitBrowserFullscreen = async \(\)/);
+  assert.match(app, /const returnToOverview = async \(\)/);
+  assert.match(app, /className="tw-browser-window-controls"/);
+  assert.match(app, /onClick=\{\(\) => void exitBrowserFullscreen\(\)\} disabled=\{!isFullscreen\}/);
+  assert.match(app, /onClick=\{\(\) => void enterBrowserFullscreen\(\)\} disabled=\{isFullscreen\}/);
+  assert.match(app, /onClick=\{returnToOverview\} title="Go to Overview" aria-label="Go to Overview"/);
+  assert.doesNotMatch(app, /<button type="button" onClick=\{\(\) => void toggleBrowserFullscreen\(\)\} className=\{isFullscreen/);
+  assert.ok(parent.includes('onNavigateToOverview={() => { setSelectedTaskId(null); setSelectedProjectId(null); setActiveModule("overview"); setSearch(""); }}'));
+  assert.match(css, /\.tw-browser-window-controls \{/);
+  assert.match(css, /grid-column:6;/);
+  assert.match(css, /\.tw-browser-window-control\.is-close:hover/);
 });

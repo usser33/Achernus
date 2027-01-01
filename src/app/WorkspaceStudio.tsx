@@ -151,10 +151,11 @@ interface Props {
   priorities: PriorityDefinition[];
   timeEntries: TimeEntry[];
   onSelectTask: (id: string) => void;
+  onNavigateToOverview?: () => void;
   browserMode?: boolean;
 }
 
-export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, priorities, timeEntries, onSelectTask, browserMode = false }: Props) {
+export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, priorities, timeEntries, onSelectTask, onNavigateToOverview, browserMode = false }: Props) {
   const [dashboards, setDashboards] = useState<Dashboard[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [widgets, setWidgets] = useState<DashboardWidget[]>([]);
@@ -432,16 +433,37 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setHistoryIndex(0);
   }, [selectedId, historyIds.length]);
 
-  const toggleBrowserFullscreen = async () => {
+  const enterBrowserFullscreen = async () => {
     const shell = browserShellRef.current;
-    if (!shell) return;
+    if (!shell || document.fullscreenElement === shell) return;
     try {
-      if (document.fullscreenElement === shell) await document.exitFullscreen();
-      else if (shell.requestFullscreen) await shell.requestFullscreen();
+      if (shell.requestFullscreen) await shell.requestFullscreen();
       else setError("Fullscreen mode is not available in this environment.");
     } catch {
       setError("Achernus Browser could not enter fullscreen mode.");
     }
+  };
+
+  const exitBrowserFullscreen = async () => {
+    const shell = browserShellRef.current;
+    if (!shell || document.fullscreenElement !== shell) return;
+    try {
+      await document.exitFullscreen();
+    } catch {
+      setError("Achernus Browser could not exit fullscreen mode.");
+    }
+  };
+
+  const toggleBrowserFullscreen = async () => {
+    if (document.fullscreenElement === browserShellRef.current) await exitBrowserFullscreen();
+    else await enterBrowserFullscreen();
+  };
+
+  const returnToOverview = async () => {
+    await exitBrowserFullscreen();
+    setBrowserPanel(null);
+    setShowBrowserMenu(false);
+    onNavigateToOverview?.();
   };
 
   useEffect(() => {
@@ -1032,7 +1054,6 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
         </div>
         <div className="tw-browser-toolbar-tools">
           <button type="button" onClick={() => setShowWebDiagnostics((value) => !value)} disabled={!selectedWebTab || Boolean(selectedWebEmbed)} className={showWebDiagnostics ? "is-active" : ""} title="Site compatibility information" aria-label="Site compatibility information">&lt;/&gt;</button>
-          <button type="button" onClick={() => void toggleBrowserFullscreen()} className={isFullscreen ? "is-active" : ""} title={isFullscreen ? "Exit fullscreen" : "Fullscreen"} aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}>▣</button>
         </div>
         <div className="tw-browser-address-wrap">
           <form className="tw-browser-address" onSubmit={submitAddress}>
@@ -1065,6 +1086,11 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
               <button type="button" role="menuitem" onClick={() => { setShowTabCloseButtons((value) => !value); setShowBrowserMenu(false); }}>Tab options: {showTabCloseButtons ? "Always" : "On hover"}</button>
             </div>}
           </div>
+        </div>
+        <div className="tw-browser-window-controls" role="group" aria-label="Browser window controls">
+          <button type="button" className="tw-browser-window-control is-minimize" onClick={() => void exitBrowserFullscreen()} disabled={!isFullscreen} title="Exit fullscreen" aria-label="Exit fullscreen">−</button>
+          <button type="button" className="tw-browser-window-control is-maximize" onClick={() => void enterBrowserFullscreen()} disabled={isFullscreen} title={isFullscreen ? "Already fullscreen" : "Enter fullscreen"} aria-label={isFullscreen ? "Fullscreen active" : "Enter fullscreen"}>□</button>
+          <button type="button" className="tw-browser-window-control is-close" onClick={returnToOverview} title="Go to Overview" aria-label="Go to Overview">×</button>
         </div>
       </header>
       <aside className="tw-browser-rail">
