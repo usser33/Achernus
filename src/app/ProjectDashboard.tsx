@@ -1191,7 +1191,7 @@ function ProjectOverviewTab({ project, tasks, data, notes, taskProgress, overall
           {recentTasks.length ? <div className="tw-pd-command-task-list">{recentTasks.map((task) => <button type="button" key={task.id} onClick={() => onSelectTask(task.id)}>
             <span className="tw-pd-command-task-mark">{task.issueKey ? task.issueKey : "TASK"}</span>
             <span className="tw-pd-command-task-copy"><strong>{task.title}</strong><small>{statuses.find((item) => item.id === task.status)?.label ?? task.status}{task.dueAt ? ` · Due ${formatDate(task.dueAt)}` : ""}</small></span>
-            <span className={`tw-pd-command-task-status ${statuses.find((item) => item.id === task.status)?.isCompleted ? "is-complete" : ""}">{statuses.find((item) => item.id === task.status)?.label ?? task.status}</span>
+            <span className={`tw-pd-command-task-status ${statuses.find((item) => item.id === task.status)?.isCompleted ? "is-complete" : ""}`}>{statuses.find((item) => item.id === task.status)?.label ?? task.status}</span>
             <span className="tw-pd-command-task-arrow">↗</span>
           </button>)}</div> : <div className="tw-pd-command-empty">No tasks yet. Create the first work item to start building momentum.</div>}
         </section>
