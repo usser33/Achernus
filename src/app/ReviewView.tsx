@@ -220,8 +220,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     [libraryProjection.cards, librarySearch, now]
   );
   const librarySortedCards = useMemo(
-    () => sortReviewLibraryCards(librarySearchResults, librarySort, librarySortDirection),
-    [librarySearchResults, librarySort, librarySortDirection]
+    () => sortReviewLibraryCards(librarySearchResults, librarySort, librarySortDirection, now),
+    [librarySearchResults, librarySort, librarySortDirection, now]
   );
   const defaultLibraryColumnKeys = [
     "card", "deck", "status",
