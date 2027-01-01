@@ -15,7 +15,7 @@ const edges = [
   { id: "ca", source: "c", target: "a", type: "native", relation: "supports-task" },
   { id: "bd", source: "b", target: "d", type: "native", relation: "depends-on" },
   { id: "de", source: "d", target: "e", type: "native", relation: "depends-on" },
-  { id: "eb", source: "e", target: "b", type: "native", relation: "related-task" },
+  { id: "ed", source: "e", target: "d", type: "native", relation: "related-task" },
   { id: "fc", source: "f", target: "c", type: "native", relation: "related-task" }
 ];
 
@@ -34,7 +34,7 @@ test("depth expands progressively and returns the induced connected subgraph", (
   assert.deepEqual(ids(oneHop.nodes), ["a", "b", "c"]);
   assert.deepEqual(ids(twoHops.nodes), ["a", "b", "c", "d", "f"]);
   assert.deepEqual(ids(threeHops.nodes), ["a", "b", "c", "d", "e", "f"]);
-  assert.deepEqual(ids(threeHops.edges), ["ab", "ca", "bd", "de", "eb", "fc"]);
+  assert.deepEqual(ids(threeHops.edges), ["ab", "ca", "bd", "de", "ed", "fc"]);
   assert.equal(OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH, 3);
 });
 
