@@ -300,10 +300,6 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     date.setHours(0, 0, 0, 0);
     return logs.filter((log) => log.reviewedAt >= date.getTime() && log.reviewedAt <= now).length;
   }, [logs, now]);
-  const recentLogs = logs.filter((log) => log.reviewedAt >= now - 30 * 86_400_000);
-  const retention = recentLogs.length
-    ? Math.round(recentLogs.filter((log) => log.rating !== "again").length / recentLogs.length * 100)
-    : 0;
   const analyticsData = useMemo(
     () => buildReviewStatistics(cards, logs, now, analyticsPeriod, analyticsScope),
     [cards, logs, now, analyticsPeriod, analyticsScope]
@@ -793,7 +789,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
         <div className="tw-review-analytics-panel">
           <div className="tw-review-analytics-panel-heading"><strong>MOST FORGOTTEN CARDS</strong><span>Ranked by FSRS lapses</span></div>
           {analyticsData.hardestCards.length ? analyticsData.hardestCards.map((item) => <article className="tw-review-hardest-row" key={item.cardId}>
-            <div><strong>{item.title}</strong><small>{item.lapses} lapses · {item.skillArea || "No skill area"}{item.stability === null ? "" : " · " + formatReviewStudyTime(item.stability * 86_400_000) + " stability"}</small></div>
+            <div><strong>{item.title}</strong><small>{item.lapses} lapses · {item.skillArea || "No skill area"}{item.stability === null ? "" : " · " + item.stability.toFixed(1) + "d stability"}</small></div>
             <div><b>{item.lapses}</b>{item.sourcePath && <button type="button" onClick={() => onOpenNote(item.sourcePath!)}>Open note</button>}<button type="button" onClick={() => { const card = cards.find((entry) => entry.id === item.cardId); if (card) beginEdit(card); }}>Edit</button></div>
           </article>) : <p className="tw-review-muted">No cards have recorded lapses in this scope.</p>}
         </div>
