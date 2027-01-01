@@ -108,6 +108,69 @@ Achernus combines task and project management, knowledge workflows, CRM, time tr
 >
 > GitHub's own platform terms govern viewing and forking functionality on GitHub. Those platform permissions should not be described as a general right to redistribute or commercially exploit Achernus outside GitHub.
 
+## Achernus 2.0 — The Integrated Workspace Environment
+
+Achernus 2.0 is an integration milestone: it brings navigation, custom workspaces, graph exploration, daily routines, and learning workflows into one connected, local-first environment. Instead of treating each module as a separate tool, 2.0 focuses on making the same workspace entities and relationships useful across the entire experience.
+
+> **Development preview:** The capabilities below describe the 2.0 development line. They are not a claim that 2.0 has already been released. Availability in a stable release depends on final integration and validation.
+
+### Custom Pages, Workspace Navigation, and Browser
+
+- **Custom Pages:** build personal workspace pages from reusable blocks and native Achernus widgets.
+- **Workspace Navigator:** move between entity-centered workspaces and reusable layouts, including templates for companies, teams, and people.
+- **Visual Workspace Builder:** compose pages on canvas, edit content in place, arrange nested columns, and reuse templates.
+- **Achernus Browser:** an integrated browser workspace with tabs, a page library, history, search, media controls, and configurable Zen-inspired settings. Browser controls are part of Achernus; they do not restyle the websites displayed inside it.
+
+### Habits and Daily Timeline
+
+- **Habits:** create and manage recurring routines, review completion history, and inspect habit activity through dedicated overview and analytics views.
+- **Daily Timeline:** explore the day as a visual timeline, with distinct day and night regions and controls for navigating and organizing daily activity.
+- Habit records can participate in the wider workspace model, allowing routines to be explored alongside tasks, projects, goals, and other connected entities.
+
+### Qubit Graph and Object Graph
+
+Qubit Graph provides an optional, interactive view of relationships across the workspace. Its graph model includes:
+
+- Tasks and projects.
+- Global goals, project goals, and milestones.
+- Habits and boards.
+- CRM contacts, companies, opportunities/deals, and activities.
+
+Graph exploration and analysis include:
+
+- **Classic and Cluster layouts**, with an option to switch between the original graph presentation and clustered relationship groups.
+- Canvas zoom, pan, centering, and navigation.
+- Advanced relationship filters and progressive exploration of nearby nodes.
+- Relationship pathfinding between connected entities.
+- **Graph Intelligence** for structural analysis, plus dependency and impact analysis.
+- Scenario simulation for exploring potential changes before applying them to the workspace.
+- Integrated visual analytics, graph statistics, and an analytics dashboard.
+- Local aggregate snapshot history for comparing graph-level metrics over time. Snapshots contain aggregate measurements rather than task names, note contents, or other personal text.
+
+### Review and Spaced Repetition
+
+- **Review:** a local-first learning area for building decks and reviewing cards with scheduled repetition.
+- Import shared **Anki** decks and organize cards in a deck-aware library.
+- Scheduling powered by **FSRS-6**, replacing the previous SM-2 scheduling approach in the 2.0 Review development line.
+- Recall analytics, a **Skill Radar**, and review insights to help inspect retention and learning progress.
+
+### Workspace Studio and Native Widgets
+
+- Compose personal dashboards with native Achernus widgets.
+- Place live widgets inside nested columns and arrange them through the visual workspace editor.
+- Reuse page and workspace templates instead of rebuilding common layouts.
+- Keep widget content connected to workspace records rather than creating a separate copy of task or project data.
+
+### Community Feedback and Consistent Themes
+
+- **Community Feedback:** send structured feedback from inside Achernus using a prepared email draft. The form does not silently upload or auto-send messages to a remote service.
+- New workspace modules follow the active Achernus appearance system, including **Achernus**, **Black AMOLED**, **White AMOLED**, and **Emerald Citadel**.
+- Emerald Citadel uses restrained dark-green surfaces in these newer modules; it does not add bronze ornamentation or extra Citadel detailing to every new tab.
+
+### Longer-term directions
+
+Deeper Intelligence and agent workflows, together with the Orbital Workspace 3D concept, remain broader development directions. Their mention here does not imply that they are included in the first stable 2.0 release.
+
 ## Features
 
 ### 1. Overview and workspace command center
@@ -321,4 +384,6 @@ Third-party code and inspiration are documented in [THIRD_PARTY_NOTICES.md](./TH
 
 ## Development status
 
-Current source version: **1.8.6**. Achernus is actively developed, and future releases may add features, refine interfaces, or change compatibility. Back up your vault and Achernus workspace before installing development builds or upgrading between pre-release packages.
+Current stable source baseline: **1.8.6**. Achernus 2.0 is under active development on feature branches and has not been declared a stable release. The 2.0 section above distinguishes current development capabilities from longer-term directions; final release availability is subject to integration, testing, and a published release tag.
+
+Back up your vault and Achernus workspace before installing development builds or upgrading between pre-release packages.
