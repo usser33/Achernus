@@ -67,6 +67,6 @@ test("extracts local media names and removes remote CSS imports", () => {
     collectAnkiMediaReferences('<img src="photo.png"> [sound:voice.mp3] <video poster="cover.webp"></video>'),
     ["voice.mp3", "photo.png", "cover.webp"]
   );
-  assert.doesNotMatch(sanitizeAnkiCss('@import url("https://example.test/a.css"); .card { color:red; }'), /https:\\/\\//);
+  assert.ok(!sanitizeAnkiCss('@import url("https://example.test/a.css"); .card { color:red; }').includes("https://"));
   assert.equal(extractAnkiPlainText("The <b>answer</b> [sound:a.mp3] is {{c1::42::number}}."), "The answer is 42.");
 });
