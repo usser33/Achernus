@@ -200,3 +200,19 @@ test("Achernus Browser places the full sidebar stack slightly below the global t
   assert.match(finalSpacing, /\.tw-browser-shell \.tw-browser-rail \{ padding-top: 7px; \}/);
   assert.match(finalSpacing, /\.tw-browser-shell\.is-sidebar-collapsed \.tw-browser-rail \{ padding-top: 7px; \}/);
 });
+
+test("Achernus Browser tab controls use a three-dot options menu with Close Tab inside it", async () => {
+  const app = await read("../src/app/WorkspaceStudio.tsx");
+  const css = await read("../src/styles/workspace-studio.css");
+  assert.ok(app.includes("tw-browser-tab-menu-trigger"));
+  assert.ok(app.includes('openTabOptions("page", dashboard.id, event)'));
+  assert.ok(app.includes('openTabOptions("web", tab.id, event)'));
+  assert.ok(app.includes('aria-label="Tab options"'));
+  for (const label of ["New Tab Below", "Reload Tab", "Change Label…", "Change Icon…", "Duplicate Tab", "Copy Link", "Close Other Tabs", "Close All Tabs", "Reopen Closed Tab", "Close Tab"]) {
+    assert.ok(app.includes(label), `Missing tab menu action: ${label}`);
+  }
+  assert.ok(!app.includes('className="tw-browser-tab-close"'));
+  assert.ok(css.includes(".tw-browser-tab-menu-trigger"));
+  assert.ok(css.includes(".tw-browser-tab-menu-backdrop"));
+  assert.ok(css.includes(".tw-browser-tab-menu-separator"));
+});
