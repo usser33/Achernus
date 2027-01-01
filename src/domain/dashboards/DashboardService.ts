@@ -1,4 +1,4 @@
-import type { Dashboard, DashboardWidget } from "../../core/models/entities";
+import type { Dashboard, DashboardWidget, WorkspaceLayoutMode } from "../../core/models/entities";
 import { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
 import { normalizeDashboardWidgetConfiguration, reorderDashboardWidgetRows } from "./dashboard-layout.mjs";
@@ -32,7 +32,14 @@ export type DashboardWidgetType =
   | "company-deals"
   | "company-projects"
   | "company-activity"
-  | "company-notes";
+  | "company-notes"
+  | "team-overview"
+  | "team-members"
+  | "team-capacity"
+  | "person-overview"
+  | "person-projects"
+  | "person-work"
+  | "person-activity";
 
 export interface WidgetDefinition {
   type: DashboardWidgetType;
@@ -63,7 +70,14 @@ export const WIDGET_CATALOG: WidgetDefinition[] = [
   { type: "company-deals", name: "Company opportunities", description: "Deals linked to this CRM company.", defaultTitle: "Opportunities", defaultSpan: 6, defaultHeight: "regular" },
   { type: "company-projects", name: "Company projects", description: "Projects associated with this company.", defaultTitle: "Projects", defaultSpan: 6, defaultHeight: "regular" },
   { type: "company-activity", name: "Company activity", description: "CRM interactions linked to this company.", defaultTitle: "Recent activity", defaultSpan: 6, defaultHeight: "regular" },
-  { type: "company-notes", name: "Company notes", description: "The notes stored on the original CRM company record.", defaultTitle: "Account notes", defaultSpan: 12, defaultHeight: "regular" }
+  { type: "company-notes", name: "Company notes", description: "The notes stored on the original CRM company record.", defaultTitle: "Account notes", defaultSpan: 12, defaultHeight: "regular" },
+  { type: "team-overview", name: "Team overview", description: "Project team roster, leadership and weekly capacity.", defaultTitle: "Team overview", defaultSpan: 12, defaultHeight: "regular" },
+  { type: "team-members", name: "Team members", description: "People and roles from the original project team.", defaultTitle: "Team members", defaultSpan: 6, defaultHeight: "tall" },
+  { type: "team-capacity", name: "Team capacity", description: "Weekly capacity by existing team member.", defaultTitle: "Weekly capacity", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "person-overview", name: "Person profile", description: "A live CRM contact profile and relationship context.", defaultTitle: "Contact profile", defaultSpan: 12, defaultHeight: "regular" },
+  { type: "person-projects", name: "Related projects", description: "Projects linked to this CRM contact.", defaultTitle: "Related projects", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "person-work", name: "Linked work", description: "Tasks linked to this CRM contact.", defaultTitle: "Linked work", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "person-activity", name: "Contact activity", description: "CRM interactions associated with this contact.", defaultTitle: "Recent activity", defaultSpan: 12, defaultHeight: "regular" }
 ];
 
 export type WidgetSpan = 4 | 6 | 8 | 12;
@@ -128,14 +142,17 @@ export class DashboardService {
     return page;
   }
 
-  async updateDashboard(id: string, input: Partial<Pick<Dashboard, "name" | "description" | "pageKind" | "entityRef" | "icon" | "coverImage">>): Promise<Dashboard> {
+  async updateDashboard(id: string, input: Partial<Pick<Dashboard, "name" | "description" | "pageKind" | "entityRef" | "icon" | "coverImage" | "layoutMode">>): Promise<Dashboard> {
     const current = await this.persistence.getDashboard(id);
     if (!current) throw new Error("This dashboard no longer exists.");
     const name = input.name === undefined ? current.name : input.name.trim();
     if (!name) throw new Error("A dashboard needs a name.");
     const dashboards = await this.persistence.listDashboards();
     if (dashboards.some((item) => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) throw new Error("Another dashboard already uses this name.");
-    const candidate: Dashboard = { ...current, ...input, name, description: input.description === undefined ? current.description : input.description.trim(), updatedAt: Date.now() };
+    const allowedLayouts: WorkspaceLayoutMode[] = ["freeform", "single", "two-column", "three-column"];
+    const requestedLayout = input.layoutMode ?? current.layoutMode ?? "freeform";
+    const layoutMode: WorkspaceLayoutMode = allowedLayouts.includes(requestedLayout) ? requestedLayout : "freeform";
+    const candidate: Dashboard = { ...current, ...input, layoutMode, name, description: input.description === undefined ? current.description : input.description.trim(), updatedAt: Date.now() };
     const pageMetadata = candidate.pageKind ? normalizeWorkspacePageMetadata({
       pageKind: candidate.pageKind,
       entityRef: candidate.entityRef ?? null,
@@ -163,6 +180,7 @@ export class DashboardService {
       icon: original.icon ?? null,
       coverImage: original.coverImage ?? null
     } : undefined);
+    await this.updateDashboard(copy.id, { layoutMode: original.layoutMode ?? "freeform" });
     const widgets = await this.persistence.listDashboardWidgets(id);
     for (const widget of widgets) {
       await this.persistence.saveDashboardWidget({

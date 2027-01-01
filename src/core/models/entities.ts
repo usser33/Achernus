@@ -448,6 +448,8 @@ export interface WorkspaceEntityReference {
   id: string;
 }
 
+export type WorkspaceLayoutMode = "freeform" | "single" | "two-column" | "three-column";
+
 export interface Dashboard {
   id: string;
   name: string;
@@ -460,6 +462,8 @@ export interface Dashboard {
   entityRef?: WorkspaceEntityReference | null;
   icon?: string | null;
   coverImage?: string | null;
+  /** Optional saved canvas composition; old pages default to freeform. */
+  layoutMode?: WorkspaceLayoutMode;
 }
 
 export interface DashboardWidget {
