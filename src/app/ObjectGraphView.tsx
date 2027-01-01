@@ -21,6 +21,10 @@ const GRAPH_FILTERS: Array<{ value: ObjectGraphNodeType | "all"; label: string }
   { value: "goal", label: "Global goals" },
   { value: "project-goal", label: "Project goals" },
   { value: "milestone", label: "Milestones" },
+  { value: "crm-contact", label: "CRM contacts" },
+  { value: "crm-company", label: "CRM companies" },
+  { value: "crm-deal", label: "Opportunities" },
+  { value: "crm-activity", label: "CRM activities" },
   { value: "habit", label: "Habits" },
   { value: "board", label: "Boards" },
   { value: "note", label: "Vault notes" }
