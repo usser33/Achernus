@@ -23,14 +23,22 @@ test("native graph joins existing records with namespaced nodes and relationship
     goals: [{ id: "g1", title: "Publish", status: "active", linkedProjectIds: ["p1"], linkedProjectGoalIds: ["pg1"], linkedTaskIds: ["t2"], updatedAt: 1 }],
     projectGoals: [{ id: "pg1", projectId: "p1", title: "Project outcome", status: "active", linkedTaskIds: ["t1"], updatedAt: 1 }],
     milestones: [{ id: "m1", projectId: "p1", title: "Checkpoint", status: "pending", linkedTaskIds: ["t2"], dependsOnMilestoneIds: [], updatedAt: 1 }],
+    crmContacts: [{ id: "c1", name: "Alex Contact", role: "Lead", lifecycleStage: "lead", companyId: "co1", projectIds: ["p1"], linkedTaskIds: ["t1"] }],
+    crmCompanies: [{ id: "co1", name: "Northstar", industry: "Technology", projectIds: ["p1"] }],
+    crmDeals: [{ id: "d1", title: "Workspace contract", companyId: "co1", contactId: "c1", projectId: "p1", linkedTaskIds: ["t2"], stage: "proposal", value: 5000, currency: "USD" }],
+    crmActivities: [{ id: "a1", title: "Discovery call", type: "call", contactId: "c1", companyId: "co1", dealId: "d1", projectId: "p1", taskId: "t1" }],
     boards: [{ id: "b1", name: "Flow", filters: { projectId: "p1" }, updatedAt: 1 }],
     dependencies: [{ taskId: "t2", dependsOnTaskId: "t1", relationType: "depends-on" }]
   });
   assert.equal(graph.source, "native");
-  assert.equal(graph.nodes.length, 8);
+  assert.equal(graph.nodes.length, 12);
   assert.equal(graph.counts.byType.task, 2);
   assert.equal(graph.counts.byType["project-goal"], 1);
   assert.equal(graph.counts.byType.milestone, 1);
+  assert.equal(graph.counts.byType["crm-contact"], 1);
+  assert.equal(graph.counts.byType["crm-company"], 1);
+  assert.equal(graph.counts.byType["crm-deal"], 1);
+  assert.equal(graph.counts.byType["crm-activity"], 1);
   assert.ok(graph.nodes.some((node) => node.id === "achernus:task:t1"));
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:task:t1" && edge.target === "achernus:project:p1" && edge.relation === "belongs-to"));
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:task:t2" && edge.target === "achernus:task:t1" && edge.relation === "depends-on"));
@@ -39,6 +47,10 @@ test("native graph joins existing records with namespaced nodes and relationship
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:project-goal:pg1" && edge.target === "achernus:project:p1" && edge.relation === "belongs-to"));
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:project-goal:pg1" && edge.target === "achernus:task:t1" && edge.relation === "supports-task"));
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:milestone:m1" && edge.target === "achernus:task:t2" && edge.relation === "tracks-task"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:crm-contact:c1" && edge.target === "achernus:crm-company:co1" && edge.relation === "works-with"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:crm-deal:d1" && edge.target === "achernus:crm-contact:c1" && edge.relation === "owned-by-contact"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:crm-deal:d1" && edge.target === "achernus:task:t2" && edge.relation === "supports-deal"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:crm-activity:a1" && edge.target === "achernus:crm-deal:d1" && edge.relation === "about-deal"));
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:board:b1" && edge.target === "achernus:project:p1"));
 });
 
