@@ -177,6 +177,12 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
   const [navigatorQuery, setNavigatorQuery] = useState("");
   const [crmWorkspaceData, setCrmWorkspaceData] = useState<CrmWorkspaceData>({ contacts: [], companies: [], deals: [], activities: [] });
   const [teamWorkspaceData, setTeamWorkspaceData] = useState<ProjectWorkspaceData | null>(null);
+  const [templates, setTemplates] = useState<Dashboard[]>([]);
+  const [showTemplateSave, setShowTemplateSave] = useState(false);
+  const [showTemplateLibrary, setShowTemplateLibrary] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateToApplyId, setTemplateToApplyId] = useState<string | null>(null);
+  const [insertAfterWidgetId, setInsertAfterWidgetId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [descriptionValue, setDescriptionValue] = useState("");
@@ -282,7 +288,9 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
   const draggedWidgetId = useRef<string | null>(null);
 
   const loadDashboards = async (preferredId?: string) => {
-    const rows = await dashboardService.listDashboards();
+    const [allRows, templateRows] = await Promise.all([dashboardService.listDashboards(), dashboardService.listWorkspaceTemplates()]);
+    const rows = allRows.filter((item) => !item.isTemplate);
+    setTemplates(templateRows);
     setDashboards(rows);
     const nextId = preferredId && rows.some((item) => item.id === preferredId)
       ? preferredId
@@ -313,8 +321,10 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
     let active = true;
     const refresh = async () => {
       try {
-        const rows = await dashboardService.listDashboards();
+        const [allRows, templateRows] = await Promise.all([dashboardService.listDashboards(), dashboardService.listWorkspaceTemplates()]);
         if (!active) return;
+        const rows = allRows.filter((item) => !item.isTemplate);
+        setTemplates(templateRows);
         setDashboards(rows);
         setOpenTabIds((current) => current.filter((id) => rows.some((item) => item.id === id)));
         setPinnedIds((current) => current.filter((id) => rows.some((item) => item.id === id)));
@@ -1055,10 +1065,11 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
     setRenaming(false);
   };
 
-  const addWidget = async (type: DashboardWidgetType) => {
+  const addWidget = async (type: DashboardWidgetType, afterId?: string | null) => {
     if (!selectedId) return;
-    await run(() => dashboardService.createWidget(selectedId, type), selectedId);
+    await run(() => dashboardService.createWidget(selectedId, type, true, afterId), selectedId);
     setShowCatalog(false);
+    setInsertAfterWidgetId(null);
   };
 
   const updateWidget = async (widget: DashboardWidget, patch: Record<string, unknown>) => {
@@ -1067,6 +1078,35 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
   const updateLayoutMode = (layoutMode: WorkspaceLayoutMode) => {
     if (!selectedDashboard) return;
     void run(() => dashboardService.updateDashboard(selectedDashboard.id, { layoutMode }), selectedDashboard.id);
+  };
+
+  const saveCurrentAsTemplate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedDashboard || !templateName.trim()) return;
+    try {
+      await dashboardService.createWorkspaceTemplate(selectedDashboard.id, templateName);
+      setTemplateName("");
+      setShowTemplateSave(false);
+      await loadDashboards(selectedDashboard.id);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save this workspace template."); }
+  };
+
+  const applySelectedTemplate = async () => {
+    if (!templateToApplyId || !selectedDashboard) return;
+    try {
+      await dashboardService.applyWorkspaceTemplate(templateToApplyId, selectedDashboard.id);
+      setTemplateToApplyId(null);
+      setShowTemplateLibrary(false);
+      await loadDashboards(selectedDashboard.id);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not apply this workspace template."); }
+  };
+
+  const removeSavedTemplate = async (templateId: string) => {
+    try {
+      await dashboardService.deleteWorkspaceTemplate(templateId);
+      setTemplates(await dashboardService.listWorkspaceTemplates());
+      if (templateToApplyId === templateId) setTemplateToApplyId(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not delete this template."); }
   };
 
   const moveWidget = async (widgetId: string, direction: -1 | 1) => {
@@ -1105,7 +1145,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
     try {
       const oldId = selectedDashboard.id;
       await dashboardService.deleteDashboard(oldId);
-      const rows = await dashboardService.listDashboards();
+      const rows = (await dashboardService.listDashboards()).filter((item) => !item.isTemplate);
       setDashboards(rows);
       if (browserMode) {
         const tabIndex = openTabIds.indexOf(oldId);
@@ -1168,6 +1208,8 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
           {pageActive && <>
             <button type="button" className={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "is-pinned" : ""} onClick={() => selectedDashboard && togglePin(selectedDashboard.id)} title={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"} aria-label={selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "Unpin page" : "Pin page"}>{selectedDashboard && pinnedIds.includes(selectedDashboard.id) ? "★" : "☆"}</button>
             <button type="button" onClick={() => void duplicateCurrent()} title="Duplicate page" aria-label="Duplicate page">▣</button>
+            <button type="button" onClick={() => { setTemplateName(`${selectedDashboard?.name ?? "Workspace"} template`); setShowTemplateSave((value) => !value); }} title="Save as reusable template" aria-label="Save as reusable template">◇+</button>
+            <button type="button" className={showTemplateLibrary ? "is-active" : ""} onClick={() => setShowTemplateLibrary((value) => !value)} title="Template library" aria-label="Template library">▤</button>
             <button type="button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setDescriptionValue(selectedDashboard?.description ?? ""); setRenaming((value) => !value); }} title="Page settings" aria-label="Page settings">Aa</button>
             <button type="button" className="is-primary" onClick={() => { setShowCatalog((value) => !value); setEditingLayout(true); }}>＋ Block</button>
             <button type="button" className={editingLayout ? "is-active" : ""} onClick={() => { setEditingLayout((value) => !value); setShowCatalog(false); }}>{editingLayout ? "✓ Done" : "Edit"}</button>
@@ -1354,6 +1396,10 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
                 ? "Official X embed. Only public posts and public profiles are supported; protected accounts cannot be embedded."
                 : "Some websites prevent embedded viewing. External pages are isolated from Achernus workspace data."}</div>
           </section>}
+          {showTemplateSave && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveCurrentAsTemplate(event); }}>
+            <label>TEMPLATE NAME<input value={templateName} onChange={(event) => setTemplateName(event.target.value)} maxLength={80} autoFocus placeholder="e.g. Executive workspace"/></label>
+            <button type="submit" disabled={!templateName.trim()}>Save template</button><button type="button" onClick={() => setShowTemplateSave(false)}>Cancel</button>
+          </form>}
           {renaming && selectedDashboard && <form className="tw-browser-inline-form tw-browser-page-settings" onSubmit={(event) => { void saveRename(event); }}>
             <label>PAGE NAME<input value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label>
             <label>DESCRIPTION<textarea value={descriptionValue} onChange={(event) => setDescriptionValue(event.target.value)} maxLength={240} rows={2} placeholder="What is this page for?"/></label>
@@ -1363,6 +1409,13 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
             <span>Delete <strong>{selectedDashboard.name}</strong> and its page blocks? Tasks and projects will not be affected.</span>
             <button type="button" onClick={() => void deleteCurrent()}>Confirm delete</button><button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
           </div>}
+          {showTemplateLibrary && selectedDashboard && <section className="tw-studio-catalog tw-panel tw-browser-template-library">
+            <div className="tw-panel-heading"><div><h2>Reusable workspace templates</h2><p>Apply a composition to this page. Its native company, project, team or contact binding stays unchanged.</p></div><button className="tw-icon-button" onClick={() => { setShowTemplateLibrary(false); setTemplateToApplyId(null); }} aria-label="Close template library">×</button></div>
+            {templates.filter((item) => (item.templatePageKind ?? "general") === (selectedDashboard.pageKind ?? "general")).length
+              ? <div className="tw-studio-template-list">{templates.filter((item) => (item.templatePageKind ?? "general") === (selectedDashboard.pageKind ?? "general")).map((template) => <article key={template.id}><div><strong>{template.name}</strong><small>{(template.templatePageKind ?? "general").toUpperCase()} · {template.description || "Saved page composition"}</small></div><button type="button" onClick={() => setTemplateToApplyId(template.id)}>Use template</button><button type="button" className="is-danger" onClick={() => void removeSavedTemplate(template.id)} aria-label={`Delete ${template.name}`}>×</button></article>)}</div>
+              : <div className="tw-empty-inline">No templates for this workspace type yet.</div>}
+            {templateToApplyId && <div className="tw-studio-template-confirm"><span>This replaces the page's current blocks and layout. Linked Achernus records are not changed.</span><button type="button" onClick={() => void applySelectedTemplate()}>Replace page layout</button><button type="button" onClick={() => setTemplateToApplyId(null)}>Cancel</button></div>}
+          </section>}
           {showCatalog && selectedDashboard && <section className="tw-studio-catalog tw-panel tw-browser-catalog">
             <div className="tw-panel-heading"><div><h2>Page block library</h2><p>Combine native Achernus widgets with freeform content blocks.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close block library">×</button></div>
             <div className="tw-studio-catalog-grid">{availableWidgetCatalog.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add block</em></button>)}</div>
@@ -1536,9 +1589,12 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
             </div>
             {editingLayout && <WorkspaceLayoutPicker mode={selectedDashboard.layoutMode ?? "freeform"} onChange={updateLayoutMode} />}
             {widgets.length === 0 ? <div className="tw-studio-empty tw-browser-empty"><div className="tw-studio-empty-mark">▦</div><h2>This page is empty</h2><p>Add native widgets, text blocks and callouts to shape this space around your workflow.</p><button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse page blocks</button></div> : <div className={`tw-studio-grid tw-browser-block-grid layout-${selectedDashboard.layoutMode ?? "freeform"} ${editingLayout ? "is-editing" : ""}`}>
-              {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <StudioWidgetCard key={widget.id} widget={widget} editing={editingLayout} layoutMode={selectedDashboard.layoutMode ?? "freeform"} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
-                <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
-              </StudioWidgetCard>)}
+              {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <div className={`tw-studio-widget-shell span-${normalizeDashboardWidgetConfiguration(widget.type, widget.configuration).span} ${editingLayout ? "is-editing" : ""}`} key={widget.id}>
+                <StudioWidgetCard widget={widget} editing={editingLayout} layoutMode={selectedDashboard.layoutMode ?? "freeform"} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
+                  <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
+                </StudioWidgetCard>
+                {editingLayout && <InsertBlockControl catalog={availableWidgetCatalog} open={insertAfterWidgetId === widget.id} onToggle={() => setInsertAfterWidgetId((current) => current === widget.id ? null : widget.id)} onSelect={(type) => void addWidget(type, widget.id)} />}
+              </div>)}
             </div>}
             <div className="tw-browser-document-footer"><span><i/> INTERNAL PAGE ENVIRONMENT</span><span>Pages and blocks are stored in your local Achernus workspace.</span></div>
           </>}
@@ -1566,23 +1622,30 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
         </div>
         <div className="tw-studio-dashboard-actions">
           <button className="tw-small-button" onClick={() => setShowCreate((value) => !value)}>＋ New dashboard</button>
+          <button className="tw-small-button" onClick={() => { setTemplateName(`${selectedDashboard?.name ?? "Workspace"} template`); setShowTemplateSave((value) => !value); }} disabled={!selectedDashboard}>Save template</button>
+          <button className={`tw-small-button ${showTemplateLibrary ? "is-active" : ""}`} onClick={() => setShowTemplateLibrary((value) => !value)}>Templates</button>
           <button className="tw-small-button" onClick={() => void duplicateCurrent()} disabled={!selectedDashboard}>Duplicate</button>
           <button className="tw-small-button" onClick={() => { setRenameValue(selectedDashboard?.name ?? ""); setRenaming((value) => !value); }} disabled={!selectedDashboard}>Rename</button>
           <button className="tw-small-button is-danger" onClick={() => setConfirmDelete((value) => !value)} disabled={dashboards.length <= 1}>Delete</button>
         </div>
       </section>
 
+      {showTemplateSave && selectedDashboard && <form className="tw-studio-inline-form tw-studio-template-save" onSubmit={(event) => { void saveCurrentAsTemplate(event); }}><label className="tw-field-label">Reusable template name<input className="tw-field-input" value={templateName} onChange={(event) => setTemplateName(event.target.value)} maxLength={80} autoFocus placeholder="e.g. Product team workspace"/></label><button className="tw-primary-button" type="submit" disabled={!templateName.trim()}>Save template</button><button type="button" className="tw-secondary-button" onClick={() => setShowTemplateSave(false)}>Cancel</button></form>}
       {showCreate && <form className="tw-studio-inline-form" onSubmit={(event) => { void createDashboard(event); }}><label className="tw-field-label">New dashboard name<input className="tw-field-input" value={newDashboardName} onChange={(event) => setNewDashboardName(event.target.value)} placeholder="e.g. Personal productivity" maxLength={80} autoFocus /></label><button className="tw-primary-button" type="submit" disabled={!newDashboardName.trim()}>Create dashboard</button><button type="button" className="tw-secondary-button" onClick={() => setShowCreate(false)}>Cancel</button></form>}
       {renaming && selectedDashboard && <form className="tw-studio-inline-form" onSubmit={(event) => { void saveRename(event); }}><label className="tw-field-label">Dashboard name<input className="tw-field-input" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label><button className="tw-primary-button" type="submit" disabled={!renameValue.trim()}>Save name</button><button type="button" className="tw-secondary-button" onClick={() => setRenaming(false)}>Cancel</button></form>}
       {confirmDelete && selectedDashboard && <div className="tw-studio-confirm"><span>Delete <strong>{selectedDashboard.name}</strong> and its widgets? Tasks and projects will not be affected.</span><button className="tw-danger-button" onClick={() => void deleteCurrent()}>Confirm delete</button><button className="tw-secondary-button" onClick={() => setConfirmDelete(false)}>Cancel</button></div>}
 
       {editingLayout && selectedDashboard && <WorkspaceLayoutPicker mode={selectedDashboard.layoutMode ?? "freeform"} onChange={updateLayoutMode} />}
+      {showTemplateLibrary && selectedDashboard && <section className="tw-studio-catalog tw-panel tw-browser-template-library"><div className="tw-panel-heading"><div><h2>Reusable templates</h2><p>Apply a composition while keeping this page's native entity binding.</p></div><button className="tw-icon-button" onClick={() => { setShowTemplateLibrary(false); setTemplateToApplyId(null); }} aria-label="Close templates">×</button></div>{templates.filter((item) => (item.templatePageKind ?? "general") === (selectedDashboard.pageKind ?? "general")).length ? <div className="tw-studio-template-list">{templates.filter((item) => (item.templatePageKind ?? "general") === (selectedDashboard.pageKind ?? "general")).map((template) => <article key={template.id}><div><strong>{template.name}</strong><small>{(template.templatePageKind ?? "general").toUpperCase()} · {template.description || "Saved page composition"}</small></div><button type="button" onClick={() => setTemplateToApplyId(template.id)}>Use template</button><button type="button" className="is-danger" onClick={() => void removeSavedTemplate(template.id)} aria-label={`Delete ${template.name}`}>×</button></article>)}</div> : <div className="tw-empty-inline">No templates for this workspace type yet.</div>}{templateToApplyId && <div className="tw-studio-template-confirm"><span>This replaces the current page blocks and layout, not its linked records.</span><button type="button" onClick={() => void applySelectedTemplate()}>Replace page layout</button><button type="button" onClick={() => setTemplateToApplyId(null)}>Cancel</button></div>}</section>}
       {showCatalog && <section className="tw-studio-catalog tw-panel"><div className="tw-panel-heading"><div><h2>Widget library</h2><p>Add reusable components to this dashboard.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close widget library">×</button></div><div className="tw-studio-catalog-grid">{availableWidgetCatalog.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add widget</em></button>)}</div></section>}
 
       {loading ? <div className="tw-empty-inline">Loading dashboards…</div> : !selectedDashboard ? <div className="tw-studio-empty"><h2>No dashboard available</h2><p>Create a dashboard to start building your workspace.</p><button className="tw-primary-button" onClick={() => setShowCreate(true)}>Create dashboard</button></div> : widgets.length === 0 ? <div className="tw-studio-empty"><div className="tw-studio-empty-mark">▦</div><h2>Your dashboard is empty</h2><p>Add widgets to turn this space into your personal operations center.</p><button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse widgets</button></div> : <div className={`tw-studio-grid layout-${selectedDashboard.layoutMode ?? "freeform"} ${editingLayout ? "is-editing" : ""}`}>
-        {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <StudioWidgetCard key={widget.id} widget={widget} editing={editingLayout} layoutMode={selectedDashboard.layoutMode ?? "freeform"} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
-          <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
-        </StudioWidgetCard>)}
+        {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <div className={`tw-studio-widget-shell span-${normalizeDashboardWidgetConfiguration(widget.type, widget.configuration).span} ${editingLayout ? "is-editing" : ""}`} key={widget.id}>
+          <StudioWidgetCard widget={widget} editing={editingLayout} layoutMode={selectedDashboard.layoutMode ?? "freeform"} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
+            <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
+          </StudioWidgetCard>
+          {editingLayout && <InsertBlockControl catalog={availableWidgetCatalog} open={insertAfterWidgetId === widget.id} onToggle={() => setInsertAfterWidgetId((current) => current === widget.id ? null : widget.id)} onSelect={(type) => void addWidget(type, widget.id)} />}
+        </div>)}
       </div>}
       <div className="tw-studio-footer"><span><i className="tw-live-dot"/> LOCAL DASHBOARD STORAGE</span><span>Layouts and widget settings are saved automatically.</span></div>
     </div>
@@ -1620,11 +1683,12 @@ function StudioWidgetCard({ widget, editing, layoutMode, children, onUpdate, onR
       <div className="tw-studio-widget-config-heading"><span>BLOCK CONFIGURATION</span><button type="button" onClick={() => setConfigOpen(false)} aria-label="Close block configuration">×</button></div>
       <div className="tw-studio-widget-config-grid">
         <label>Display title<input value={title} maxLength={80} onChange={(event) => setTitle(event.target.value)} onBlur={() => { if (title.trim() && title !== config.title) onUpdate({ title }); }}/></label>
-        {layoutMode === "freeform" && <label>Width<select value={config.span} onChange={(event) => onUpdate({ span: Number(event.target.value) })}><option value={4}>1/3 width</option><option value={6}>1/2 width</option><option value={8}>2/3 width</option><option value={12}>Full width</option></select></label>}
+        {layoutMode === "freeform" && <label className="tw-studio-width-control is-wide">Visual width <span>{Math.round(config.span / 12 * 100)}% of canvas</span><input type="range" min={0} max={3} step={1} value={Math.max(0, [4, 6, 8, 12].indexOf(config.span))} onChange={(event) => onUpdate({ span: [4, 6, 8, 12][Number(event.target.value)] })}/><i><b style={{ width: `${config.span / 12 * 100}%` }}/></i></label>}
         <label>Height<select value={config.height} onChange={(event) => onUpdate({ height: event.target.value })}><option value="compact">Compact</option><option value="regular">Regular</option><option value="tall">Tall</option></select></label>
         {supportsLimit && <label>Maximum items<select value={config.limit} onChange={(event) => onUpdate({ limit: Number(event.target.value) })}><option value={3}>3 items</option><option value={6}>6 items</option><option value={10}>10 items</option><option value={15}>15 items</option><option value={20}>20 items</option></select></label>}
         {widget.type === "callout-block" && <label>Callout tone<select value={String(config.tone ?? "info")} onChange={(event) => onUpdate({ tone: event.target.value })}><option value="info">Informational</option><option value="success">Success</option><option value="warning">Warning</option><option value="critical">Critical</option></select></label>}
         {widget.type === "heading-block" && <label>Heading alignment<select value={String(config.alignment ?? "left")} onChange={(event) => onUpdate({ alignment: event.target.value })}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>}
+        {widget.type === "columns-block" && <><label>Nested columns<select value={Array.isArray(config.columns) ? config.columns.length : 2} onChange={(event) => { const count = Number(event.target.value); const current = Array.isArray(config.columns) ? config.columns.slice() : []; while (current.length < count) current.push({ id: `column-${current.length + 1}`, blocks: [] }); onUpdate({ columns: current.slice(0, count) }); }}><option value={2}>2 columns</option><option value={3}>3 columns</option></select></label><label>Column gap<select value={Number(config.columnGap ?? 12)} onChange={(event) => onUpdate({ columnGap: Number(event.target.value) })}><option value={6}>Tight</option><option value={12}>Default</option><option value={18}>Wide</option><option value={24}>Extra wide</option></select></label></>}
         {isContentBlock && <label className="is-wide">Block content<textarea value={bodyDraft} maxLength={12000} rows={4} onChange={(event) => setBodyDraft(event.target.value)} onBlur={() => { if (bodyDraft !== String(config.body ?? "")) onUpdate({ body: bodyDraft }); }}/></label>}
       </div>
     </div>}
@@ -1686,6 +1750,7 @@ function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorit
     if (!person) return <WidgetEmpty text="Link this page to a CRM contact to display its activity." />;
     return personActivities.length ? <div className="tw-workspace-linked-list">{personActivities.slice(0, config.limit).map((activity) => <div key={activity.id}><span className="tw-workspace-activity-mark">◷</span><span className="tw-workspace-linked-copy"><strong>{activity.title}</strong><small>{activity.type.toUpperCase()} · {activity.description || "CRM interaction"}</small></span><em>{formatShortDate(activity.occurredAt)}</em></div>)}</div> : <WidgetEmpty text="No CRM activities are linked to this contact." />;
   }
+  if (widget.type === "columns-block") return <ColumnsBlockContent columns={(Array.isArray(config.columns) ? config.columns : []) as NestedWorkspaceColumn[]} gap={Number(config.columnGap ?? 12)} editing={editing} onChange={(columns) => onUpdate({ columns })} />;
   if (widget.type === "divider-block") return <div className="tw-browser-divider-block" aria-label="Section divider"><span /></div>;
   if (widget.type === "heading-block" || widget.type === "text-block" || widget.type === "callout-block") {
     return <EditablePageBlock widget={widget} body={String(config.body ?? "")} tone={String(config.tone ?? "info")} alignment={String(config.alignment ?? "left")} editing={editing} onUpdate={onUpdate} />;
@@ -1849,6 +1914,66 @@ function WorkspaceLayoutPicker({ mode, onChange }: { mode: WorkspaceLayoutMode; 
   </section>;
 }
 
+type NestedWorkspaceBlockType = "heading-block" | "text-block" | "callout-block" | "divider-block";
+interface NestedWorkspaceBlock { id: string; type: NestedWorkspaceBlockType; title: string; body: string; tone: string; alignment: string; }
+interface NestedWorkspaceColumn { id: string; blocks: NestedWorkspaceBlock[]; }
+
+function createNestedWorkspaceBlockId(): string {
+  return `nested-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function InsertBlockControl({ catalog, open, onToggle, onSelect }: {
+  catalog: Array<{ type: DashboardWidgetType; name: string; description: string }>;
+  open: boolean; onToggle: () => void; onSelect: (type: DashboardWidgetType) => void;
+}) {
+  return <div className="tw-studio-insert-control">
+    <button type="button" className="tw-studio-insert-trigger" onClick={onToggle} aria-expanded={open}><span>＋</span> Add block here</button>
+    {open && <div className="tw-studio-insert-menu" role="menu">{catalog.map((item) => <button type="button" role="menuitem" key={item.type} onClick={() => onSelect(item.type)}><span>{widgetGlyph(item.type)}</span><strong>{item.name}</strong><small>{item.description}</small></button>)}</div>}
+  </div>;
+}
+
+function ColumnsBlockContent({ columns, gap, editing, onChange }: {
+  columns: NestedWorkspaceColumn[]; gap: number; editing: boolean; onChange: (columns: NestedWorkspaceColumn[]) => void;
+}) {
+  const updateColumn = (index: number, next: NestedWorkspaceColumn) => onChange(columns.map((column, i) => i === index ? next : column));
+  return <div className={`tw-workspace-columns-grid columns-${Math.max(2, Math.min(3, columns.length))}`} style={{ columnGap: gap }}>
+    {columns.map((column, index) => <section className="tw-workspace-column" key={column.id}>
+      <div className="tw-workspace-column-heading"><span>COLUMN {String(index + 1).padStart(2, "0")}</span>{editing && <small>{column.blocks.length} nested blocks</small>}</div>
+      {column.blocks.map((block) => <NestedWorkspaceBlockCard key={block.id} block={block} editing={editing}
+        onUpdate={(patch) => updateColumn(index, { ...column, blocks: column.blocks.map((item) => item.id === block.id ? { ...item, ...patch } : item) })}
+        onRemove={() => updateColumn(index, { ...column, blocks: column.blocks.filter((item) => item.id !== block.id) })}/>)}
+      {editing && <NestedWorkspaceColumnComposer onAdd={(type) => updateColumn(index, { ...column, blocks: [...column.blocks, { id: createNestedWorkspaceBlockId(), type, title: type === "heading-block" ? "New heading" : type === "callout-block" ? "Key information" : type === "divider-block" ? "Divider" : "Text block", body: "", tone: "info", alignment: "left" }] })}/>}
+      {!editing && column.blocks.length === 0 && <div className="tw-workspace-column-empty">No content in this column.</div>}
+    </section>)}
+  </div>;
+}
+
+function NestedWorkspaceColumnComposer({ onAdd }: { onAdd: (type: NestedWorkspaceBlockType) => void }) {
+  const [type, setType] = useState<NestedWorkspaceBlockType>("text-block");
+  return <div className="tw-workspace-column-add"><select value={type} onChange={(event) => setType(event.target.value as NestedWorkspaceBlockType)} aria-label="Nested block type"><option value="text-block">Text</option><option value="heading-block">Heading</option><option value="callout-block">Callout</option><option value="divider-block">Divider</option></select><button type="button" onClick={() => onAdd(type)}>＋ Add nested block</button></div>;
+}
+
+function NestedWorkspaceBlockCard({ block, editing, onUpdate, onRemove }: {
+  block: NestedWorkspaceBlock; editing: boolean; onUpdate: (patch: Partial<NestedWorkspaceBlock>) => void; onRemove: () => void;
+}) {
+  const [title, setTitle] = useState(block.title);
+  const [body, setBody] = useState(block.body);
+  useEffect(() => { setTitle(block.title); setBody(block.body); }, [block.id, block.title, block.body]);
+  if (block.type === "divider-block") return <div className="tw-workspace-column-divider">{editing && <button type="button" onClick={onRemove} aria-label="Remove nested divider">×</button>}</div>;
+  if (!editing) return block.type === "heading-block"
+    ? <h3 className="tw-workspace-column-title" style={{ textAlign: block.alignment as "left" | "center" | "right" }}>{block.body || block.title}</h3>
+    : block.type === "callout-block"
+      ? <div className={`tw-workspace-column-callout tone-${block.tone}`}><strong>{block.title}</strong><p>{block.body}</p></div>
+      : <p className="tw-workspace-column-text">{block.body}</p>;
+  return <div className="tw-workspace-column-block-editor">
+    <div className="tw-workspace-column-block-tools"><select value={block.type} onChange={(event) => onUpdate({ type: event.target.value as NestedWorkspaceBlockType })} aria-label="Nested block style"><option value="text-block">Text</option><option value="heading-block">Heading</option><option value="callout-block">Callout</option><option value="divider-block">Divider</option></select><button type="button" onClick={onRemove} aria-label="Remove nested block">×</button></div>
+    <input value={title} onChange={(event) => setTitle(event.target.value)} onBlur={() => { if (title !== block.title) onUpdate({ title }); }} aria-label="Nested block title" placeholder="Block title"/>
+    <textarea value={body} onChange={(event) => setBody(event.target.value)} onBlur={() => { if (body !== block.body) onUpdate({ body }); }} aria-label="Nested block content" rows={3} placeholder="Write directly in this column..."/>
+    {block.type === "callout-block" && <select value={block.tone} onChange={(event) => onUpdate({ tone: event.target.value })} aria-label="Callout tone"><option value="info">Informational</option><option value="success">Success</option><option value="warning">Warning</option><option value="critical">Critical</option></select>}
+    {block.type === "heading-block" && <select value={block.alignment} onChange={(event) => onUpdate({ alignment: event.target.value })} aria-label="Heading alignment"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>}
+  </div>;
+}
+
 function WidgetEmpty({ text }: { text: string }) { return <div className="tw-studio-widget-empty">{text}</div>; }
 function widgetGlyph(type: DashboardWidgetType): string {
   return ({
@@ -1858,7 +1983,7 @@ function widgetGlyph(type: DashboardWidgetType): string {
     "project-overview": "▦", "project-tasks": "✓", "company-overview": "◈",
     "company-contacts": "♙", "company-deals": "◇", "company-projects": "▤",
     "company-activity": "◷", "company-notes": "¶",
-    "team-overview": "♙", "team-members": "♧", "team-capacity": "◴", "person-overview": "◎", "person-projects": "▤", "person-work": "✓", "person-activity": "◷"
+    "team-overview": "♙", "team-members": "♧", "team-capacity": "◴", "person-overview": "◎", "person-projects": "▤", "person-work": "✓", "person-activity": "◷", "columns-block": "▥"
   } as Record<DashboardWidgetType, string>)[type];
 }
 function formatBrowserVisit(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(timestamp)); }

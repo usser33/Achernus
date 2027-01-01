@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeDashboardWidgetConfiguration, reorderDashboardWidgetRows } from '../src/domain/dashboards/dashboard-layout.mjs';
+import { insertDashboardWidgetRow, normalizeDashboardWidgetConfiguration, normalizeWorkspaceColumns, reorderDashboardWidgetRows } from '../src/domain/dashboards/dashboard-layout.mjs';
 
 test('widget configuration uses safe defaults for invalid layout values', () => {
   const result = normalizeDashboardWidgetConfiguration('focus-list', { span: 99, height: 'giant', limit: 1000, title: '   ' });
@@ -46,5 +46,24 @@ test('widget reordering ignores unknown and duplicate identifiers', () => {
   const rows = [{ id: 'a', order: 0 }, { id: 'b', order: 1 }];
   assert.deepEqual(reorderDashboardWidgetRows(rows, ['unknown', 'b', 'b', 'a']), [
     { id: 'b', order: 0 }, { id: 'a', order: 1 }
+  ]);
+});
+
+test('columns widget configuration normalizes nested editorial blocks and keeps at least two columns', () => {
+  const normalized = normalizeDashboardWidgetConfiguration('columns-block', {
+    columnGap: 50,
+    columns: [{ id: 'left', blocks: [{ id: 'title', type: 'heading-block', title: 'Overview' }, { id: 'bad', type: 'person-overview' }] }]
+  });
+  assert.equal(normalized.columns.length, 2);
+  assert.equal(normalized.columns[0].blocks.length, 1);
+  assert.equal(normalized.columnGap, 32);
+  assert.equal(normalizeWorkspaceColumns([]).length, 2);
+});
+
+test('insertDashboardWidgetRow places a new block exactly after the selected section', () => {
+  const existing = [{ id: 'a', order: 0 }, { id: 'b', order: 1 }, { id: 'c', order: 2 }];
+  const result = insertDashboardWidgetRow(existing, { id: 'x', order: 3 }, 'a');
+  assert.deepEqual(result, [
+    { id: 'a', order: 0 }, { id: 'x', order: 1 }, { id: 'b', order: 2 }, { id: 'c', order: 3 }
   ]);
 });

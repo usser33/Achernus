@@ -18,11 +18,32 @@ const FALLBACKS = {
   "company-deals": { title: "Opportunities", span: 6, height: "regular", limit: 6 },
   "company-projects": { title: "Projects", span: 6, height: "regular", limit: 6 },
   "company-activity": { title: "Recent activity", span: 6, height: "regular", limit: 6 },
-  "company-notes": { title: "Account notes", span: 12, height: "regular", limit: 6 }
+  "company-notes": { title: "Account notes", span: 12, height: "regular", limit: 6 },
+  "columns-block": { title: "Columns", span: 12, height: "regular", limit: 6, columnGap: 12, columns: [] }
 };
 
 const ALLOWED_SPANS = new Set([4, 6, 8, 12]);
 const ALLOWED_HEIGHTS = new Set(["compact", "regular", "tall"]);
+const NESTED_BLOCK_TYPES = new Set(["heading-block", "text-block", "callout-block", "divider-block"]);
+
+export function normalizeWorkspaceColumns(value) {
+  const source = Array.isArray(value) ? value : [];
+  const columns = source.slice(0, 3).map((column, columnIndex) => {
+    const id = typeof column?.id === "string" && column.id.trim() ? column.id.slice(0, 80) : `column-${columnIndex + 1}`;
+    const blocks = (Array.isArray(column?.blocks) ? column.blocks : []).slice(0, 12).flatMap((block, blockIndex) => {
+      if (!block || !NESTED_BLOCK_TYPES.has(block.type)) return [];
+      const title = typeof block.title === "string" && block.title.trim() ? block.title.trim().slice(0, 80) : "Untitled block";
+      const body = typeof block.body === "string" ? block.body.slice(0, 4000) : "";
+      const tone = ["info", "success", "warning", "critical"].includes(block.tone) ? block.tone : "info";
+      const alignment = ["left", "center", "right"].includes(block.alignment) ? block.alignment : "left";
+      const blockId = typeof block.id === "string" && block.id.trim() ? block.id.slice(0, 80) : `column-${columnIndex + 1}-block-${blockIndex + 1}`;
+      return [{ id: blockId, type: block.type, title, body, tone, alignment }];
+    });
+    return { id, blocks };
+  });
+  while (columns.length < 2) columns.push({ id: `column-${columns.length + 1}`, blocks: [] });
+  return columns;
+}
 
 export function normalizeDashboardWidgetConfiguration(type, value = {}) {
   const fallback = FALLBACKS[type] ?? { title: "Widget", span: 6, height: "regular", limit: 6 };
@@ -34,16 +55,27 @@ export function normalizeDashboardWidgetConfiguration(type, value = {}) {
   const body = typeof value.body === "string" ? value.body.slice(0, 12000) : (fallback.body ?? "");
   const tone = ["info", "success", "warning", "critical"].includes(value.tone) ? value.tone : "info";
   const alignment = ["left", "center", "right"].includes(value.alignment) ? value.alignment : "left";
+  const columnGap = Number.isFinite(Number(value.columnGap)) ? Math.max(4, Math.min(32, Math.round(Number(value.columnGap)))) : 12;
+  const columns = normalizeWorkspaceColumns(value.columns);
   return {
     ...value,
     title,
     ...(Object.prototype.hasOwnProperty.call(fallback, "body") ? { body } : {}),
     ...(type === "callout-block" ? { tone } : {}),
     ...(type === "heading-block" ? { alignment } : {}),
+    ...(type === "columns-block" ? { columns, columnGap } : {}),
     span: ALLOWED_SPANS.has(rawSpan) ? rawSpan : fallback.span,
     height: ALLOWED_HEIGHTS.has(value.height) ? value.height : fallback.height,
     limit: Number.isFinite(rawLimit) ? Math.max(1, Math.min(20, Math.round(rawLimit))) : fallback.limit
   };
+}
+
+export function insertDashboardWidgetRow(currentRows, newRow, afterId = null) {
+  const ordered = currentRows.slice().sort((a, b) => a.order - b.order).filter((row) => row.id !== newRow.id);
+  const afterIndex = afterId ? ordered.findIndex((row) => row.id === afterId) : ordered.length - 1;
+  const insertAt = afterIndex < 0 ? ordered.length : afterIndex + 1;
+  ordered.splice(insertAt, 0, newRow);
+  return ordered.map((row, order) => ({ ...row, order }));
 }
 
 export function reorderDashboardWidgetRows(currentRows, requestedIds) {
