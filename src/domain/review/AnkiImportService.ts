@@ -120,7 +120,9 @@ export class AnkiImportService {
         const safeName = safeFilename(media.originalName, index);
         const vaultPath = deckFolder + "/" + safeName;
         const existing = this.app.vault.getAbstractFileByPath(vaultPath);
-        if (!(existing instanceof TFile)) {
+        if (existing instanceof TFile) {
+          await this.app.vault.modifyBinary(existing, copyToArrayBuffer(media.data));
+        } else {
           await this.app.vault.createBinary(vaultPath, copyToArrayBuffer(media.data));
           newlyWrittenPaths.push(vaultPath);
         }
