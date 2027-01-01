@@ -106,9 +106,15 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     });
   }, [combinedSnapshot, filter, query]);
 
-  const visibleNodes = filteredNodes.slice(0, settings.visibleNodeLimit);
+  const visibleNodes = useMemo(
+    () => filteredNodes.slice(0, settings.visibleNodeLimit),
+    [filteredNodes, settings.visibleNodeLimit]
+  );
   const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
-  const visibleEdges = (combinedSnapshot?.edges ?? []).filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
+  const visibleEdges = useMemo(
+    () => (combinedSnapshot?.edges ?? []).filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)),
+    [combinedSnapshot, visibleNodeIds]
+  );
   const graphLayout = useMemo(
     () => buildObjectGraphLayout(visibleNodes, 1000, 800, visibleEdges),
     [visibleNodes, visibleEdges]
