@@ -200,6 +200,16 @@ export function migrateLegacyReviewCard(card, reviewLogs = []) {
   return { card: migrated, fsrsCard: engineCard, migrated: true };
 }
 
+export function resolveConfidenceRating(rating, confidence = "unsure") {
+  if (!RATING_TO_FSRS[rating]) throw new TypeError("Unsupported review rating.");
+  if (confidence !== "guess" && confidence !== "unsure" && confidence !== "sure") {
+    throw new TypeError("Unsupported review confidence.");
+  }
+  if (confidence === "guess") return "again";
+  if (confidence === "unsure" && rating === "easy") return "good";
+  return rating;
+}
+
 export function scheduleReview(card, rating, reviewedAt = Date.now()) {
   if (!card || typeof card !== "object") throw new TypeError("A review card is required.");
   if (!RATING_TO_FSRS[rating]) throw new TypeError("Unsupported review rating.");

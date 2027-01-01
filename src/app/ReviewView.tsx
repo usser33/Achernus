@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { Project, ReviewCard, ReviewDeck, ReviewLog, ReviewMediaFile, ReviewRating } from "../core/models/entities";
+import type { Project, ReviewCard, ReviewDeck, ReviewLog, ReviewMediaFile, ReviewRating, ReviewConfidence } from "../core/models/entities";
 import type { VaultNote } from "../domain/notes/VaultNotesService";
 import type { ReviewService } from "../domain/review/ReviewService";
 import type { AnkiImportService, AnkiImportSummary } from "../domain/review/AnkiImportService";
 import { AnkiCardRenderer } from "./review/AnkiCardRenderer";
-import { formatFsrsDue, formatReviewInterval, FSRS_DESIRED_RETENTION, FSRS_MODEL } from "../domain/review/spaced-repetition.mjs";
+import { formatFsrsDue, formatReviewInterval, FSRS_DESIRED_RETENTION, FSRS_MODEL, resolveConfidenceRating } from "../domain/review/spaced-repetition.mjs";
 import { buildReviewLibraryDeckOptions, projectReviewLibrary, filterReviewLibraryCards, sortReviewLibraryCards } from "../domain/review/review-library-table.mjs";
 import { extractAnkiPlainText } from "../domain/review/anki-template-renderer.mjs";
+import { buildReviewSkillRadar } from "../domain/review/review-skill-radar.mjs";
+import { buildReviewMemoryMap, findReviewLeeches } from "../domain/review/review-mastery-insights.mjs";
 
-type ReviewTab = "today" | "library" | "insights";
+type ReviewTab = "today" | "library" | "radar" | "insights";
 type AnkiImportPreview = Awaited<ReturnType<AnkiImportService["preview"]>>;
 interface Props {
   service: ReviewService;
@@ -33,6 +35,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const [error, setError] = useState<string | null>(null);
   const [studyMode, setStudyMode] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [recallConfidence, setRecallConfidence] = useState<ReviewConfidence>("unsure");
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -41,6 +44,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const [sourcePath, setSourcePath] = useState("");
   const [projectId, setProjectId] = useState("");
   const [tagsText, setTagsText] = useState("");
+  const [skillArea, setSkillArea] = useState("");
+  const [radarScope, setRadarScope] = useState("all");
   const [now, setNow] = useState(Date.now());
   const [sessionTotal, setSessionTotal] = useState(0);
   const [sessionReviewed, setSessionReviewed] = useState(0);
@@ -227,7 +232,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     "card", "deck", "status",
     ...libraryProjection.fieldNames.map((field) => "field:" + field),
     ...(libraryProjection.hasNativeCards ? ["question", "answer"] : []),
-    "tags", "due", "reps"
+    "tags", "skillArea", "due", "reps"
   ];
   const libraryColumnOptions = [
     { key: "card", label: "Card", group: "Identity" },
@@ -239,6 +244,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
       { key: "answer", label: "Answer", group: "Achernus fields" }
     ] : []),
     { key: "tags", label: "Tags", group: "Review" },
+    { key: "skillArea", label: "Skill area", group: "Mastery" },
     { key: "due", label: "Due", group: "Review" },
     { key: "reps", label: "Reviews", group: "Review" },
     { key: "lastReview", label: "Last review", group: "Review" },
@@ -256,6 +262,27 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const allVisibleLibraryCardsSelected = librarySortedCards.length > 0 &&
     librarySortedCards.every((card) => selectedLibraryCards.includes(card.id));
   const selectedLibraryCardCount = selectedLibraryCards.length;
+  const radarData = useMemo(() => buildReviewSkillRadar(cards, logs, now, radarScope), [cards, logs, now, radarScope]);
+  const memoryMap = useMemo(() => buildReviewMemoryMap(cards, logs, now), [cards, logs, now]);
+  const leechCards = useMemo(() => findReviewLeeches(cards, logs), [cards, logs]);
+  const radarScopeOptions = [
+    { value: "all", label: "Entire workspace" },
+    ...projects.filter((project) => project.archivedAt === null).map((project) => ({ value: "project:" + project.id, label: project.name })),
+    ...decks.map((deck) => ({ value: "deck:" + deck.id, label: deck.name }))
+  ];
+  const radarCenterX = 180;
+  const radarCenterY = 145;
+  const radarRadius = 96;
+  const radarPoint = (score: number, index: number) => {
+    const angle = Math.PI * 2 * index / Math.max(1, radarData.areas.length) - Math.PI / 2;
+    const radius = radarRadius * Math.max(0, Math.min(100, score)) / 100;
+    return [radarCenterX + Math.cos(angle) * radius, radarCenterY + Math.sin(angle) * radius] as const;
+  };
+  const radarCurrentPoints = radarData.areas.map((area, index) => radarPoint(area.score, index).join(",")).join(" ");
+  const radarBeforePoints = radarData.areas.length >= 3 && radarData.areas.every((area) => area.before !== null)
+    ? radarData.areas.map((area, index) => radarPoint(area.before ?? 0, index).join(",")).join(" ")
+    : null;
+  const radarGuidePoints = [25, 50, 75, 100].map((score) => radarData.areas.map((_, index) => radarPoint(score, index).join(",")).join(" "));
 
   const dueCount = cards.filter((card) => (card.state === "learning" || card.state === "review") && card.dueAt <= now).length;
   const newCount = cards.filter((card) => card.state === "new").length;
@@ -273,7 +300,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const resetComposer = () => {
     setComposerOpen(false);
     setEditingId(null);
-    setTitle(""); setPrompt(""); setAnswer(""); setSourcePath(""); setProjectId(""); setTagsText("");
+    setTitle(""); setPrompt(""); setAnswer(""); setSourcePath(""); setProjectId(""); setTagsText(""); setSkillArea("");
   };
 
   const beginCreate = () => {
@@ -289,6 +316,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     setSourcePath(card.sourcePath ?? "");
     setProjectId(card.projectId ?? "");
     setTagsText(card.tags.join(", "));
+    setSkillArea(card.skillArea ?? "");
     setComposerOpen(true);
     setTab("library");
   };
@@ -302,7 +330,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
         answer: answer.trim(),
         sourcePath: sourcePath || null,
         projectId: projectId || null,
-        tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean)
+        tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean),
+        skillArea: skillArea.trim() || null
       };
       if (editingId) await service.updateCard(editingId, payload);
       else await service.createCard(payload);
@@ -317,9 +346,10 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const rate = async (rating: ReviewRating) => {
     if (!activeCard) return;
     try {
-      await service.gradeCard(activeCard.id, rating);
+      await service.gradeCard(activeCard.id, rating, Date.now(), recallConfidence);
       setSessionReviewed((count) => count + 1);
       setRevealed(false);
+      setRecallConfidence("unsure");
       await refresh();
       // Keep the session surface open so the completion state is visible when the queue is empty.
     } catch (cause) {
@@ -392,6 +422,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
       <nav className="tw-review-tabs" aria-label="Review sections">
         <button type="button" className={tab === "today" ? "is-active" : ""} onClick={() => { setTab("today"); setStudyMode(false); }}>TODAY</button>
         <button type="button" className={tab === "library" ? "is-active" : ""} onClick={() => { setTab("library"); setStudyMode(false); }}>LIBRARY <span>{cards.length}</span></button>
+        <button type="button" className={tab === "radar" ? "is-active" : ""} onClick={() => { setTab("radar"); setStudyMode(false); }}>SKILL RADAR</button>
         <button type="button" className={tab === "insights" ? "is-active" : ""} onClick={() => { setTab("insights"); setStudyMode(false); }}>INSIGHTS</button>
       </nav>
 
@@ -405,6 +436,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
           <label>Project <select value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">No project</option>{projects.filter((project) => project.archivedAt === null).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
         </div>
         <label>Tags <input value={tagsText} onChange={(event) => setTagsText(event.target.value)} placeholder="e.g. biology, definitions, chapter 2" /></label>
+        <label>Skill area <input list="tw-review-skill-area-options" value={skillArea} onChange={(event) => setSkillArea(event.target.value)} maxLength={80} placeholder="e.g. Cell biology, Algebra, Systems design" /><datalist id="tw-review-skill-area-options">{Array.from(new Set(cards.map((card) => card.skillArea).filter((value): value is string => Boolean(value)))).sort().map((area) => <option key={area} value={area} />)}</datalist><small>Groups this card into a competency axis on the Skill Radar.</small></label>
         <div className="tw-review-composer-actions"><button type="button" className="tw-secondary-button" onClick={resetComposer}>Cancel</button><button type="submit" className="tw-primary-button">{editingId ? "Save changes" : "Create card"}</button></div>
       </form>}
 
@@ -426,7 +458,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
       </div>}
 
       {tab === "today" && studyMode && <section className="tw-review-study">
-        <div className="tw-review-study-top"><button type="button" onClick={() => { setStudyMode(false); setRevealed(false); }}>← Exit session</button><span>REVIEW SESSION</span><b>{activeCard ? Math.min(sessionReviewed + 1, sessionTotal) : sessionTotal} / {sessionTotal}</b></div>
+        <div className="tw-review-study-top"><button type="button" onClick={() => { setStudyMode(false); setRevealed(false); setRecallConfidence("unsure"); }}>← Exit session</button><span>REVIEW SESSION</span><b>{activeCard ? Math.min(sessionReviewed + 1, sessionTotal) : sessionTotal} / {sessionTotal}</b></div>
         {activeCard ? <div className="tw-review-flashcard">
           <div className="tw-review-card-meta"><span>{activeCard.state === "new" ? "NEW CARD" : "SCHEDULED REVIEW"}</span><span>{activeCard.tags.slice(0, 3).join(" · ")}</span></div>
           {activeCard.anki && activeDeck ? <AnkiCardRenderer
@@ -439,13 +471,28 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
           {activeCard.sourcePath && <button type="button" className="tw-review-source-link" onClick={() => onOpenNote(activeCard.sourcePath!)}>↗ Open linked note</button>}
           {!revealed ? <button type="button" className="tw-review-reveal" onClick={() => setRevealed(true)}>Reveal answer <span>↵</span></button> : <div className="tw-review-rating">
             <div className="tw-review-rating-caption">HOW WELL DID YOU REMEMBER?</div>
+            <div className="tw-review-confidence">
+              <span>RECALL CONFIDENCE</span>
+              {([
+                ["guess", "I guessed"],
+                ["unsure", "Not sure"],
+                ["sure", "I knew it"]
+              ] as Array<[ReviewConfidence, string]>).map(([value, label]) => <button type="button" key={value} className={recallConfidence === value ? "is-selected" : ""} aria-pressed={recallConfidence === value} onClick={() => setRecallConfidence(value)}>{label}</button>)}
+              <small>{recallConfidence === "guess" ? "A guessed answer is recorded as Again, even if it felt familiar." : recallConfidence === "unsure" ? "Easy is capped at Good when recall was uncertain." : "Your selected FSRS grade is applied as chosen."}</small>
+            </div>
             {activeMemoryStats && <div className="tw-review-memory-strip">
               <span><b>STABILITY</b>{formatReviewInterval(activeMemoryStats.stability, "review")}</span>
               <span><b>DIFFICULTY</b>{activeMemoryStats.difficulty.toFixed(1)} / 10</span>
               <span><b>RETRIEVABILITY</b>{Math.round(activeMemoryStats.retrievability * 100)}%</span>
               <span className="tw-review-fsrs-model">{activeMemoryStats.model}</span>
             </div>}
-            {RATING_OPTIONS.map((option) => <button type="button" key={option.value} className={`tw-review-rating-${option.value}`} onClick={() => { void rate(option.value); }}><strong>{option.label}</strong><small>{activeSchedulePreview?.[option.value] ?? "—"}</small></button>)}
+            {RATING_OPTIONS.map((option) => {
+              const effectiveRating = resolveConfidenceRating(option.value, recallConfidence);
+              const previewLabel = effectiveRating !== option.value
+                ? (effectiveRating === "again" ? "Again · " : "Good · ") + (activeSchedulePreview?.[effectiveRating] ?? "—")
+                : activeSchedulePreview?.[effectiveRating] ?? "—";
+              return <button type="button" key={option.value} className={"tw-review-rating-" + option.value} onClick={() => { void rate(option.value); }}><strong>{option.label}</strong><small>{previewLabel}</small></button>;
+            })}
           </div>}
         </div> : <div className="tw-review-session-complete"><span>✦</span><h2>Session complete</h2><p>You have cleared your current review queue.</p><button type="button" className="tw-primary-button" onClick={() => setStudyMode(false)}>Back to Review</button></div>}
       </section>}
@@ -521,6 +568,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
                 if (key === "question") return <div className="tw-review-table-field" title={nativeCard ? card.prompt : ""}>{nativeCard ? card.prompt : "—"}</div>;
                 if (key === "answer") return <div className="tw-review-table-field" title={nativeCard ? card.answer : ""}>{nativeCard ? card.answer : "—"}</div>;
                 if (key === "tags") return <div className="tw-review-table-tags">{card.tags.map((tag) => <span key={card.id + "-" + tag}>{tag}</span>)}</div>;
+                if (key === "skillArea") return <span className="tw-review-skill-chip">{card.skillArea || "Unassigned"}</span>;
                 if (key === "due") return <div className="tw-review-table-schedule"><strong>{dueLabel}</strong><small>{card.repetitions} reviews</small></div>;
                 if (key === "reps") return String(card.repetitions);
                 if (key === "lastReview") return card.lastReviewedAt ? new Date(card.lastReviewedAt).toLocaleDateString() : "—";
@@ -555,18 +603,98 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
           {selectedPreviewCard.anki ? <div className="tw-review-preview-fields">
             {Object.entries(selectedPreviewCard.anki.fields).map(([field, value]) => <article key={field}><span>{field}</span><p>{formatReviewLibraryFieldPreview(value, 10000) || "—"}</p></article>)}
           </div> : <div className="tw-review-preview-fields"><article><span>Question</span><p>{selectedPreviewCard.prompt}</p></article><article><span>Answer</span><p>{selectedPreviewCard.answer}</p></article></div>}
+          {selectedPreviewCard.skillArea && <div className="tw-review-inspector-skill"><span>SKILL AREA</span><strong>{selectedPreviewCard.skillArea}</strong></div>}
           <div className="tw-review-preview-tags">{selectedPreviewCard.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
           <footer><button type="button" className="tw-secondary-button" onClick={() => { beginEdit(selectedPreviewCard); setPreviewLibraryCardId(null); }}>Edit card</button><button type="button" className="tw-primary-button" onClick={() => { void toggleSuspended(selectedPreviewCard); setPreviewLibraryCardId(null); }}>{selectedPreviewCard.state === "suspended" ? "Resume" : "Suspend"}</button></footer>
         </section>
       </div>}
 
-{tab === "insights" && <section className="tw-review-insights">
+
+
+      {tab === "radar" && <section className="tw-review-radar">
+        <div className="tw-review-section-heading tw-review-radar-heading">
+          <div><span>COMPETENCY INTELLIGENCE</span><h2>Skill Radar</h2><small>Knowledge ownership adjusted by FSRS retrievability · dashed contour shows seven days ago</small></div>
+          <label className="tw-review-radar-scope"><span>KNOWLEDGE SCOPE</span><select value={radarScope} onChange={(event) => setRadarScope(event.target.value)}>{radarScopeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        </div>
+        <div className="tw-review-radar-summary">
+          <div><span>SKILL AREAS</span><strong>{radarData.areas.length}</strong><small>Defined through card assignments</small></div>
+          <div><span>TESTED AREAS</span><strong>{radarData.testedAreas}</strong><small>At least one reviewed card</small></div>
+          <div><span>ASSIGNED CARDS</span><strong>{radarData.assignedCards}</strong><small>Of {radarData.totalCards} cards in this scope</small></div>
+          <div><span>UNASSIGNED</span><strong>{radarData.unassignedCards}</strong><small>Cards without a skill area</small></div>
+        </div>
+        {radarData.weakestTested && <div className="tw-review-radar-focus">
+          <span>LOWEST TESTED COMPETENCY</span><strong>{radarData.weakestTested.label}</strong><b>{radarData.weakestTested.score}%</b>
+          <small>{radarData.weakestTested.testedCards} of {radarData.weakestTested.totalCards} assigned cards have review history. Prioritize this area in your next session.</small>
+        </div>}
+        <div className="tw-review-radar-layout">
+          <div className="tw-review-radar-chart-panel">
+            <div className="tw-review-radar-panel-heading"><span>MASTERY PROFILE</span><small>0–100 · live memory estimate</small></div>
+            {radarData.areas.length >= 3 ? <svg className="tw-review-radar-svg" viewBox="0 0 360 290" role="img" aria-label="Skill mastery radar chart">
+              {radarGuidePoints.map((points, index) => <polygon key={index} className="tw-review-radar-grid" points={points} />)}
+              {radarData.areas.map((area, index) => {
+                const [x, y] = radarPoint(100, index);
+                return <line key={area.id} className="tw-review-radar-spoke" x1={radarCenterX} y1={radarCenterY} x2={x} y2={y} />;
+              })}
+              {radarBeforePoints && <polygon className="tw-review-radar-before" points={radarBeforePoints} />}
+              <polygon className="tw-review-radar-current" points={radarCurrentPoints} />
+              {radarData.areas.map((area, index) => {
+                const [x, y] = radarPoint(area.score, index);
+                const [lx, ly] = radarPoint(119, index);
+                const anchor = lx < radarCenterX - 10 ? "end" : lx > radarCenterX + 10 ? "start" : "middle";
+                return <g key={area.id}>
+                  <title>{area.label}: {area.score}%</title>
+                  <circle className="tw-review-radar-point" cx={x} cy={y} r="3.2" />
+                  <text className="tw-review-radar-label" x={lx} y={ly} textAnchor={anchor}>{area.label.length > 17 ? area.label.slice(0, 16) + "…" : area.label}</text>
+                </g>;
+              })}
+            </svg> : <div className="tw-review-radar-no-chart"><span>✧</span><strong>{radarData.areas.length ? "Build your radar" : "No skill areas mapped yet"}</strong><p>{radarData.areas.length ? "Add at least three distinct skill areas to see a competency shape. You can still inspect the scores in the list." : "Edit a card and assign a Skill area. Reuse the same area label across cards that test the same capability."}</p></div>}
+            <div className="tw-review-radar-legend"><span><i className="is-current" /> Current mastery</span><span><i className="is-before" /> Seven days ago</span></div>
+          </div>
+          <div className="tw-review-radar-list-panel">
+            <div className="tw-review-radar-panel-heading"><span>COMPETENCY BREAKDOWN</span><small>{radarData.areas.length} areas</small></div>
+            {radarData.areas.length ? radarData.areas.map((area) => <article className="tw-review-radar-area" key={area.id}>
+              <div className="tw-review-radar-area-top"><strong>{area.label}</strong><b>{area.score}%</b></div>
+              <div className="tw-review-radar-track"><span style={{ width: area.score + "%" }} /></div>
+              <small>{area.testedCards}/{area.totalCards} cards tested · {area.reviewCount} reviews{area.before === null ? "" : " · " + (area.score >= area.before ? "+" : "") + (area.score - area.before) + " pts / 7d"}</small>
+              {area.testedCards === 0 && <em>Not tested yet</em>}
+            </article>) : <p className="tw-review-muted">Skill areas appear here when cards are assigned to them.</p>}
+          </div>
+        </div>
+
+        <div className="tw-review-memory-map">
+          <div className="tw-review-radar-panel-heading"><span>NOTE MEMORY MAP</span><small>{memoryMap.notes.length} linked notes · {memoryMap.unlinkedCards} unlinked cards</small></div>
+          {memoryMap.notes.length ? <div className="tw-review-memory-map-list">{memoryMap.notes.map((note) => {
+            const linkedNote = notes.find((item) => item.filePath === note.path);
+            const label = linkedNote?.title ?? note.path.split(/[\\/]/).pop() ?? note.path;
+            return <article className="tw-review-memory-note" key={note.path}>
+              <div className="tw-review-memory-note-main"><strong title={note.path}>{label}</strong><small>{note.dueCards} due · {note.reviewedCards}/{note.totalCards} reviewed · {note.reviewCount} reviews</small></div>
+              <div className="tw-review-memory-note-score"><b>{note.score}%</b><span><i style={{ width: note.score + "%" }} /></span></div>
+              <button type="button" onClick={() => onOpenNote(note.path)}>Open note ↗</button>
+            </article>;
+          })}</div> : <div className="tw-review-memory-empty"><strong>No note memory map yet</strong><p>Link Review cards to Vault notes to see which topics are retained, due, or need another pass.</p></div>}
+        </div>
+        <div className="tw-review-radar-footer">
+          <div><strong>How the score works</strong><p>Each card uses the average of its last three FSRS ratings, multiplied by its predicted retrievability today. Unreviewed cards count as zero, so the radar measures coverage as well as performance.</p></div>
+          <div><strong>Practical skill evidence</strong><p>This first layer measures review-based knowledge ownership. A separate evidence layer for projects, simulations and hands-on work can be added without inflating this memory score.</p></div>
+        </div>
+      </section>}
+
+      {tab === "insights" && <section className="tw-review-insights">
         <div className="tw-review-section-heading"><div><span>MEMORY PERFORMANCE</span><h2>Insights</h2></div><span className="tw-review-window">LAST 30 DAYS</span></div>
         <div className="tw-review-insight-grid"><div><span>RETENTION RATE</span><strong>{retention}%</strong><small>Hard, Good + Easy ratings</small></div><div><span>TOTAL REVIEWS</span><strong>{recentLogs.length}</strong><small>Recorded in the last 30 days</small></div><div><span>ACTIVE LIBRARY</span><strong>{cards.filter((card) => card.state !== "suspended").length}</strong><small>Cards not suspended</small></div></div>
         <div className="tw-review-history"><div className="tw-review-history-heading">RECENT ACTIVITY <span>{logs.length} records</span></div>{logs.slice(0, 12).map((log) => {
           const card = cards.find((item) => item.id === log.cardId);
           return <div className="tw-review-history-row" key={log.id}><span className={`rating-${log.rating}`}>{log.rating.toUpperCase()}</span><strong>{card?.title ?? "Deleted card"}</strong><time>{new Date(log.reviewedAt).toLocaleString()}</time><small>{formatFsrsDue(log.nextDueAt - log.reviewedAt)}</small></div>;
         })}{!logs.length && <p className="tw-review-muted">Your review history will appear here after your first session.</p>}</div>
+
+        <div className="tw-review-leech-clinic">
+          <div className="tw-review-history-heading">LEECH CLINIC <span>{leechCards.length} needs attention</span></div>
+          <p className="tw-review-leech-intro">Cards with repeated lapses are separated from ordinary due reviews. Consider repairing the explanation or splitting a difficult concept before repeating it.</p>
+          {leechCards.length ? leechCards.slice(0, 12).map((item) => <article className="tw-review-leech-row" key={item.card.id}>
+            <div><strong>{item.card.title}</strong><small>{item.lapses} lapses · {item.card.skillArea || item.card.tags.slice(0, 2).join(" · ") || "No skill area"} · {item.recentRatings.map((rating) => rating.toUpperCase()).join(" / ")}</small></div>
+            <div className="tw-review-leech-actions"><button type="button" onClick={() => beginEdit(item.card)}>Edit card</button>{item.card.sourcePath && <button type="button" onClick={() => onOpenNote(item.card.sourcePath!)}>Open note</button>}</div>
+          </article>) : <div className="tw-review-memory-empty"><strong>No recurring problem cards</strong><p>Cards that accumulate four or more lapses without two consecutive successful reviews will appear here.</p></div>}
+        </div>
       </section>}
     </div>
   );

@@ -512,6 +512,7 @@ export interface HabitException { id: string; habitId: string; startDate: string
 
 export type ReviewCardState = "new" | "learning" | "review" | "suspended";
 export type ReviewRating = "again" | "hard" | "good" | "easy";
+export type ReviewConfidence = "guess" | "unsure" | "sure";
 
 export type ReviewFSRSStateValue = 0 | 1 | 2 | 3;
 export type ReviewFSRSMigration = "fresh" | "replayed" | "estimated";
@@ -616,6 +617,8 @@ export interface ReviewCard {
   sourcePath: string | null;
   projectId: string | null;
   tags: string[];
+  /** User-defined competency axis used by the FSRS-aware Skill Radar. */
+  skillArea?: string | null;
   /** Stable importer key (Anki GUID + card ordinal) for safe re-imports. */
   sourceKey?: string;
   sourceDeckId?: string;
@@ -639,6 +642,10 @@ export interface ReviewLog {
   id: string;
   cardId: string;
   rating: ReviewRating;
+  /** User-declared confidence before revealing the FSRS grade. */
+  confidence?: ReviewConfidence;
+  /** Button selected before confidence mapping; rating remains the actual FSRS input. */
+  selectedRating?: ReviewRating;
   reviewedAt: number;
   previousState: ReviewCardState;
   nextState: ReviewCardState;

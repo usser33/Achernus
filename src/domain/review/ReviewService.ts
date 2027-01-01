@@ -1,4 +1,4 @@
-import type { ReviewCard, ReviewLog, ReviewRating, ReviewCardState } from "../../core/models/entities";
+import type { ReviewCard, ReviewLog, ReviewRating, ReviewCardState, ReviewConfidence } from "../../core/models/entities";
 import type { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
 import {
@@ -8,6 +8,7 @@ import {
   getMemoryStats,
   getSchedulingPreview,
   migrateLegacyReviewCard,
+  resolveConfidenceRating,
   scheduleReview
 } from "./spaced-repetition.mjs";
 
@@ -18,8 +19,9 @@ export interface CreateReviewCardInput {
   sourcePath?: string | null;
   projectId?: string | null;
   tags?: string[];
+  skillArea?: string | null;
 }
-export type UpdateReviewCardInput = Partial<Pick<ReviewCard, "title" | "prompt" | "answer" | "sourcePath" | "projectId" | "tags">>;
+export type UpdateReviewCardInput = Partial<Pick<ReviewCard, "title" | "prompt" | "answer" | "sourcePath" | "projectId" | "tags" | "skillArea">>;
 
 export interface ReviewOverviewStats {
   total: number;
@@ -67,6 +69,7 @@ export class ReviewService {
       sourcePath: normalizeOptionalText(input.sourcePath, 1000),
       projectId: normalizeOptionalText(input.projectId, 128),
       tags: normalizeTags(input.tags),
+      skillArea: normalizeOptionalText(input.skillArea, 80),
       fsrs: createFsrsState(now),
       state: "new",
       dueAt: now,
@@ -94,6 +97,7 @@ export class ReviewService {
       ...(patch.sourcePath === undefined ? {} : { sourcePath: normalizeOptionalText(patch.sourcePath, 1000) }),
       ...(patch.projectId === undefined ? {} : { projectId: normalizeOptionalText(patch.projectId, 128) }),
       ...(patch.tags === undefined ? {} : { tags: normalizeTags(patch.tags) }),
+      ...(patch.skillArea === undefined ? {} : { skillArea: normalizeOptionalText(patch.skillArea, 80) }),
       updatedAt: Date.now()
     };
     await this.validateProject(next.projectId);
@@ -150,16 +154,19 @@ export class ReviewService {
     return getMemoryStats(card, now);
   }
 
-  async gradeCard(id: string, rating: ReviewRating, reviewedAt = Date.now()): Promise<ReviewCard> {
+  async gradeCard(id: string, rating: ReviewRating, reviewedAt = Date.now(), confidence: ReviewConfidence = "unsure"): Promise<ReviewCard> {
     const current = await this.requireCard(id);
     if (current.state === "suspended") throw new Error("Resume this card before reviewing it.");
     if (current.state !== "new" && current.dueAt > reviewedAt) throw new Error("This card is not due yet.");
-    const scheduled = scheduleReview(current, rating, reviewedAt);
+    const effectiveRating = resolveConfidenceRating(rating, confidence);
+    const scheduled = scheduleReview(current, effectiveRating, reviewedAt);
     const next = scheduled.card;
     const log: ReviewLog = {
       id: createId(),
       cardId: current.id,
-      rating,
+      rating: effectiveRating,
+      confidence,
+      selectedRating: rating,
       reviewedAt,
       previousState: current.state,
       nextState: next.state,
