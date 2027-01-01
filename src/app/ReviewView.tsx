@@ -5,6 +5,8 @@ import type { ReviewService } from "../domain/review/ReviewService";
 import type { AnkiImportService, AnkiImportSummary } from "../domain/review/AnkiImportService";
 import { AnkiCardRenderer } from "./review/AnkiCardRenderer";
 import { formatReviewInterval } from "../domain/review/spaced-repetition.mjs";
+import { buildReviewLibraryDeckOptions, projectReviewLibrary } from "../domain/review/review-library-table.mjs";
+import { extractAnkiPlainText } from "../domain/review/anki-template-renderer.mjs";
 
 type ReviewTab = "today" | "library" | "insights";
 type AnkiImportPreview = Awaited<ReturnType<AnkiImportService["preview"]>>;
@@ -43,6 +45,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const [sessionTotal, setSessionTotal] = useState(0);
   const [sessionReviewed, setSessionReviewed] = useState(0);
   const [decks, setDecks] = useState<ReviewDeck[]>([]);
+  const [selectedLibraryDeck, setSelectedLibraryDeck] = useState("all");
   const [mediaFiles, setMediaFiles] = useState<ReviewMediaFile[]>([]);
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
   const [importPreview, setImportPreview] = useState<AnkiImportPreview | null>(null);
@@ -110,6 +113,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
       setImportSummary(summary);
       setPendingImportFile(null);
       setImportPreview(null);
+      setSelectedLibraryDeck(summary.deck.id + "::" + summary.deck.name);
       await refresh();
       setTab("library");
     } catch (cause) {
@@ -123,6 +127,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     if (!window.confirm(`Remove “${deck.name}” and its imported cards and media from Achernus?`)) return;
     try {
       await ankiImportService.deleteDeck(deck.id);
+      if (selectedLibraryDeck.startsWith(deck.id + "::")) setSelectedLibraryDeck("all");
       await refresh();
     } catch (cause) {
       setImportError(cause instanceof Error ? cause.message : "The imported deck could not be removed.");
@@ -140,6 +145,12 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const activeDeckId = activeCard?.sourceDeckId ?? activeCard?.anki?.deckId ?? null;
   const activeDeck = activeDeckId ? decks.find((deck) => deck.id === activeDeckId) ?? null : null;
   const activeDeckMedia = activeDeckId ? mediaFiles.filter((media) => media.deckId === activeDeckId) : [];
+  const libraryDeckOptions = useMemo(() => buildReviewLibraryDeckOptions(decks), [decks]);
+  const libraryProjection = useMemo(() => projectReviewLibrary(cards, decks, selectedLibraryDeck), [cards, decks, selectedLibraryDeck]);
+  const selectedLibraryPackage = selectedLibraryDeck.includes("::")
+    ? decks.find((deck) => selectedLibraryDeck.startsWith(deck.id + "::")) ?? null
+    : null;
+  const hasNativeLibraryCards = cards.some((card) => !card.anki && !card.sourceDeckId);
   const dueCount = cards.filter((card) => (card.state === "learning" || card.state === "review") && card.dueAt <= now).length;
   const newCount = cards.filter((card) => card.state === "new").length;
   const learningCount = cards.filter((card) => card.state === "learning").length;
@@ -328,25 +339,49 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
       </section>}
 
       {tab === "library" && <section className="tw-review-library">
-        <div className="tw-review-section-heading"><div><span>YOUR KNOWLEDGE BASE</span><h2>Card library</h2></div><div className="tw-review-library-tools"><button type="button" className="tw-secondary-button" onClick={() => importInputRef.current?.click()}>↥ Import .apkg</button><button type="button" className="tw-secondary-button" onClick={beginCreate}>＋ Add card</button></div></div>
-        {decks.length > 0 && <section className="tw-review-deck-library">
-          <div className="tw-review-deck-heading"><span>IMPORTED ANKI DECKS</span><b>{decks.length} decks</b></div>
-          {decks.map((deck) => <article className="tw-review-deck-row" key={deck.id}>
-            <div className="tw-review-deck-mark">A</div>
-            <div className="tw-review-deck-main"><strong>{deck.name}</strong><small>{deck.cardCount} cards · {deck.noteCount} notes · {deck.mediaCount} media files</small></div>
-            <span className="tw-review-deck-format">APKG v{deck.packageFormat}</span>
-            <button type="button" className="tw-review-deck-remove" onClick={() => { void deleteAnkiDeck(deck); }}>Remove</button>
-          </article>)}
-        </section>}
-        {cards.length ? <div className="tw-review-card-list">{cards.map((card) => {
-          const linkedNote = notes.find((note) => note.filePath === card.sourcePath);
-          const linkedProject = projects.find((project) => project.id === card.projectId);
-          return <article className="tw-review-library-card" key={card.id}>
-            <div className="tw-review-library-main"><span className={`tw-review-state state-${card.state}`}>{stateLabel(card.state)}</span><h3>{card.title}</h3><p>{card.prompt}</p><div className="tw-review-tags">{card.tags.map((tag) => <span key={tag}>{tag}</span>)}{linkedProject && <span className="is-project">{linkedProject.name}</span>}{card.anki && <span className="is-anki">Anki · {card.anki.sourceDeckName}</span>}</div></div>
-            <div className="tw-review-library-meta"><span>{card.state === "new" ? "Not reviewed" : card.state === "suspended" ? "Paused" : `Next · ${new Date(card.dueAt).toLocaleDateString()}`}</span><span>{card.repetitions} repetitions</span>{linkedNote && <button type="button" onClick={() => onOpenNote(linkedNote.filePath)}>↗ {linkedNote.title}</button>}</div>
-            <div className="tw-review-library-actions"><button type="button" onClick={() => beginEdit(card)}>Edit</button><button type="button" onClick={() => { void toggleSuspended(card); }}>{card.state === "suspended" ? "Resume" : "Suspend"}</button><button type="button" className="is-danger" onClick={() => { void deleteCard(card); }}>Delete</button></div>
-          </article>;
-        })}</div> : <div className="tw-review-empty"><span>✧</span><h3>Your library is waiting.</h3><p>Create your first card or link a note while creating it.</p><button type="button" className="tw-primary-button" onClick={beginCreate}>Create first card</button></div>}
+        <div className="tw-review-section-heading tw-review-library-heading">
+          <div><span>YOUR KNOWLEDGE BASE</span><h2>Card library</h2><small>{libraryProjection.cards.length.toLocaleString()} cards · {libraryProjection.fieldNames.length} Anki fields</small></div>
+          <div className="tw-review-library-tools"><button type="button" className="tw-secondary-button" onClick={() => importInputRef.current?.click()}>↥ Import .apkg</button><button type="button" className="tw-secondary-button" onClick={beginCreate}>＋ Add card</button></div>
+        </div>
+        <div className="tw-review-library-filterbar">
+          <label className="tw-review-library-filter"><span>DECK VIEW</span><select value={selectedLibraryDeck} onChange={(event) => setSelectedLibraryDeck(event.target.value)}>
+            <option value="all">All decks · {cards.length}</option>
+            {hasNativeLibraryCards && <option value="native">Achernus cards · {cards.filter((card) => !card.anki && !card.sourceDeckId).length}</option>}
+            {libraryDeckOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select></label>
+          <div className="tw-review-library-filter-meta"><span>{libraryProjection.cards.length.toLocaleString()} rows</span>{selectedLibraryPackage && <button type="button" className="tw-review-deck-remove" onClick={() => { void deleteAnkiDeck(selectedLibraryPackage); }}>Remove imported deck</button>}</div>
+        </div>
+        {libraryProjection.cards.length ? <div className="tw-review-table-wrap">
+          <table className="tw-review-data-table">
+            <thead><tr>
+              <th>Card</th><th>Deck</th><th>Status</th>
+              {libraryProjection.fieldNames.map((field) => <th key={field}>{field}</th>)}
+              {libraryProjection.hasNativeCards && <><th>Question</th><th>Answer</th></>}
+              <th>Tags</th><th>Schedule</th><th>Actions</th>
+            </tr></thead>
+            <tbody>{libraryProjection.cards.map((card) => {
+              const sourceDeck = card.sourceDeckId ?? card.anki?.deckId;
+              const sourcePackage = sourceDeck ? decks.find((deck) => deck.id === sourceDeck) : null;
+              const noteType = sourcePackage?.noteTypes.find((item) => item.id === card.anki?.noteTypeId);
+              const nativeCard = !card.anki && !card.sourceDeckId;
+              const dueLabel = card.state === "new" ? "New" : card.state === "suspended" ? "Paused" : new Date(card.dueAt).toLocaleDateString();
+              return <tr key={card.id}>
+                <td className="tw-review-table-card"><strong>{card.anki?.templateName || card.title}</strong><small>{card.anki ? noteType?.name ?? "Anki note" : "Achernus card"}</small></td>
+                <td className="tw-review-table-deck">{card.anki?.sourceDeckName ?? "Achernus"}</td>
+                <td><span className={`tw-review-state state-${card.state}`}>{stateLabel(card.state)}</span></td>
+                {libraryProjection.fieldNames.map((field) => {
+                  const value = card.anki?.fields[field] ?? "";
+                  const display = formatReviewLibraryFieldPreview(value);
+                  return <td key={field}><div className="tw-review-table-field" title={formatReviewLibraryFieldPreview(value, 5000)}>{nativeCard ? "—" : display || "—"}</div></td>;
+                })}
+                {libraryProjection.hasNativeCards && <><td><div className="tw-review-table-field" title={nativeCard ? card.prompt : ""}>{nativeCard ? card.prompt : "—"}</div></td><td><div className="tw-review-table-field" title={nativeCard ? card.answer : ""}>{nativeCard ? card.answer : "—"}</div></td></>}
+                <td><div className="tw-review-table-tags">{card.tags.map((tag) => <span key={card.id + "-" + tag}>{tag}</span>)}</div></td>
+                <td className="tw-review-table-schedule"><strong>{dueLabel}</strong><small>{card.repetitions} reps</small></td>
+                <td><div className="tw-review-library-actions"><button type="button" onClick={() => beginEdit(card)}>Edit</button><button type="button" onClick={() => { void toggleSuspended(card); }}>{card.state === "suspended" ? "Resume" : "Suspend"}</button><button type="button" className="is-danger" onClick={() => { void deleteCard(card); }}>Delete</button></div></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div> : <div className="tw-review-empty"><span>✧</span><h3>{selectedLibraryDeck === "all" ? "Your library is waiting." : "This deck is empty."}</h3><p>{selectedLibraryDeck === "all" ? "Import an Anki deck or create your first Achernus card." : "Choose another deck or import cards into this workspace."}</p><button type="button" className="tw-primary-button" onClick={() => selectedLibraryDeck === "all" ? beginCreate() : setSelectedLibraryDeck("all")}>{selectedLibraryDeck === "all" ? "Create first card" : "Show all decks"}</button></div>}
       </section>}
 
       {tab === "insights" && <section className="tw-review-insights">
@@ -361,6 +396,22 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   );
 }
 
+
+
+function formatReviewLibraryFieldPreview(value: string | undefined, limit = 1200): string {
+  const source = String(value ?? "");
+  if (!source.trim()) return "";
+  const plain = extractAnkiPlainText(source);
+  const mediaLabels: string[] = [];
+  const addMedia = (kind: string, names: string[]) => {
+    for (const name of names) mediaLabels.push("[" + kind + ": " + (name.split(/[\\\\/]/).pop() || "embedded") + "]");
+  };
+  addMedia("Image", [...source.matchAll(/<img\\b[^>]*\\bsrc\\s*=\\s*["']([^"']+)["']/gi)].map((match) => match[1]));
+  addMedia("Audio", [...source.matchAll(/\\[sound:([^\\]]+)\\]/gi)].map((match) => match[1]));
+  addMedia("Video", [...source.matchAll(/<(?:video|source)\\b[^>]*\\bsrc\\s*=\\s*["']([^"']+)["']/gi)].map((match) => match[1]));
+  const output = [plain, ...mediaLabels].filter(Boolean).join(" · ") || (/<(?:svg|canvas|audio|video)\\b/i.test(source) ? "[Embedded content]" : "");
+  return output.length > limit ? output.slice(0, Math.max(0, limit - 1)) + "…" : output;
+}
 
 function formatReviewBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
