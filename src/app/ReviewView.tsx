@@ -36,6 +36,8 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
   const [projectId, setProjectId] = useState("");
   const [tagsText, setTagsText] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [sessionTotal, setSessionTotal] = useState(0);
+  const [sessionReviewed, setSessionReviewed] = useState(0);
 
   const refresh = async () => {
     try {
@@ -60,7 +62,22 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
     return () => window.clearInterval(timer);
   }, []);
 
-  const queue = useMemo(() => service.getQueue(cards, now), [service, cards, now]);
+  const introducedToday = logs.filter((log) => {
+    const date = new Date(log.reviewedAt);
+    return log.previousState === "new" && date.getFullYear() === new Date(now).getFullYear()
+      && date.getMonth() === new Date(now).getMonth() && date.getDate() === new Date(now).getDate();
+  }).length;
+  const queue = useMemo(
+    () => service.getQueue(cards, now, Math.max(0, 20 - introducedToday)),
+    [service, cards, now, introducedToday]
+  );
+  const startSession = () => {
+    setSessionReviewed(0);
+    setSessionTotal(queue.length);
+    setStudyMode(true);
+    setRevealed(false);
+    setTab("today");
+  };
   const activeCard = queue[0] ?? null;
   const dueCount = cards.filter((card) => (card.state === "learning" || card.state === "review") && card.dueAt <= now).length;
   const newCount = cards.filter((card) => card.state === "new").length;
@@ -123,10 +140,10 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
     if (!activeCard) return;
     try {
       await service.gradeCard(activeCard.id, rating);
+      setSessionReviewed((count) => count + 1);
       setRevealed(false);
       await refresh();
-      const remaining = service.getQueue(await service.listCards(), Date.now());
-      if (!remaining.length) setStudyMode(false);
+      // Keep the session surface open so the completion state is visible when the queue is empty.
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The review could not be saved.");
     }
@@ -157,7 +174,7 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
         </div>
         <div className="tw-review-header-actions">
           <button type="button" className="tw-secondary-button" onClick={beginCreate}>＋ New card</button>
-          <button type="button" className="tw-primary-button" onClick={() => { setStudyMode(true); setRevealed(false); setTab("today"); }} disabled={!queue.length}>Start review <span>→</span></button>
+          <button type="button" className="tw-primary-button" onClick={startSession} disabled={!queue.length}>Start review <span>→</span></button>
         </div>
       </header>
 
@@ -195,7 +212,7 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
           <h2>{dueCount + Math.min(newCount, 20) === 0 ? "You're all caught up." : "Make today count."}</h2>
           <p>{dueCount + Math.min(newCount, 20) === 0 ? "Your knowledge queue is clear. Add a card or come back when the next review is due." : `You have ${dueCount} due cards and up to ${Math.min(newCount, 20)} new cards ready for this session.`}</p>
           <div className="tw-review-session-progress"><span style={{ width: `${cards.length ? reviewedToday / Math.max(cards.length, reviewedToday, 1) * 100 : 0}%` }} /></div>
-          <div className="tw-review-welcome-footer"><span>{reviewedToday} reviewed today</span><button type="button" onClick={() => { setStudyMode(true); setRevealed(false); }} disabled={!queue.length}>Begin session <b>→</b></button></div>
+          <div className="tw-review-welcome-footer"><span>{reviewedToday} reviewed today</span><button type="button" onClick={startSession} disabled={!queue.length}>Begin session <b>→</b></button></div>
         </section>
         <aside className="tw-review-side-panel">
           <div className="tw-review-side-heading">YOUR QUEUE <span>LIVE</span></div>
@@ -207,7 +224,7 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
       </div>}
 
       {tab === "today" && studyMode && <section className="tw-review-study">
-        <div className="tw-review-study-top"><button type="button" onClick={() => { setStudyMode(false); setRevealed(false); }}>← Exit session</button><span>REVIEW SESSION</span><b>{queue.length ? 1 : 0} / {queue.length || 0}</b></div>
+        <div className="tw-review-study-top"><button type="button" onClick={() => { setStudyMode(false); setRevealed(false); }}>← Exit session</button><span>REVIEW SESSION</span><b>{activeCard ? Math.min(sessionReviewed + 1, sessionTotal) : sessionTotal} / {sessionTotal}</b></div>
         {activeCard ? <div className="tw-review-flashcard">
           <div className="tw-review-card-meta"><span>{activeCard.state === "new" ? "NEW CARD" : "SCHEDULED REVIEW"}</span><span>{activeCard.tags.slice(0, 3).join(" · ")}</span></div>
           <div className="tw-review-card-content"><span className="tw-review-card-label">{revealed ? "ANSWER" : "QUESTION"}</span><h2>{revealed ? activeCard.answer : activeCard.prompt}</h2></div>
