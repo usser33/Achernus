@@ -416,6 +416,9 @@ export async function readAnkiApkgData(bytes, filename = "shared-deck.apkg") {
 export async function readAnkiApkgFile(file) {
   if (!file || typeof file.arrayBuffer !== "function") throw new TypeError("Choose an .apkg file to import.");
   const name = String(file.name ?? "shared-deck.apkg");
-  if (!/\.apkg$/i.test(name)) throw new Error("Only Anki .apkg deck packages are supported.");
+  if (Number.isFinite(file.size) && file.size > ZIP_LIMITS.maxArchiveBytes) {
+    throw new Error("This Anki package is larger than the supported 250 MB import limit.");
+  }
+  if (!/\\.apkg$/i.test(name)) throw new Error("Only Anki .apkg deck packages are supported.");
   return readAnkiApkgData(new Uint8Array(await file.arrayBuffer()), name);
 }
