@@ -514,6 +514,61 @@ export type ReviewCardState = "new" | "learning" | "review" | "suspended";
 export type ReviewRating = "again" | "hard" | "good" | "easy";
 
 /** A local-first flashcard linked to an optional Vault note and project. */
+export interface ReviewAnkiTemplate {
+  name: string;
+  ord: number;
+  front: string;
+  back: string;
+}
+
+export interface ReviewAnkiNoteType {
+  id: string;
+  name: string;
+  fields: string[];
+  css: string;
+  templates: ReviewAnkiTemplate[];
+  kind: "standard" | "cloze" | "unknown";
+}
+
+export interface ReviewAnkiCardSource {
+  sourceKey: string;
+  sourceDeckName: string;
+  sourceNoteGuid: string;
+  sourceNoteId: number;
+  sourceCardId: number;
+  sourceModifiedAt: number;
+  noteTypeId: string;
+  cardOrdinal: number;
+  templateName: string;
+  fields: Record<string, string>;
+}
+
+export interface ReviewDeck {
+  id: string;
+  name: string;
+  description: string;
+  sourcePackageName: string;
+  sourceFingerprint: string;
+  packageFormat: 1 | 2 | 3;
+  importedAt: number;
+  updatedAt: number;
+  noteCount: number;
+  cardCount: number;
+  mediaCount: number;
+  deckNames: string[];
+  noteTypes: ReviewAnkiNoteType[];
+}
+
+export interface ReviewMediaFile {
+  id: string;
+  deckId: string;
+  originalName: string;
+  vaultPath: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: number;
+}
+
 export interface ReviewCard {
   id: string;
   title: string;
@@ -522,6 +577,10 @@ export interface ReviewCard {
   sourcePath: string | null;
   projectId: string | null;
   tags: string[];
+  /** Stable importer key (Anki GUID + card ordinal) for safe re-imports. */
+  sourceKey?: string;
+  /** Rich source metadata for an imported Anki card. */
+  anki?: ReviewAnkiCardSource;
   state: ReviewCardState;
   dueAt: number;
   intervalDays: number;
@@ -590,6 +649,9 @@ export interface WorkspaceSnapshot {
   /** Review cards and their scheduling history introduced in snapshot schema v10. */
   reviewCards?: ReviewCard[];
   reviewLogs?: ReviewLog[];
+  /** Imported Anki deck metadata and local media references introduced in schema v11. */
+  reviewDecks?: ReviewDeck[];
+  reviewMediaFiles?: ReviewMediaFile[];
 }
 
 export const DEFAULT_STATUSES: TaskStatusDefinition[] = [
