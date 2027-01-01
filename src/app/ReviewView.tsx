@@ -8,6 +8,7 @@ import { formatFsrsDue, formatReviewInterval, FSRS_DESIRED_RETENTION, FSRS_MODEL
 import { buildReviewLibraryDeckOptions, projectReviewLibrary, filterReviewLibraryCards, sortReviewLibraryCards } from "../domain/review/review-library-table.mjs";
 import { extractAnkiPlainText } from "../domain/review/anki-template-renderer.mjs";
 import { buildReviewSkillRadar } from "../domain/review/review-skill-radar.mjs";
+import { buildReviewMemoryMap, findReviewLeeches } from "../domain/review/review-mastery-insights.mjs";
 
 type ReviewTab = "today" | "library" | "radar" | "insights";
 type AnkiImportPreview = Awaited<ReturnType<AnkiImportService["preview"]>>;
@@ -261,6 +262,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
     librarySortedCards.every((card) => selectedLibraryCards.includes(card.id));
   const selectedLibraryCardCount = selectedLibraryCards.length;
   const radarData = useMemo(() => buildReviewSkillRadar(cards, logs, now, radarScope), [cards, logs, now, radarScope]);
+  const memoryMap = useMemo(() => buildReviewMemoryMap(cards, logs, now), [cards, logs, now]);
+  const leechCards = useMemo(() => findReviewLeeches(cards, logs), [cards, logs]);
   const radarScopeOptions = [
     { value: "all", label: "Entire workspace" },
     ...projects.filter((project) => project.archivedAt === null).map((project) => ({ value: "project:" + project.id, label: project.name })),
@@ -640,6 +643,19 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
             </article>) : <p className="tw-review-muted">Skill areas appear here when cards are assigned to them.</p>}
           </div>
         </div>
+
+        <div className="tw-review-memory-map">
+          <div className="tw-review-radar-panel-heading"><span>NOTE MEMORY MAP</span><small>{memoryMap.notes.length} linked notes · {memoryMap.unlinkedCards} unlinked cards</small></div>
+          {memoryMap.notes.length ? <div className="tw-review-memory-map-list">{memoryMap.notes.map((note) => {
+            const linkedNote = notes.find((item) => item.filePath === note.path);
+            const label = linkedNote?.title ?? note.path.split(/[\\/]/).pop() ?? note.path;
+            return <article className="tw-review-memory-note" key={note.path}>
+              <div className="tw-review-memory-note-main"><strong title={note.path}>{label}</strong><small>{note.dueCards} due · {note.reviewedCards}/{note.totalCards} reviewed · {note.reviewCount} reviews</small></div>
+              <div className="tw-review-memory-note-score"><b>{note.score}%</b><span><i style={{ width: note.score + "%" }} /></span></div>
+              <button type="button" onClick={() => onOpenNote(note.path)}>Open note ↗</button>
+            </article>;
+          })}</div> : <div className="tw-review-memory-empty"><strong>No note memory map yet</strong><p>Link Review cards to Vault notes to see which topics are retained, due, or need another pass.</p></div>}
+        </div>
         <div className="tw-review-radar-footer">
           <div><strong>How the score works</strong><p>Each card uses the average of its last three FSRS ratings, multiplied by its predicted retrievability today. Unreviewed cards count as zero, so the radar measures coverage as well as performance.</p></div>
           <div><strong>Practical skill evidence</strong><p>This first layer measures review-based knowledge ownership. A separate evidence layer for projects, simulations and hands-on work can be added without inflating this memory score.</p></div>
@@ -653,6 +669,15 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
           const card = cards.find((item) => item.id === log.cardId);
           return <div className="tw-review-history-row" key={log.id}><span className={`rating-${log.rating}`}>{log.rating.toUpperCase()}</span><strong>{card?.title ?? "Deleted card"}</strong><time>{new Date(log.reviewedAt).toLocaleString()}</time><small>{formatFsrsDue(log.nextDueAt - log.reviewedAt)}</small></div>;
         })}{!logs.length && <p className="tw-review-muted">Your review history will appear here after your first session.</p>}</div>
+
+        <div className="tw-review-leech-clinic">
+          <div className="tw-review-history-heading">LEECH CLINIC <span>{leechCards.length} needs attention</span></div>
+          <p className="tw-review-leech-intro">Cards with repeated lapses are separated from ordinary due reviews. Consider repairing the explanation or splitting a difficult concept before repeating it.</p>
+          {leechCards.length ? leechCards.slice(0, 12).map((item) => <article className="tw-review-leech-row" key={item.card.id}>
+            <div><strong>{item.card.title}</strong><small>{item.lapses} lapses · {item.card.skillArea || item.card.tags.slice(0, 2).join(" · ") || "No skill area"} · {item.recentRatings.map((rating) => rating.toUpperCase()).join(" / ")}</small></div>
+            <div className="tw-review-leech-actions"><button type="button" onClick={() => beginEdit(item.card)}>Edit card</button>{item.card.sourcePath && <button type="button" onClick={() => onOpenNote(item.card.sourcePath!)}>Open note</button>}</div>
+          </article>) : <div className="tw-review-memory-empty"><strong>No recurring problem cards</strong><p>Cards that accumulate four or more lapses without two consecutive successful reviews will appear here.</p></div>}
+        </div>
       </section>}
     </div>
   );
