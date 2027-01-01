@@ -1072,39 +1072,185 @@ function ProjectOverviewTab({ project, tasks, data, notes, taskProgress, overall
   onSelectTask: (id: string) => void; onSelectTab: (tab: TabId) => void; onQuickAction: (action: "task" | "goal" | "milestone" | "crm" | "activity" | "note") => void;
 }) {
   const now = Date.now();
-  const upcoming = data.milestones.filter((item) => getMilestoneTiming(item, now) === "upcoming" || getMilestoneTiming(item, now) === "due-today").sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity)).slice(0, 4);
-  const overdueMilestones = data.milestones.filter((item) => getMilestoneTiming(item, now) === "overdue").length;
-  const recentTasks = [...tasks].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
   const taskHealth = getProjectTaskHealth(tasks, statuses, now);
   const statusBreakdown = getTaskStatusBreakdown(tasks, statuses);
-  const activeGoals = data.goals.filter((goal) => goal.status === "active");
+  const delivery = getProjectDeliverySignals({ project, tasks, statuses, milestones: data.milestones, goals: data.goals, members: data.teamMembers, now });
+  const completedGoals = data.goals.filter((goal) => goal.status === "completed").length;
+  const activeGoals = data.goals.filter((goal) => goal.status === "active").sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity));
+  const visibleGoals = activeGoals.slice(0, 3);
+  const visibleMilestones = [...data.milestones]
+    .filter((item) => item.status !== "completed" && item.status !== "cancelled")
+    .sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity))
+    .slice(0, 4);
+  const overdueMilestones = data.milestones.filter((item) => getMilestoneTiming(item, now) === "overdue").length;
+  const recentTasks = [...tasks].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
   const latestActivities = [...data.crmActivities].sort((a, b) => b.occurredAt - a.occurredAt).slice(0, 4);
   const recentNotes = [...notes].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt - a.updatedAt).slice(0, 3);
-  const daysRemaining = project.dueAt === null ? null : getCalendarDayDifference(project.dueAt, Date.now());
-  const delivery = getProjectDeliverySignals({ project, tasks, statuses, milestones: data.milestones, goals: data.goals, members: data.teamMembers, now });
-  const workloadRows = data.teamMembers.map((member) => ({ member, workload: getMemberWorkload(member, tasks, statuses, now) })).filter((row) => row.workload.capacityMinutes !== null).sort((a, b) => (b.workload.capacityPercent ?? 0) - (a.workload.capacityPercent ?? 0));
-  const followUps = [...data.crmRecords].filter((record) => record.nextFollowUpAt != null).sort((a, b) => (a.nextFollowUpAt ?? Infinity) - (b.nextFollowUpAt ?? Infinity)).slice(0, 4);
-  return <div className="tw-pd-overview-v2">
-    <div className="tw-pd-overview-main">
-      <div className="tw-panel">
-        <div className="tw-panel-heading"><div><h2>Project overview</h2><p>{project.description || "A centralized view of this project's work and outcomes."}</p></div><span className="tw-project-status">{titleCase(project.status)}</span></div>
-        <div className="tw-pd-progress-double"><div><span>Task completion</span><strong>{taskProgress}%</strong><div className="tw-progress-track"><span style={{ width: `${taskProgress}%` }}/></div></div><div><span>Overall progress</span><strong>{overallProgress}%</strong><div className="tw-progress-track"><span style={{ width: `${overallProgress}%` }}/></div></div></div>
-        <div className="tw-pd-quick-stats"><span><b>{tasks.length}</b> tasks</span><span><b>{data.goals.length}</b> goals</span><span><b>{data.milestones.length}</b> milestones</span><span><b>{data.teamMembers.length}</b> team members</span></div>
-        <div className="tw-pd-status-breakdown"><div className="tw-panel-heading"><div><h3>Task status overview</h3><p>{taskHealth.active} active · {taskHealth.completed} completed · {taskHealth.overdue} overdue</p></div><button className="tw-text-button" onClick={() => onSelectTab("tasks")}>Manage tasks</button></div>{statusBreakdown.length ? <><div className="tw-pd-status-stack">{statusBreakdown.map((item) => <span key={item.id} title={`${item.label}: ${item.count}`} style={{ width: `${item.percent}%`, background: item.color }}/>)}</div><div className="tw-pd-status-legend">{statusBreakdown.map((item) => <span key={item.id}><i style={{ background: item.color }}/>{item.label} <b>{item.count}</b></span>)}</div></> : <div className="tw-muted-small">Create project tasks to see their distribution.</div>}</div>
+  const workloadRows = data.teamMembers.map((member) => ({ member, workload: getMemberWorkload(member, tasks, statuses, now) }))
+    .sort((a, b) => (b.workload.capacityPercent ?? -1) - (a.workload.capacityPercent ?? -1)).slice(0, 4);
+  const followUps = [...data.crmRecords].filter((record) => record.nextFollowUpAt != null)
+    .sort((a, b) => (a.nextFollowUpAt ?? Infinity) - (b.nextFollowUpAt ?? Infinity)).slice(0, 4);
+  const crmPipeline = getCrmPipelineSummary(data.crmRecords, now);
+  const daysRemaining = project.dueAt === null ? null : getCalendarDayDifference(project.dueAt, now);
+  const signalDestination = (id: string): TabId => id.includes("milestone") || id === "project-deadline" ? "milestones" : id === "at-risk-goals" ? "goals" : "tasks";
+  const projectPriority = titleCase(project.priority);
+  const healthLabel = titleCase(project.health.replace(/-/g, " "));
+  const timelineLabel = daysRemaining === null ? "No deadline set" : daysRemaining < 0 ? `${Math.abs(daysRemaining)} days overdue` : daysRemaining === 0 ? "Due today" : `${daysRemaining} days remaining`;
+  const healthTone = delivery.signals.some((item) => item.tone === "danger") ? "danger" : delivery.signals.some((item) => item.tone === "warning") ? "warning" : "clear";
+
+  return <div className="tw-pd-overview tw-pd-overview-v2 tw-pd-command-overview">
+    <section className="tw-pd-command-hero">
+      <div className="tw-pd-command-hero-copy">
+        <span className="tw-pd-command-eyebrow">ACHERNUS <i/> PROJECT INTELLIGENCE</span>
+        <h2>Project command center</h2>
+        <p>{project.description || "One operational picture of progress, delivery risks and the work that moves this project forward."}</p>
+        <div className="tw-pd-command-tags">
+          <span className={`is-health-${project.health}`}><i/>{healthLabel}</span>
+          <span>STATUS · {titleCase(project.status)}</span>
+          <span>PRIORITY · {projectPriority}</span>
+          <span className={`is-deadline ${daysRemaining !== null && daysRemaining < 0 ? "is-overdue" : ""}`}>{timelineLabel}</span>
+        </div>
       </div>
-      <div className="tw-panel tw-pd-delivery-signals"><div className="tw-panel-heading"><div><h2>Delivery signals</h2><p>Operational risks and actions that may affect delivery.</p></div><span className={`tw-pd-risk-count ${delivery.signals.some((item) => item.tone === "danger") ? "is-danger" : delivery.signals.some((item) => item.tone === "warning") ? "is-warning" : "is-clear"}`}>{delivery.signals[0]?.id === "all-clear" ? "Clear" : `${delivery.signals.length} signal(s)`}</span></div>{delivery.signals.map((signal) => <div className={`tw-pd-signal-row is-${signal.tone}`} key={signal.id}><span className="tw-pd-signal-icon">{signal.tone === "danger" ? "!" : signal.tone === "warning" ? "↗" : "✓"}</span><div><strong>{signal.title}</strong><small>{signal.detail}</small></div>{signal.id.includes("milestone") ? <button className="tw-text-button" onClick={() => onSelectTab("milestones")}>Review</button> : signal.id === "at-risk-goals" ? <button className="tw-text-button" onClick={() => onSelectTab("goals")}>Review</button> : signal.id === "unassigned-tasks" || signal.id === "overdue-tasks" ? <button className="tw-text-button" onClick={() => onSelectTab("tasks")}>Review</button> : null}</div>)}</div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Upcoming milestones</h2><p>Next project checkpoints · {overdueMilestones} overdue</p></div><button className="tw-text-button" onClick={() => onSelectTab("milestones")}>View all</button></div>{upcoming.length ? upcoming.map((item) => <div className="tw-pd-overview-row" key={item.id}><span className="tw-pd-small-dot"/><div><strong>{item.title}</strong><small>{item.dueAt ? formatDate(item.dueAt) : "No target date"}</small></div><span className="tw-pd-mini-state">{getMilestoneTiming(item, now) === "due-today" ? "Due today" : "Upcoming"}</span></div>) : <div className="tw-muted-small">No upcoming milestones.</div>}</div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Recent task activity</h2><p>Latest updated tasks in this project</p></div><button className="tw-text-button" onClick={() => onSelectTab("tasks")}>All tasks</button></div>{recentTasks.length ? recentTasks.map((task) => <button className="tw-pd-recent-task" key={task.id} onClick={() => onSelectTask(task.id)}><span>{task.issueKey && <small className="tw-task-issue-key">{task.issueKey}</small>}{task.title}</span><small>{statuses.find((item) => item.id === task.status)?.label ?? task.status}</small></button>) : <div className="tw-muted-small">No project tasks yet.</div>}</div>
+      <div className="tw-pd-command-ring-wrap" role="progressbar" aria-label="Overall project progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overallProgress}>
+        <svg className="tw-pd-command-ring" viewBox="0 0 116 116" aria-hidden="true">
+          <circle className="tw-pd-command-ring-track" cx="58" cy="58" r="46" pathLength={100}/>
+          <circle className="tw-pd-command-ring-fill" cx="58" cy="58" r="46" pathLength={100} style={{ strokeDasharray: `${overallProgress} 100` }}/>
+        </svg>
+        <div className="tw-pd-command-ring-copy"><strong>{overallProgress}%</strong><span>OVERALL</span></div>
+      </div>
+    </section>
+
+    <div className="tw-pd-command-kpis">
+      <div className="tw-pd-command-kpi"><span className="is-violet">▦</span><small>WORK ITEMS</small><strong>{tasks.length}</strong><em>{taskHealth.active} active</em></div>
+      <div className="tw-pd-command-kpi"><span className="is-green">✓</span><small>COMPLETED</small><strong>{taskHealth.completed}</strong><em>{taskProgress}% task completion</em></div>
+      <div className="tw-pd-command-kpi"><span className={taskHealth.overdue ? "is-red" : "is-blue"}>◷</span><small>OVERDUE</small><strong>{taskHealth.overdue + overdueMilestones}</strong><em>{taskHealth.overdue} tasks · {overdueMilestones} milestones</em></div>
+      <div className="tw-pd-command-kpi"><span className="is-amber">◎</span><small>OBJECTIVES</small><strong>{completedGoals}<i> / {data.goals.length}</i></strong><em>{activeGoals.length} active goals</em></div>
+      <div className="tw-pd-command-kpi"><span className="is-cyan">♙</span><small>TEAM</small><strong>{data.teamMembers.length}</strong><em>{taskHealth.unassigned} tasks unassigned</em></div>
+      <div className="tw-pd-command-kpi"><span className="is-pink">◇</span><small>RELATIONSHIPS</small><strong>{data.crmRecords.length}</strong><em>{crmPipeline.totalFollowUps} follow-ups scheduled</em></div>
     </div>
-    <div className="tw-pd-overview-side">
-      <div className="tw-panel tw-pd-quick-actions"><div className="tw-panel-heading"><div><h2>Quick actions</h2><p>Create or record project work</p></div></div><div className="tw-pd-action-grid"><button onClick={() => onQuickAction("task")}><b>＋</b><span>Project task</span></button><button onClick={() => onQuickAction("goal")}><b>◎</b><span>New goal</span></button><button onClick={() => onQuickAction("milestone")}><b>⚑</b><span>Milestone</span></button><button onClick={() => onQuickAction("crm")}><b>♧</b><span>CRM record</span></button><button onClick={() => onQuickAction("activity")}><b>◷</b><span>Log activity</span></button><button onClick={() => onQuickAction("note")}><b>▤</b><span>Project note</span></button></div></div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Goals & outcomes</h2><p>Progress towards project objectives</p></div><button className="tw-text-button" onClick={() => onSelectTab("goals")}>Manage</button></div><strong className="tw-pd-goal-count">{data.goals.filter((goal) => goal.status === "completed").length}<small> / {data.goals.length} completed</small></strong>{activeGoals.slice(0, 3).map((goal) => { const progress = getGoalOutcomeProgress(goal, tasks.filter((task) => (goal.linkedTaskIds ?? []).includes(task.id)), statuses); return <div className="tw-pd-goal-row" key={goal.id}><div><span>{goal.title}</span><b>{progress.percent}%</b></div><div className="tw-progress-track"><span style={{ width: `${progress.percent}%` }}/></div><small>{progress.label}</small></div>; })}</div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>CRM activity</h2><p>Recent project interactions</p></div><button className="tw-text-button" onClick={() => onSelectTab("crm")}>Open CRM</button></div>{latestActivities.length ? latestActivities.map((activity) => <div className="tw-pd-overview-row" key={activity.id}><span className="tw-pd-small-dot"/><div><strong>{activity.title}</strong><small>{titleCase(activity.type)} · {formatDate(activity.occurredAt)}</small></div></div>) : <div className="tw-muted-small">No CRM interactions recorded.</div>}</div>
-      <div className="tw-panel tw-pd-team-capacity"><div className="tw-panel-heading"><div><h2>Team capacity</h2><p>Scheduled work compared with weekly capacity.</p></div><button className="tw-text-button" onClick={() => onSelectTab("team")}>Manage</button></div>{workloadRows.length ? workloadRows.slice(0, 5).map(({ member, workload }) => <div className="tw-pd-capacity-row" key={member.id}><span className="tw-team-avatar" style={{ background: member.color }}>{initials(member.name)}</span><div className="tw-pd-capacity-copy"><div><strong>{member.name}</strong><b className={(workload.capacityPercent ?? 0) > 100 ? "is-over" : ""}>{workload.capacityPercent}%</b></div><div className="tw-progress-track"><span style={{ width: `${Math.min(100, Math.max(0, workload.capacityPercent ?? 0))}%`, background: (workload.capacityPercent ?? 0) > 100 ? "#e47782" : undefined }}/></div><small>{formatMinutes(workload.weeklyEstimatedMinutes)} / {member.weeklyCapacityHours}h this week</small></div></div>) : <div className="tw-muted-small">Add weekly capacity to team members to see workload utilization.</div>}</div>
-      <div className="tw-panel tw-pd-followups"><div className="tw-panel-heading"><div><h2>CRM follow-ups</h2><p>{getCrmPipelineSummary(data.crmRecords, now).overdueFollowUps} overdue · {getCrmPipelineSummary(data.crmRecords, now).dueToday} due today</p></div><button className="tw-text-button" onClick={() => onSelectTab("crm")}>Open CRM</button></div>{followUps.length ? followUps.map((record) => <div className="tw-pd-overview-row" key={record.id}><span className="tw-pd-small-dot"/><div><strong>{record.name}</strong><small>{titleCase(record.lifecycleStage ?? "lead")} · {formatDate(record.nextFollowUpAt as number)}</small></div><span className={`tw-pd-mini-state is-${getCrmFollowUpState(record, now)}`}>{titleCase(getCrmFollowUpState(record, now))}</span></div>) : <div className="tw-muted-small">No CRM follow-ups scheduled.</div>}</div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Project notes</h2><p>Recent context and decisions</p></div><button className="tw-text-button" onClick={() => onSelectTab("notes")}>All notes</button></div>{recentNotes.length ? recentNotes.map((note) => <div className="tw-pd-note-row" key={note.id}><span>{note.pinned ? "★" : "▤"}</span><div><strong>{note.title}</strong><small>{note.category ?? "General"} · {formatDate(note.updatedAt)}</small></div></div>) : <div className="tw-muted-small">No project notes yet.</div>}</div>
-      <div className="tw-panel tw-pd-timeline-card"><div className="tw-panel-heading"><div><h2>Timeline</h2><p>Project deadline</p></div><span className="tw-project-status">{project.dueAt ? (daysRemaining !== null && daysRemaining < 0 ? "Overdue" : "Scheduled") : "Unscheduled"}</span></div><strong>{daysRemaining === null ? "—" : daysRemaining < 0 ? `${Math.abs(daysRemaining)} days overdue` : `${daysRemaining} days left`}</strong><small>{project.startAt ? formatDate(project.startAt) : "Start not set"}{project.dueAt ? ` → ${formatDate(project.dueAt)}` : " · No due date"}</small></div>
+
+    <div className="tw-pd-command-grid">
+      <main className="tw-pd-command-main">
+        <section className="tw-panel tw-pd-command-delivery">
+          <header className="tw-pd-command-section-head">
+            <div><span className="tw-pd-section-kicker">EXECUTION OVERVIEW</span><h3>Delivery pulse</h3><p>How the project's work is distributed right now.</p></div>
+            <span className={`tw-pd-command-health is-${healthTone}`}>{healthTone === "clear" ? "STABLE" : healthTone === "danger" ? "ATTENTION REQUIRED" : "NEEDS REVIEW"}</span>
+          </header>
+          <div className="tw-pd-command-progress-row">
+            <div><span>Task completion</span><strong>{taskProgress}%</strong></div>
+            <div className="tw-pd-command-progress-track"><span style={{ width: `${taskProgress}%` }}/></div>
+            <div className="tw-pd-command-progress-foot"><span>{taskHealth.completed} completed</span><span>{taskHealth.active} active</span><span>{taskHealth.cancelled} cancelled</span></div>
+          </div>
+          <div className="tw-pd-command-status-area">
+            <div className="tw-pd-status-stack" role="img" aria-label="Task status distribution">{statusBreakdown.length ? statusBreakdown.map((item) => <span key={item.id} title={`${item.label}: ${item.count}`} style={{ width: `${item.percent}%`, background: item.color }}/>) : <i/>}</div>
+            {statusBreakdown.length ? <div className="tw-pd-command-status-legend">{statusBreakdown.map((item) => <span key={item.id}><i style={{ background: item.color }}/><b>{item.count}</b>{item.label}</span>)}</div> : <div className="tw-muted-small">Create project tasks to build the execution map.</div>}
+          </div>
+          <div className="tw-pd-command-health-strip">
+            <div><strong>{taskHealth.overdue}</strong><span>Overdue tasks</span></div>
+            <div><strong>{taskHealth.unassigned}</strong><span>Unassigned</span></div>
+            <div><strong>{delivery.blockedMilestones}</strong><span>Blocked milestones</span></div>
+            <button type="button" className="tw-text-button" onClick={() => onSelectTab("tasks")}>Open task manager ↗</button>
+          </div>
+        </section>
+
+        <section className="tw-panel tw-pd-command-signals">
+          <header className="tw-pd-command-section-head">
+            <div><span className="tw-pd-section-kicker">RISK & MOMENTUM</span><h3>Delivery intelligence</h3><p>Signals that deserve attention before they become blockers.</p></div>
+            <span className={`tw-pd-command-health is-${healthTone}`}>{delivery.signals[0]?.id === "all-clear" ? "ALL CLEAR" : `${delivery.signals.length} SIGNALS`}</span>
+          </header>
+          <div className="tw-pd-command-signal-list">
+            {delivery.signals.map((signal) => <article className={`tw-pd-command-signal is-${signal.tone}`} key={signal.id}>
+              <span className="tw-pd-command-signal-icon">{signal.tone === "danger" ? "!" : signal.tone === "warning" ? "↗" : "✓"}</span>
+              <div><strong>{signal.title}</strong><small>{signal.detail}</small></div>
+              {signal.id !== "all-clear" && <button type="button" className="tw-text-button" onClick={() => onSelectTab(signalDestination(signal.id))}>Review ↗</button>}
+            </article>)}
+          </div>
+        </section>
+
+        <section className="tw-panel tw-pd-command-roadmap">
+          <header className="tw-pd-command-section-head">
+            <div><span className="tw-pd-section-kicker">MILESTONE TRACKING</span><h3>Roadmap & checkpoints</h3><p>{overdueMilestones ? `${overdueMilestones} overdue checkpoint(s) need attention.` : "The next outcomes on the project timeline."}</p></div>
+            <button type="button" className="tw-text-button" onClick={() => onSelectTab("milestones")}>Open roadmap ↗</button>
+          </header>
+          {visibleMilestones.length ? <div className="tw-pd-command-roadmap-list">{visibleMilestones.map((item) => {
+            const timing = getMilestoneTiming(item, now);
+            const progress = getMilestoneProgress(item, tasks.filter((task) => (item.linkedTaskIds ?? []).includes(task.id)), statuses);
+            return <article className={`tw-pd-command-milestone is-${timing}`} key={item.id}>
+              <span className="tw-pd-command-milestone-node"/>
+              <div className="tw-pd-command-milestone-copy"><div><strong>{item.title}</strong><span>{item.dueAt ? formatDate(item.dueAt) : "No target date"}</span></div><small>{progress.label}</small><div className="tw-pd-command-milestone-track"><span style={{ width: `${progress.percent}%` }}/></div></div>
+              <span className="tw-pd-command-milestone-state">{timing === "overdue" ? "OVERDUE" : timing === "due-today" ? "TODAY" : timing === "due-soon" ? "DUE SOON" : timing === "unscheduled" ? "UNSCHEDULED" : titleCase(item.status)}</span>
+            </article>;
+          })}</div> : <div className="tw-pd-command-empty">No open milestones. Add a checkpoint to make the roadmap actionable.</div>}
+        </section>
+
+        <section className="tw-panel tw-pd-command-tasks">
+          <header className="tw-pd-command-section-head">
+            <div><span className="tw-pd-section-kicker">RECENT EXECUTION</span><h3>Latest work</h3><p>Recently updated tasks, ready to reopen in context.</p></div>
+            <button type="button" className="tw-text-button" onClick={() => onSelectTab("tasks")}>All tasks ↗</button>
+          </header>
+          {recentTasks.length ? <div className="tw-pd-command-task-list">{recentTasks.map((task) => <button type="button" key={task.id} onClick={() => onSelectTask(task.id)}>
+            <span className="tw-pd-command-task-mark">{task.issueKey ? task.issueKey : "TASK"}</span>
+            <span className="tw-pd-command-task-copy"><strong>{task.title}</strong><small>{statuses.find((item) => item.id === task.status)?.label ?? task.status}{task.dueAt ? ` · Due ${formatDate(task.dueAt)}` : ""}</small></span>
+            <span className={`tw-pd-command-task-status ${statuses.find((item) => item.id === task.status)?.isCompleted ? "is-complete" : ""}">{statuses.find((item) => item.id === task.status)?.label ?? task.status}</span>
+            <span className="tw-pd-command-task-arrow">↗</span>
+          </button>)}</div> : <div className="tw-pd-command-empty">No tasks yet. Create the first work item to start building momentum.</div>}
+        </section>
+      </main>
+
+      <aside className="tw-pd-command-side">
+        <section className="tw-panel tw-pd-command-actions">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">WORKSPACE SHORTCUTS</span><h3>Quick actions</h3><p>Turn the next decision into progress.</p></div></header>
+          <div className="tw-pd-command-action-grid">
+            <button type="button" onClick={() => onQuickAction("task")}><i>＋</i><span>New task</span></button>
+            <button type="button" onClick={() => onQuickAction("goal")}><i>◎</i><span>New goal</span></button>
+            <button type="button" onClick={() => onQuickAction("milestone")}><i>⚑</i><span>Milestone</span></button>
+            <button type="button" onClick={() => onQuickAction("crm")}><i>♧</i><span>CRM record</span></button>
+            <button type="button" onClick={() => onQuickAction("activity")}><i>◷</i><span>Log activity</span></button>
+            <button type="button" onClick={() => onQuickAction("note")}><i>▤</i><span>Project note</span></button>
+          </div>
+        </section>
+
+        <section className="tw-panel tw-pd-command-goals">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">OUTCOME OWNERSHIP</span><h3>Goals & outcomes</h3><p>Measurable progress against project objectives.</p></div><button type="button" className="tw-text-button" onClick={() => onSelectTab("goals")}>Manage ↗</button></header>
+          <div className="tw-pd-command-goal-summary"><strong>{completedGoals}<small> / {data.goals.length} completed</small></strong><span>{activeGoals.length} active goals</span></div>
+          {visibleGoals.length ? <div className="tw-pd-command-goal-list">{visibleGoals.map((goal) => {
+            const progress = getGoalOutcomeProgress(goal, tasks.filter((task) => (goal.linkedTaskIds ?? []).includes(task.id)), statuses);
+            return <div className="tw-pd-command-goal" key={goal.id}><div><strong>{goal.title}</strong><b>{progress.percent}%</b></div><div className="tw-pd-command-goal-track"><span style={{ width: `${progress.percent}%` }}/></div><small>{progress.label}</small></div>;
+          })}</div> : <div className="tw-pd-command-empty">No active objectives. Add a goal to define the project's outcomes.</div>}
+        </section>
+
+        <section className="tw-panel tw-pd-command-team">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">PEOPLE & CAPACITY</span><h3>Team pulse</h3><p>Weekly workload against declared capacity.</p></div><button type="button" className="tw-text-button" onClick={() => onSelectTab("team")}>Manage ↗</button></header>
+          {workloadRows.length ? <div className="tw-pd-command-capacity-list">{workloadRows.map(({ member, workload }) => <div className="tw-pd-command-capacity" key={member.id}>
+            <span className="tw-team-avatar" style={{ background: member.color }}>{initials(member.name)}</span>
+            <div><div><strong>{member.name}</strong><b className={(workload.capacityPercent ?? 0) > 100 ? "is-over" : ""}>{workload.capacityPercent === null ? "No limit" : `${workload.capacityPercent}%`}</b></div>
+              <div className="tw-pd-command-capacity-track"><span style={{ width: `${Math.min(100, Math.max(0, workload.capacityPercent ?? 0))}%`, background: (workload.capacityPercent ?? 0) > 100 ? "var(--tw-red, #e47782)" : undefined }}/></div>
+              <small>{workload.activeCount} active · {formatMinutes(workload.weeklyEstimatedMinutes)} scheduled{member.weeklyCapacityHours ? ` / ${member.weeklyCapacityHours}h` : ""}</small></div>
+          </div>)}</div> : <div className="tw-pd-command-empty">Add project members and weekly capacity to understand delivery load.</div>}
+        </section>
+
+        <section className="tw-panel tw-pd-command-followups">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">RELATIONSHIP PIPELINE</span><h3>CRM follow-ups</h3><p>{crmPipeline.overdueFollowUps} overdue · {crmPipeline.dueToday} due today</p></div><button type="button" className="tw-text-button" onClick={() => onSelectTab("crm")}>Open CRM ↗</button></header>
+          {followUps.length ? followUps.map((record) => <div className="tw-pd-command-followup" key={record.id}>
+            <span className={`is-${getCrmFollowUpState(record, now)}`}/>
+            <div><strong>{record.name}</strong><small>{titleCase(record.lifecycleStage ?? "lead")} · {formatDate(record.nextFollowUpAt as number)}</small></div>
+            <b>{titleCase(getCrmFollowUpState(record, now))}</b>
+          </div>) : <div className="tw-pd-command-empty">No scheduled follow-ups. Add a next step to keep relationships moving.</div>}
+          {latestActivities.length > 0 && <div className="tw-pd-command-activity-peek"><div className="tw-pd-command-subhead"><strong>Recent interactions</strong><button type="button" className="tw-text-button" onClick={() => onSelectTab("crm")}>View log ↗</button></div>{latestActivities.slice(0, 2).map((activity) => <div key={activity.id}><span>{titleCase(activity.type)}</span><strong>{activity.title}</strong><small>{formatDate(activity.occurredAt)}</small></div>)}</div>}
+        </section>
+
+        <section className="tw-panel tw-pd-command-notes">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">PROJECT KNOWLEDGE</span><h3>Recent notes</h3><p>Decisions and context close to the work.</p></div><button type="button" className="tw-text-button" onClick={() => onSelectTab("notes")}>All notes ↗</button></header>
+          {recentNotes.length ? recentNotes.map((note) => <div className="tw-pd-command-note" key={note.id}><span>{note.pinned ? "★" : "▤"}</span><div><strong>{note.title}</strong><small>{note.category ?? "General"} · {formatDate(note.updatedAt)}</small></div></div>) : <div className="tw-pd-command-empty">No notes yet. Capture a decision or a useful reference.</div>}
+        </section>
+      </aside>
     </div>
+
+    <footer className="tw-pd-command-timeline">
+      <div><span className="tw-pd-section-kicker">PROJECT WINDOW</span><strong>Timeline & delivery window</strong><small>{project.startAt ? formatDate(project.startAt) : "Start date not set"} <i/> {project.dueAt ? formatDate(project.dueAt) : "Deadline not set"}</small></div>
+      <div className="tw-pd-command-timeline-meta"><span className={daysRemaining !== null && daysRemaining < 0 ? "is-overdue" : ""}>{timelineLabel}</span><b>{project.progressMode === "manual" ? "MANUAL PROGRESS" : "TASK-DRIVEN PROGRESS"}</b></div>
+      <button type="button" className="tw-text-button" onClick={() => onSelectTab("milestones")}>Review timeline ↗</button>
+    </footer>
   </div>;
 }
 
