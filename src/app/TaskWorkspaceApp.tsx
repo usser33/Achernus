@@ -122,6 +122,8 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   const [graphFocusGoalId, setGraphFocusGoalId] = useState<string | null>(null);
   const [graphFocusHabitId, setGraphFocusHabitId] = useState<string | null>(null);
   const [graphFocusBoardId, setGraphFocusBoardId] = useState<string | null>(null);
+  const [graphFocusProjectGoalId, setGraphFocusProjectGoalId] = useState<string | null>(null);
+  const [graphFocusMilestoneId, setGraphFocusMilestoneId] = useState<string | null>(null);
   const [projectInitialTab, setProjectInitialTab] = useState<"overview" | "tasks" | "goals" | "milestones" | "crm" | "fields" | "metrics" | "team" | "notes">("tasks");
   const [projectInitialCrmAction, setProjectInitialCrmAction] = useState<"contact" | "company" | "activity" | null>(null);
   const [search, setSearch] = useState("");
@@ -346,6 +348,17 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
     if (node.type === "goal") { setGraphFocusGoalId(node.recordId); setActiveModule("goals"); return; }
     if (node.type === "habit") { setGraphFocusHabitId(node.recordId); setActiveModule("habits"); return; }
     if (node.type === "board") { setGraphFocusBoardId(node.recordId); setActiveModule("boards"); return; }
+    if (node.type === "project-goal" || node.type === "milestone") {
+      const projectId = node.contextId;
+      if (!projectId || !projects.some((project) => project.id === projectId)) { setError("The parent project for this object is no longer available."); return; }
+      setProjectInitialTab(node.type === "project-goal" ? "goals" : "milestones");
+      setProjectInitialCrmAction(null);
+      setSelectedProjectId(projectId);
+      if (node.type === "project-goal") setGraphFocusProjectGoalId(node.recordId);
+      else setGraphFocusMilestoneId(node.recordId);
+      setActiveModule("projects");
+      return;
+    }
     if (node.type === "note" && node.source === "vault") onOpenWritingFile(node.recordId);
   };
   const openProjectCrmAction = (id: string, action: "contact" | "company" | "activity") => {
@@ -643,7 +656,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             )}
             {(activeModule === "tasks" || activeModule === "inbox") && <TaskManagerView title={activeModule === "inbox" ? "Inbox" : "Tasks"} subtitle={activeModule === "inbox" ? "Capture tasks before organizing them." : "Manage and organize all your tasks in one place."} tasks={filteredTasks} projects={projects} tags={tags} taskTagLinks={taskTagLinks} completedStatusIds={completedStatusIds} statuses={statuses} priorities={priorities} projectWorkspaceService={projectWorkspaceService} taskService={taskService} loading={loading} onToggle={(task) => { void toggleTask(task); }} onSelect={selectTask} onCreate={() => openTaskComposer()} onRefresh={refreshWorkspace} />}
             {activeModule === "projects" && !selectedProject && <ProjectManager projects={filteredProjects} tasks={tasks} completedStatusIds={completedStatusIds} loading={loading} onSelect={selectProject} onCreate={() => setShowProjectComposer(true)} />}
-            {activeModule === "projects" && selectedProject && <ProjectDashboard project={selectedProject} notesService={notesService} tasks={tasks} statuses={statuses} priorities={priorities} projectService={projectService} projectWorkspaceService={projectWorkspaceService} taskService={taskService} initialTab={projectInitialTab} initialCrmAction={projectInitialCrmAction ?? undefined} onInitialActionHandled={() => setProjectInitialCrmAction(null)} onBack={() => { setSelectedProjectId(null); setSelectedTaskId(null); }} onRefresh={refreshWorkspace} onSelectTask={selectTask} onDelete={() => void deleteSelectedProject()} />}
+            {activeModule === "projects" && selectedProject && <ProjectDashboard project={selectedProject} notesService={notesService} tasks={tasks} statuses={statuses} priorities={priorities} projectService={projectService} projectWorkspaceService={projectWorkspaceService} taskService={taskService} initialTab={projectInitialTab} initialCrmAction={projectInitialCrmAction ?? undefined} onInitialActionHandled={() => setProjectInitialCrmAction(null)} initialProjectGoalId={graphFocusProjectGoalId} initialMilestoneId={graphFocusMilestoneId} onInitialObjectHandled={() => { setGraphFocusProjectGoalId(null); setGraphFocusMilestoneId(null); }} onBack={() => { setSelectedProjectId(null); setSelectedTaskId(null); }} onRefresh={refreshWorkspace} onSelectTask={selectTask} onDelete={() => void deleteSelectedProject()} />}
             {activeModule === "goals" && <GlobalGoalsView service={globalGoalsService} projectWorkspaceService={projectWorkspaceService} projects={projects} tasks={tasks} statuses={statuses} onSelectProject={(id, tab) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab(tab ?? "tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} onSelectTask={selectTask} initialGoalId={graphFocusGoalId} onInitialGoalHandled={() => setGraphFocusGoalId(null)} />}
             {activeModule === "habits" && <HabitsView service={habitService} initialHabitId={graphFocusHabitId} onInitialHabitHandled={() => setGraphFocusHabitId(null)} />}
             {activeModule === "calendar" && <CalendarView tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} onCreateTask={(date) => openTaskComposer(null, date)} onScheduleTask={scheduleTaskOnDate} onCreateTimedTask={async (title, startAt, dueAt) => { await taskService.createTask({ title, status: "todo", projectId: null, startAt, dueAt }); await refreshWorkspace(); }} onUpdateTimedTask={async (taskId, patch) => { await taskService.updateTask(taskId, patch); await refreshWorkspace(); }} />}
