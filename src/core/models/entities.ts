@@ -464,6 +464,9 @@ export interface Dashboard {
   coverImage?: string | null;
   /** Optional saved canvas composition; old pages default to freeform. */
   layoutMode?: WorkspaceLayoutMode;
+  /** Reusable visual blueprint; hidden from page navigation. */
+  isTemplate?: boolean;
+  templatePageKind?: WorkspacePageKind;
 }
 
 export interface DashboardWidget {

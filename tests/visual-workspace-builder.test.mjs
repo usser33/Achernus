@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { getWorkspacePageTemplateWidgets, isWorkspaceWidgetAvailableForPage } from "../src/domain/dashboards/workspace-page-templates.mjs";
-import { normalizeDashboardWidgetConfiguration } from "../src/domain/dashboards/dashboard-layout.mjs";
+import { insertDashboardWidgetRow, normalizeDashboardWidgetConfiguration, normalizeWorkspaceColumns } from "../src/domain/dashboards/dashboard-layout.mjs";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -49,4 +49,39 @@ test("configuration retains safe styling options and clamps legacy layout values
   assert.equal(callout.tone, "warning");
   const heading = normalizeDashboardWidgetConfiguration("heading-block", { alignment: "center" });
   assert.equal(heading.alignment, "center");
+});
+
+test("columns blocks keep two or three safe nested columns and discard unsupported child widgets", () => {
+  const columns = normalizeWorkspaceColumns([
+    { id: "left", blocks: [{ id: "a", type: "heading-block", title: " Summary ", body: "Intro" }, { id: "b", type: "project-overview", title: "Unsafe" }] },
+    { id: "right", blocks: [{ id: "c", type: "callout-block", body: "Watch this", tone: "warning" }] },
+    { id: "third", blocks: [] },
+    { id: "ignored", blocks: [] }
+  ]);
+  assert.equal(columns.length, 3);
+  assert.equal(columns[0].blocks.length, 1);
+  assert.equal(columns[0].blocks[0].title, "Summary");
+  assert.equal(columns[1].blocks[0].tone, "warning");
+  assert.equal(normalizeWorkspaceColumns([]).length, 2);
+  const config = normalizeDashboardWidgetConfiguration("columns-block", { columnGap: 100, columns: [{ blocks: [] }] });
+  assert.equal(config.columns.length, 2);
+  assert.equal(config.columnGap, 32);
+});
+
+test("inserting a block after a section keeps a contiguous visual order", () => {
+  const rows = [{ id: "a", order: 0 }, { id: "b", order: 1 }, { id: "c", order: 2 }];
+  const inserted = insertDashboardWidgetRow(rows, { id: "x", order: 3 }, "a");
+  assert.deepEqual(inserted.map((row) => [row.id, row.order]), [["a",0],["x",1],["b",2],["c",3]]);
+  const appended = insertDashboardWidgetRow(rows, { id: "z", order: 3 }, null);
+  assert.deepEqual(appended.map((row) => row.id), ["a","b","c","z"]);
+});
+
+test("reusable templates are metadata records, separate from live native page bindings", async () => {
+  const service = await read("../src/domain/dashboards/DashboardService.ts");
+  const model = await read("../src/core/models/entities.ts");
+  assert.match(model, /isTemplate\?: boolean/);
+  assert.match(model, /templatePageKind\?: WorkspacePageKind/);
+  assert.match(service, /async createWorkspaceTemplate/);
+  assert.match(service, /async applyWorkspaceTemplate/);
+  assert.match(service, /templatePageKind/);
 });

@@ -1,7 +1,7 @@
 import type { Dashboard, DashboardWidget, WorkspaceLayoutMode } from "../../core/models/entities";
 import { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
-import { normalizeDashboardWidgetConfiguration, reorderDashboardWidgetRows } from "./dashboard-layout.mjs";
+import { insertDashboardWidgetRow, normalizeDashboardWidgetConfiguration, reorderDashboardWidgetRows } from "./dashboard-layout.mjs";
 import { ActivityHistoryService } from "../activity/ActivityHistoryService";
 import { getWorkspacePageTemplateWidgets, isWorkspaceWidgetAvailableForPage } from "./workspace-page-templates.mjs";
 
@@ -33,6 +33,7 @@ export type DashboardWidgetType =
   | "company-projects"
   | "company-activity"
   | "company-notes"
+  | "columns-block"
   | "team-overview"
   | "team-members"
   | "team-capacity"
@@ -71,6 +72,7 @@ export const WIDGET_CATALOG: WidgetDefinition[] = [
   { type: "company-projects", name: "Company projects", description: "Projects associated with this company.", defaultTitle: "Projects", defaultSpan: 6, defaultHeight: "regular" },
   { type: "company-activity", name: "Company activity", description: "CRM interactions linked to this company.", defaultTitle: "Recent activity", defaultSpan: 6, defaultHeight: "regular" },
   { type: "company-notes", name: "Company notes", description: "The notes stored on the original CRM company record.", defaultTitle: "Account notes", defaultSpan: 12, defaultHeight: "regular" },
+  { type: "columns-block", name: "Column section", description: "Compose nested text, headings and callouts in side-by-side columns.", defaultTitle: "Column section", defaultSpan: 12, defaultHeight: "regular" },
   { type: "team-overview", name: "Team overview", description: "Project team roster, leadership and weekly capacity.", defaultTitle: "Team overview", defaultSpan: 12, defaultHeight: "regular" },
   { type: "team-members", name: "Team members", description: "People and roles from the original project team.", defaultTitle: "Team members", defaultSpan: 6, defaultHeight: "tall" },
   { type: "team-capacity", name: "Team capacity", description: "Weekly capacity by existing team member.", defaultTitle: "Weekly capacity", defaultSpan: 6, defaultHeight: "regular" },
@@ -166,6 +168,59 @@ export class DashboardService {
     return updated;
   }
 
+  async listWorkspaceTemplates(): Promise<Dashboard[]> {
+    return (await this.persistence.listDashboards()).filter((dashboard) => dashboard.isTemplate === true).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async createWorkspaceTemplate(sourceDashboardId: string, templateName: string): Promise<Dashboard> {
+    const source = await this.persistence.getDashboard(sourceDashboardId);
+    if (!source || source.isTemplate) throw new Error("Choose an existing workspace page to save as a template.");
+    const name = templateName.trim();
+    if (!name) throw new Error("Give this template a name.");
+    const dashboards = await this.persistence.listDashboards();
+    if (dashboards.some((item) => item.name.toLowerCase() === name.toLowerCase())) throw new Error("A page or template already uses this name.");
+    const now = Date.now();
+    const template: Dashboard = {
+      id: createId(), name, description: source.description, createdAt: now, updatedAt: now,
+      pageKind: "general", entityRef: null, layoutMode: source.layoutMode ?? "freeform",
+      isTemplate: true, templatePageKind: source.pageKind ?? "general"
+    };
+    await this.persistence.saveDashboard(template);
+    const widgets = await this.persistence.listDashboardWidgets(sourceDashboardId);
+    for (const widget of widgets) {
+      await this.persistence.saveDashboardWidget({ ...widget, id: createId(), dashboardId: template.id, configuration: structuredCloneSafe(widget.configuration) });
+    }
+    await this.activity.record("dashboard", template.id, "dashboard.template-created", { name, sourceDashboardId, templatePageKind: template.templatePageKind });
+    this.events.emit({ type: "dashboards.changed", dashboardId: template.id });
+    return template;
+  }
+
+  async applyWorkspaceTemplate(templateId: string, targetDashboardId: string): Promise<void> {
+    const template = await this.persistence.getDashboard(templateId);
+    const target = await this.persistence.getDashboard(targetDashboardId);
+    if (!template?.isTemplate || !target || target.isTemplate) throw new Error("The selected page template is no longer available.");
+    const targetKind = target.pageKind ?? "general";
+    if ((template.templatePageKind ?? "general") !== targetKind) throw new Error("This template belongs to a different workspace type.");
+    const current = await this.persistence.listDashboardWidgets(targetDashboardId);
+    for (const widget of current) await this.persistence.deleteDashboardWidget(widget.id);
+    const source = (await this.persistence.listDashboardWidgets(templateId)).slice().sort((a, b) => a.order - b.order);
+    source.forEach((widget, order) => {
+      const copy: DashboardWidget = { ...widget, id: createId(), dashboardId: targetDashboardId, order, configuration: structuredCloneSafe(widget.configuration) };
+      void this.persistence.saveDashboardWidget(copy);
+    });
+    await this.updateDashboard(targetDashboardId, { layoutMode: template.layoutMode ?? "freeform" });
+    await this.activity.record("dashboard", targetDashboardId, "dashboard.template-applied", { templateId, templateName: template.name });
+    this.events.emit({ type: "dashboards.changed", dashboardId: targetDashboardId });
+  }
+
+  async deleteWorkspaceTemplate(templateId: string): Promise<void> {
+    const template = await this.persistence.getDashboard(templateId);
+    if (!template?.isTemplate) throw new Error("The selected template no longer exists.");
+    await this.persistence.deleteDashboard(templateId);
+    await this.activity.record("dashboard", templateId, "dashboard.template-deleted", { name: template.name });
+    this.events.emit({ type: "dashboards.deleted", dashboardId: templateId });
+  }
+
   async duplicateDashboard(id: string): Promise<Dashboard> {
     const original = await this.persistence.getDashboard(id);
     if (!original) throw new Error("This dashboard no longer exists.");
@@ -194,15 +249,15 @@ export class DashboardService {
 
   async deleteDashboard(id: string): Promise<void> {
     const dashboards = await this.persistence.listDashboards();
-    if (dashboards.length <= 1) throw new Error("Keep at least one dashboard in your workspace.");
-    if (!dashboards.some((item) => item.id === id)) return;
     const deleted = dashboards.find((item) => item.id === id);
+    if (!deleted) return;
+    if (!deleted.isTemplate && dashboards.filter((item) => !item.isTemplate).length <= 1) throw new Error("Keep at least one workspace page.");
     await this.persistence.deleteDashboard(id);
     await this.activity.record("dashboard", id, "dashboard.deleted", { name: deleted?.name ?? id });
     this.events.emit({ type: "dashboards.deleted", dashboardId: id });
   }
 
-  async createWidget(dashboardId: string, type: DashboardWidgetType, trackActivity = true): Promise<DashboardWidget> {
+  async createWidget(dashboardId: string, type: DashboardWidgetType, trackActivity = true, insertAfterId?: string | null): Promise<DashboardWidget> {
     const definition = WIDGET_CATALOG.find((item) => item.type === type);
     if (!definition) throw new Error("This widget type is not available.");
     const dashboard = await this.persistence.getDashboard(dashboardId);
@@ -216,11 +271,13 @@ export class DashboardService {
       order: widgets.length,
       configuration: defaultWidgetConfiguration(definition)
     };
-    await this.persistence.saveDashboardWidget(widget);
+    const insertedRows = insertDashboardWidgetRow(widgets, widget, insertAfterId);
+    for (const row of insertedRows) await this.persistence.saveDashboardWidget(row);
+    const created = insertedRows.find((row) => row.id === widget.id) ?? widget;
     if (trackActivity) await this.activity.record("dashboard", dashboardId, "dashboard.widget-created", { widgetId: widget.id, widgetType: widget.type });
     await this.touchDashboard(dashboardId);
     this.events.emit({ type: "dashboards.changed", dashboardId });
-    return widget;
+    return created;
   }
 
   async updateWidget(id: string, configuration: Record<string, unknown>): Promise<DashboardWidget> {
@@ -279,6 +336,7 @@ export function defaultWidgetConfiguration(definition: WidgetDefinition): Widget
   if (definition.type === "heading-block") return { ...configuration, body: "Add a short introduction for this section." };
   if (definition.type === "text-block") return { ...configuration, body: "Start writing here..." };
   if (definition.type === "callout-block") return { ...configuration, body: "Add an important note, reminder or idea." };
+  if (definition.type === "columns-block") return { ...configuration, columnGap: 12, columns: [{ id: "column-1", blocks: [] }, { id: "column-2", blocks: [] }] };
   return configuration;
 }
 
