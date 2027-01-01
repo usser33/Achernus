@@ -1742,3 +1742,4 @@
 [data-skin="white-amoled"] .tw-browser-tab-menu { color: #252631; background: #ffffff; border-color: rgba(30,34,45,.16); box-shadow: 0 12px 30px rgba(20,24,35,.18); }
 [data-skin="white-amoled"] .tw-browser-tab-menu > button { color: #252631; }
 [data-skin="white-amoled"] .tw-browser-tab-menu > button:hover:not(:disabled) { background: rgba(30,34,45,.07); }
+.tw-browser-shell[data-tab-menu-behavior="always"] .tw-browser-tab-menu-trigger { opacity: 1; }
