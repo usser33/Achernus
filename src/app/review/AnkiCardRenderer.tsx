@@ -22,7 +22,8 @@ function scopedDeckCss(css: string): string {
     const scoped = trimmed.split(",").map((item) => {
       const value = item.trim();
       if (!value) return value;
-      if (/^(html|body|:root)$/i.test(value)) return ".tw-anki-card";
+      if (/^(html|body|:root)$/i.test(value) || value === ".card") return ".tw-anki-card";
+      if (value.startsWith(".card:") || value.startsWith(".card ")) return ".tw-anki-card" + value.slice(5);
       return ".tw-anki-card " + value;
     }).join(", ");
     return prefix + "\n" + scoped + " {";
