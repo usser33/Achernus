@@ -132,27 +132,330 @@ export function buildNativeObjectGraph(input = {}, options = {}) {
   return { version: 1, source: "native", generatedAt: Date.now(), nodes, edges, counts: { nodes: nodes.length, edges: edges.length, byType: typeCounts } };
 }
 
-/** Deterministic bounded layout; intentionally avoids continuous force simulation. */
-export function layoutGraphNodes(nodes, width = 1000, height = 640) {
+const OBJECT_GRAPH_CLUSTER_PALETTE = [
+  "#62b786", "#e0a15e", "#d77bac", "#7898e8",
+  "#dc777f", "#70b6b0", "#a58adf", "#d2b866"
+];
+
+function stableHash(value) {
+  let hash = 2166136261;
+  for (let index = 0; index < String(value).length; index++) {
+    hash ^= String(value).charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function graphEdgeWeight(edge) {
+  if (edge.type === "explicit") return 1.35;
+  if (edge.type === "vault") return 0.72;
+  const relation = text(edge.relation).toLowerCase();
+  if (relation.startsWith("filters-")) return 0.38;
+  if (relation.includes("depends")) return 1.12;
+  if (relation.startsWith("supports") || relation.startsWith("belongs")) return 1.05;
+  return 0.9;
+}
+
+function noteFolder(node) {
+  const path = text(node.recordId);
+  const separator = path.lastIndexOf("/");
+  if (separator < 0) return text(node.subtitle, "Vault root");
+  return path.slice(0, separator) || "Vault root";
+}
+
+/**
+ * Build stable visual communities from the existing relationship projection.
+ * This is a bounded, deterministic Louvain-style local-moving pass: it changes
+ * only presentation groups and never adds, removes or rewrites graph edges.
+ */
+export function buildObjectGraphClusters(nodes, edges) {
   const safeNodes = list(nodes);
-  const centerX = width / 2;
-  const centerY = height / 2;
-  const rings = { project: 85, goal: 120, "project-goal": 155, milestone: 190, habit: 225, board: 260, "crm-company": 295, "crm-contact": 325, "crm-deal": 355, "crm-activity": 380, task: 390, note: 390 };
-  const offsets = { project: -Math.PI / 2, goal: -Math.PI / 3, "project-goal": -Math.PI / 5, milestone: Math.PI / 4, habit: Math.PI / 6, board: Math.PI, "crm-company": Math.PI / 2, "crm-contact": -Math.PI / 2, "crm-deal": 0, "crm-activity": Math.PI, task: Math.PI / 6, note: Math.PI / 2 };
-  const groups = new Map(NODE_TYPES.map((type) => [type, []]));
+  const nodeIds = new Set(safeNodes.map((node) => node.id));
+  const adjacency = new Map(safeNodes.map((node) => [node.id, new Map()]));
+
+  for (const edge of list(edges)) {
+    const source = edge.source;
+    const target = edge.target;
+    if (!nodeIds.has(source) || !nodeIds.has(target) || source === target) continue;
+    const weight = graphEdgeWeight(edge);
+    const sourceRow = adjacency.get(source);
+    const targetRow = adjacency.get(target);
+    sourceRow.set(target, (sourceRow.get(target) ?? 0) + weight);
+    targetRow.set(source, (targetRow.get(source) ?? 0) + weight);
+  }
+
+  const degrees = new Map();
+  let degreeTotal = 0;
   for (const node of safeNodes) {
-    if (!groups.has(node.type)) groups.set(node.type, []);
-    groups.get(node.type).push(node);
+    const degree = [...adjacency.get(node.id).values()].reduce((sum, weight) => sum + weight, 0);
+    degrees.set(node.id, degree);
+    degreeTotal += degree;
   }
+  const totalWeight = degreeTotal / 2;
+
+  const communityByNode = new Map();
+  const communityTotals = new Map();
+  for (const node of safeNodes) {
+    const degree = degrees.get(node.id) ?? 0;
+    let communityId;
+    if (degree === 0) {
+      communityId = node.type === "note"
+        ? "orphan:note:" + noteFolder(node)
+        : "orphan:" + node.type;
+    } else {
+      communityId = "node:" + node.id;
+    }
+    communityByNode.set(node.id, communityId);
+    communityTotals.set(communityId, (communityTotals.get(communityId) ?? 0) + degree);
+  }
+
+  if (totalWeight > 0) {
+    const orderedNodes = [...safeNodes].sort((a, b) =>
+      (degrees.get(b.id) ?? 0) - (degrees.get(a.id) ?? 0) || a.id.localeCompare(b.id)
+    );
+    const denominator = 2 * totalWeight * totalWeight;
+    const epsilon = 1e-10;
+
+    for (let pass = 0; pass < 16; pass++) {
+      let moved = false;
+      for (const node of orderedNodes) {
+        const degree = degrees.get(node.id) ?? 0;
+        if (degree === 0) continue;
+
+        const current = communityByNode.get(node.id);
+        communityTotals.set(current, (communityTotals.get(current) ?? 0) - degree);
+
+        const neighborWeights = new Map();
+        for (const [neighborId, weight] of adjacency.get(node.id)) {
+          const community = communityByNode.get(neighborId);
+          neighborWeights.set(community, (neighborWeights.get(community) ?? 0) + weight);
+        }
+
+        let bestCommunity = current;
+        let bestGain = (neighborWeights.get(current) ?? 0) / totalWeight
+          - ((communityTotals.get(current) ?? 0) * degree) / denominator;
+
+        const candidates = [...neighborWeights.keys()].filter((key) => key !== current).sort();
+        for (const candidate of candidates) {
+          const gain = (neighborWeights.get(candidate) ?? 0) / totalWeight
+            - ((communityTotals.get(candidate) ?? 0) * degree) / denominator;
+          if (gain > bestGain + epsilon) {
+            bestGain = gain;
+            bestCommunity = candidate;
+          }
+        }
+
+        communityByNode.set(node.id, bestCommunity);
+        communityTotals.set(bestCommunity, (communityTotals.get(bestCommunity) ?? 0) + degree);
+        if (bestCommunity !== current) moved = true;
+      }
+      if (!moved) break;
+    }
+  }
+
+  const membersByCommunity = new Map();
+  for (const node of safeNodes) {
+    const key = communityByNode.get(node.id);
+    if (!membersByCommunity.has(key)) membersByCommunity.set(key, []);
+    membersByCommunity.get(key).push(node);
+  }
+
+  const nodeDegree = (node) => degrees.get(node.id) ?? 0;
+  const paletteSlot = (key) => stableHash(key) % OBJECT_GRAPH_CLUSTER_PALETTE.length;
+  const clusters = [...membersByCommunity.entries()].map(([key, members]) => {
+    members.sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+    const anchors = members
+      .filter((node) => ["project", "crm-company", "goal", "board"].includes(node.type))
+      .sort((a, b) => nodeDegree(b) - nodeDegree(a) || a.title.localeCompare(b.title));
+    const typeCounts = new Map();
+    for (const node of members) typeCounts.set(node.type, (typeCounts.get(node.type) ?? 0) + 1);
+    const dominantType = [...typeCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? "objects";
+    const folderName = members.every((node) => node.type === "note") ? noteFolder(members[0]) : "";
+    const name = anchors[0]?.title || (folderName ? folderName.split("/").pop() : getObjectGraphTypeLabel(dominantType) + " network");
+    const stableKey = members.map((node) => node.id).sort()[0] ?? key;
+    return {
+      id: "cluster:" + stableKey,
+      name: text(name, "Object cluster"),
+      color: OBJECT_GRAPH_CLUSTER_PALETTE[paletteSlot(stableKey)],
+      nodeIds: members.map((node) => node.id),
+      size: members.length,
+      typeCounts: Object.fromEntries(typeCounts)
+    };
+  });
+
+  return clusters.sort((a, b) => b.size - a.size || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+/** Pack each relationship community as a separate deterministic visual island. */
+export function buildObjectGraphLayout(nodes, width = 1000, height = 800, edges = []) {
+  const safeNodes = list(nodes);
+  const clusters = buildObjectGraphClusters(safeNodes, edges);
+  if (clusters.length === 0) return { positions: [], clusters: [] };
+
+  const safeWidth = Math.max(320, Number(width) || 1000);
+  const safeHeight = Math.max(280, Number(height) || 800);
+  const columns = Math.max(1, Math.ceil(Math.sqrt(clusters.length * safeWidth / safeHeight)));
+  const rows = Math.max(1, Math.ceil(clusters.length / columns));
+  const cellWidth = safeWidth / columns;
+  const cellHeight = safeHeight / rows;
+  const nodesById = new Map(safeNodes.map((node) => [node.id, node]));
   const positions = [];
-  for (const [type, group] of groups) {
-    group.forEach((node, index) => {
-      const angle = offsets[type] + (Math.PI * 2 * index) / Math.max(group.length, 1);
-      const radius = rings[type] ?? 250;
-      positions.push({ node, x: centerX + Math.cos(angle) * radius, y: centerY + Math.sin(angle) * radius });
+  const laidOutClusters = [];
+
+  clusters.forEach((cluster, clusterIndex) => {
+    const column = clusterIndex % columns;
+    const row = Math.floor(clusterIndex / columns);
+    const centerX = cellWidth * (column + 0.5);
+    const centerY = cellHeight * (row + 0.5);
+    const members = cluster.nodeIds.map((id) => nodesById.get(id)).filter(Boolean);
+    const cellRadius = Math.min(cellWidth, cellHeight) * 0.38;
+    const spread = members.length <= 1
+      ? 0
+      : Math.min(cellRadius, 30 + Math.sqrt(members.length) * 11);
+    const clusterPositions = [];
+
+    members.forEach((node, index) => {
+      const angle = index * GOLDEN_ANGLE + stableHash(node.id) % 31 * 0.013;
+      const radius = members.length <= 1 ? 0 : spread * Math.sqrt((index + 0.5) / members.length);
+      const point = {
+        node,
+        x: centerX + Math.cos(angle) * radius,
+        y: centerY + Math.sin(angle) * radius * 0.84,
+        clusterId: cluster.id,
+        clusterName: cluster.name,
+        clusterColor: cluster.color
+      };
+      positions.push(point);
+      clusterPositions.push(point);
     });
+
+    laidOutClusters.push({
+      ...cluster,
+      centerX,
+      centerY,
+      radius: Math.max(28, spread + 25),
+      positions: clusterPositions
+    });
+  });
+
+  return { positions, clusters: laidOutClusters };
+}
+
+/** Backwards-compatible position helper used by existing layout consumers. */
+export function layoutGraphNodes(nodes, width = 1000, height = 800, edges = []) {
+  return buildObjectGraphLayout(nodes, width, height, edges).positions;
+}
+
+function convexHull(points) {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (sorted.length <= 2) return sorted;
+  const cross = (origin, a, b) => (a.x - origin.x) * (b.y - origin.y) - (a.y - origin.y) * (b.x - origin.x);
+  const lower = [];
+  for (const point of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) lower.pop();
+    lower.push(point);
   }
-  return positions;
+  const upper = [];
+  for (let index = sorted.length - 1; index >= 0; index--) {
+    const point = sorted[index];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) upper.pop();
+    upper.push(point);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+/** Generate a soft SVG membrane around one, two or many positioned nodes. */
+export function buildObjectGraphHullPath(points, padding = 26) {
+  const safePoints = list(points).filter((point) => Number.isFinite(point?.x) && Number.isFinite(point?.y));
+  if (safePoints.length === 0) return "";
+  const pad = Math.max(8, Number(padding) || 26);
+  if (safePoints.length === 1) {
+    const point = safePoints[0];
+    const radius = Math.max(7, Number(point.node?.size) || 7) + pad;
+    return "M " + (point.x - radius) + " " + point.y
+      + " a " + radius + " " + radius + " 0 1 0 " + (radius * 2) + " 0"
+      + " a " + radius + " " + radius + " 0 1 0 " + (-radius * 2) + " 0 Z";
+  }
+  if (safePoints.length === 2) {
+    const [first, second] = safePoints;
+    const dx = second.x - first.x;
+    const dy = second.y - first.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const radius = Math.max(Number(first.node?.size) || 7, Number(second.node?.size) || 7) + pad;
+    const px = (-dy / length) * radius;
+    const py = (dx / length) * radius;
+    return "M " + (first.x + px) + " " + (first.y + py)
+      + " L " + (second.x + px) + " " + (second.y + py)
+      + " A " + radius + " " + radius + " 0 0 1 " + (second.x - px) + " " + (second.y - py)
+      + " L " + (first.x - px) + " " + (first.y - py)
+      + " A " + radius + " " + radius + " 0 0 1 " + (first.x + px) + " " + (first.y + py) + " Z";
+  }
+
+  const hull = convexHull(safePoints);
+  if (hull.length < 3) return buildObjectGraphHullPath(hull, padding);
+  const center = hull.reduce((sum, point) => ({ x: sum.x + point.x / hull.length, y: sum.y + point.y / hull.length }), { x: 0, y: 0 });
+  const expanded = hull.map((point) => {
+    const dx = point.x - center.x;
+    const dy = point.y - center.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    return { x: point.x + dx / distance * pad, y: point.y + dy / distance * pad };
+  });
+  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const start = midpoint(expanded[expanded.length - 1], expanded[0]);
+  let path = "M " + start.x + " " + start.y;
+  for (let index = 0; index < expanded.length; index++) {
+    const current = expanded[index];
+    const next = expanded[(index + 1) % expanded.length];
+    const middle = midpoint(current, next);
+    path += " Q " + current.x + " " + current.y + " " + middle.x + " " + middle.y;
+  }
+  return path + " Z";
+}
+
+/** Curve cross-community bridges around nearby island centers; keep internal links quiet. */
+export function buildObjectGraphEdgePath(edge, positionById, clusterById) {
+  const source = positionById.get(edge.source);
+  const target = positionById.get(edge.target);
+  if (!source || !target) return "";
+  if (source.clusterId === target.clusterId) {
+    return "M " + source.x + " " + source.y + " L " + target.x + " " + target.y;
+  }
+
+  const dx = target.x - source.x;
+  const dy = target.y - source.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const ux = dx / length;
+  const uy = dy / length;
+  let deflection = Math.min(34, length * 0.1);
+  let direction = stableHash(edge.id) % 2 === 0 ? 1 : -1;
+
+  for (const cluster of clusterById.values()) {
+    if (cluster.id === source.clusterId || cluster.id === target.clusterId) continue;
+    const cx = cluster.centerX;
+    const cy = cluster.centerY;
+    const projection = (cx - source.x) * ux + (cy - source.y) * uy;
+    if (projection <= 18 || projection >= length - 18) continue;
+    const perpendicular = Math.abs(dx * (source.y - cy) - (source.x - cx) * dy) / length;
+    const clearance = cluster.radius + 16;
+    if (perpendicular < clearance) {
+      const needed = clearance - perpendicular + 18;
+      if (needed > deflection) {
+        deflection = needed;
+        const side = dx * (cy - source.y) - dy * (cx - source.x);
+        direction = side > 0 ? -1 : 1;
+      }
+    }
+  }
+
+  const normalX = -uy * direction;
+  const normalY = ux * direction;
+  const controlX = (source.x + target.x) / 2 + normalX * deflection;
+  const controlY = (source.y + target.y) / 2 + normalY * deflection;
+  return "M " + source.x + " " + source.y + " Q " + controlX + " " + controlY + " " + target.x + " " + target.y;
 }
 
 /**
