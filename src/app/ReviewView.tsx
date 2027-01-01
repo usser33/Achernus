@@ -89,7 +89,7 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
   }, [logs, now]);
   const recentLogs = logs.filter((log) => log.reviewedAt >= now - 30 * 86_400_000);
   const retention = recentLogs.length
-    ? Math.round(recentLogs.filter((log) => log.rating === "good" || log.rating === "easy").length / recentLogs.length * 100)
+    ? Math.round(recentLogs.filter((log) => log.rating !== "again").length / recentLogs.length * 100)
     : 0;
 
   const resetComposer = () => {
@@ -251,7 +251,7 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
 
       {tab === "insights" && <section className="tw-review-insights">
         <div className="tw-review-section-heading"><div><span>MEMORY PERFORMANCE</span><h2>Insights</h2></div><span className="tw-review-window">LAST 30 DAYS</span></div>
-        <div className="tw-review-insight-grid"><div><span>RETENTION RATE</span><strong>{retention}%</strong><small>Good + Easy ratings</small></div><div><span>TOTAL REVIEWS</span><strong>{recentLogs.length}</strong><small>Recorded in the last 30 days</small></div><div><span>ACTIVE LIBRARY</span><strong>{cards.filter((card) => card.state !== "suspended").length}</strong><small>Cards not suspended</small></div></div>
+        <div className="tw-review-insight-grid"><div><span>RETENTION RATE</span><strong>{retention}%</strong><small>Hard, Good + Easy ratings</small></div><div><span>TOTAL REVIEWS</span><strong>{recentLogs.length}</strong><small>Recorded in the last 30 days</small></div><div><span>ACTIVE LIBRARY</span><strong>{cards.filter((card) => card.state !== "suspended").length}</strong><small>Cards not suspended</small></div></div>
         <div className="tw-review-history"><div className="tw-review-history-heading">RECENT ACTIVITY <span>{logs.length} records</span></div>{logs.slice(0, 12).map((log) => {
           const card = cards.find((item) => item.id === log.cardId);
           return <div className="tw-review-history-row" key={log.id}><span className={`rating-${log.rating}`}>{log.rating.toUpperCase()}</span><strong>{card?.title ?? "Deleted card"}</strong><time>{new Date(log.reviewedAt).toLocaleString()}</time><small>{formatReviewInterval(log.intervalDays, log.nextState)}</small></div>;
