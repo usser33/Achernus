@@ -18,6 +18,7 @@ import { VaultNotesService } from "./domain/notes/VaultNotesService";
 import { CrmService } from "./domain/crm/CrmService";
 import { GlobalGoalsService } from "./domain/goals/GlobalGoalsService";
 import { HabitService } from "./domain/habits/HabitService";
+import { ReviewService } from "./domain/review/ReviewService";
 import { WritingRhythmService } from "./domain/writing-rhythm/WritingRhythmService";
 import { normalizeWorkspaceTelemetrySettings } from "./domain/overview/workspace-telemetry-settings.mjs";
 import type { WorkspaceTelemetrySettings } from "./domain/overview/workspace-telemetry.mjs";
@@ -174,6 +175,7 @@ export default class TaskWorkspacePlugin extends Plugin {
     const crmService = new CrmService(persistence, events, activityHistoryService);
     const globalGoalsService = new GlobalGoalsService(persistence, events, activityHistoryService);
     const habitService = new HabitService(persistence, events, activityHistoryService);
+    const reviewService = new ReviewService(persistence, events);
     const boardService = new BoardService(persistence, events, activityHistoryService);
     await boardService.initialize(await taskService.listStatuses());
     const timeTrackingService = new TimeTrackingService(persistence, events, undefined, undefined, activityHistoryService);
@@ -226,7 +228,7 @@ export default class TaskWorkspacePlugin extends Plugin {
 
     this.registerView(
       VIEW_TYPE_TASK_WORKSPACE,
-      (leaf) => new TaskWorkspaceView(leaf, taskService, projectService, projectWorkspaceService, vaultNotesService, boardService, timeTrackingService, dashboardService, activityHistoryService, dataHealthService, crmService, globalGoalsService, habitService, writingRhythmService, appearanceSettings, workspaceSkin, saveWorkspaceSkin, saveAppearanceSettings, workspaceTelemetrySettings, saveWorkspaceTelemetrySettings, astronomyLocation, saveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, customBackgroundUrl, uploadAppearanceBackground, deleteAppearanceBackground, objectGraphService, vaultGraphService, objectGraphSettings, saveObjectGraphSettings)
+      (leaf) => new TaskWorkspaceView(leaf, taskService, projectService, projectWorkspaceService, vaultNotesService, boardService, timeTrackingService, dashboardService, activityHistoryService, dataHealthService, crmService, globalGoalsService, habitService, reviewService, writingRhythmService, appearanceSettings, workspaceSkin, saveWorkspaceSkin, saveAppearanceSettings, workspaceTelemetrySettings, saveWorkspaceTelemetrySettings, astronomyLocation, saveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, customBackgroundUrl, uploadAppearanceBackground, deleteAppearanceBackground, objectGraphService, vaultGraphService, objectGraphSettings, saveObjectGraphSettings)
     );
 
     this.addRibbonIcon("castle", "Open Achernus", () => {
