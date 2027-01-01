@@ -430,7 +430,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                   const nodeColor = node.color || clusterColor;
                   const selected = selectedNodeId === node.id;
                   return (
-                    <g key={node.id} className={`tw-object-graph-node is-${node.type} ${selected ? "is-selected" : ""}`} role="button" tabIndex={0} aria-label={`${getObjectGraphTypeLabel(node.type)}: ${node.title}`} aria-pressed={selected} onClick={() => setSelectedNodeId(node.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedNodeId(node.id); } }}>
+                    <g key={node.id} style={{ color: nodeColor }} className={`tw-object-graph-node is-${node.type} ${selected ? "is-selected" : ""}`} role="button" tabIndex={0} aria-label={`${getObjectGraphTypeLabel(node.type)}: ${node.title}`} aria-pressed={selected} onClick={() => setSelectedNodeId(node.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedNodeId(node.id); } }}>
                       <circle className="tw-object-graph-node-aura" cx={x} cy={y} r={selected ? 18 : 14} style={{ fill: nodeColor }} />
                       <circle className="tw-object-graph-node-core" cx={x} cy={y} r={selected ? 10 : 7} style={{ fill: nodeColor }} />
                       {selected && <circle className="tw-object-graph-node-selection" cx={x} cy={y} r="14" />}
