@@ -644,7 +644,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
     setTabMenuTarget(null);
     const page = target.kind === "page" ? dashboards.find((item) => item.id === target.id) : null;
     const tab = target.kind === "web" ? webTabs.find((item) => item.id === target.id) : null;
-    const address = page ? getAchernusPageAddress(page.name) : tab?.url ?? "";
+    const address = page ? getAchernusWorkspaceAddressForPage(page) : tab?.url ?? "";
     if (!address) return;
     try {
       await navigator.clipboard.writeText(address);
@@ -1125,7 +1125,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
         <div className="tw-browser-tabs-heading"><span>TABS</span><small>{openTabs.length + webTabs.length || ""}</small></div>
         <nav className="tw-browser-tabs" aria-label="Open tabs">
           {openTabs.map((dashboard) => <div key={dashboard.id} className={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "tw-browser-tab is-active" : "tw-browser-tab"}>
-            <button type="button" className="tw-browser-tab-open" aria-current={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusPageAddress(dashboard.name)}>
+            <button type="button" className="tw-browser-tab-open" aria-current={!browserPanel && !selectedWebTab && selectedId === dashboard.id ? "page" : undefined} onClick={() => navigateToDashboard(dashboard.id)} title={getAchernusWorkspaceAddressForPage(dashboard)}>
               <span className="tw-browser-tab-icon">{browserTabIcons["page:" + dashboard.id] || "◇"}</span><span className="tw-browser-tab-copy"><strong>{dashboard.name}</strong></span>
             </button>
             <button type="button" className="tw-browser-tab-menu-trigger" onClick={(event) => openTabOptions("page", dashboard.id, event)} title={"Tab options for " + dashboard.name} aria-label={"Tab options for " + dashboard.name} aria-haspopup="menu" aria-expanded={tabMenuTarget?.kind === "page" && tabMenuTarget.id === dashboard.id}>⋯</button>
