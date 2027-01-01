@@ -20,18 +20,37 @@ test("native graph joins existing records with namespaced nodes and relationship
     ],
     projects: [{ id: "p1", name: "Launch", status: "active", color: "#7788aa", archivedAt: null, updatedAt: 1 }],
     habits: [{ id: "h1", name: "Write", status: "active", linkedProjectIds: ["p1"], linkedGlobalGoalIds: ["g1"], updatedAt: 1 }],
-    goals: [{ id: "g1", title: "Publish", status: "active", linkedProjectIds: ["p1"], linkedTaskIds: ["t2"], updatedAt: 1 }],
+    goals: [{ id: "g1", title: "Publish", status: "active", linkedProjectIds: ["p1"], linkedProjectGoalIds: ["pg1"], linkedTaskIds: ["t2"], updatedAt: 1 }],
+    projectGoals: [{ id: "pg1", projectId: "p1", title: "Project outcome", status: "active", linkedTaskIds: ["t1"], updatedAt: 1 }],
+    milestones: [{ id: "m1", projectId: "p1", title: "Checkpoint", status: "pending", linkedTaskIds: ["t2"], dependsOnMilestoneIds: [], updatedAt: 1 }],
     boards: [{ id: "b1", name: "Flow", filters: { projectId: "p1" }, updatedAt: 1 }],
     dependencies: [{ taskId: "t2", dependsOnTaskId: "t1", relationType: "depends-on" }]
   });
   assert.equal(graph.source, "native");
-  assert.equal(graph.nodes.length, 6);
+  assert.equal(graph.nodes.length, 8);
   assert.equal(graph.counts.byType.task, 2);
+  assert.equal(graph.counts.byType["project-goal"], 1);
+  assert.equal(graph.counts.byType.milestone, 1);
   assert.ok(graph.nodes.some((node) => node.id === "achernus:task:t1"));
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:task:t1" && edge.target === "achernus:project:p1" && edge.relation === "belongs-to"));
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:task:t2" && edge.target === "achernus:task:t1" && edge.relation === "depends-on"));
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:habit:h1" && edge.target === "achernus:goal:g1"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:goal:g1" && edge.target === "achernus:project-goal:pg1" && edge.relation === "supports-project-goal"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:project-goal:pg1" && edge.target === "achernus:project:p1" && edge.relation === "belongs-to"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:project-goal:pg1" && edge.target === "achernus:task:t1" && edge.relation === "supports-task"));
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:milestone:m1" && edge.target === "achernus:task:t2" && edge.relation === "tracks-task"));
   assert.ok(graph.edges.some((edge) => edge.source === "achernus:board:b1" && edge.target === "achernus:project:p1"));
+});
+
+test("milestones connect to prerequisite milestones", () => {
+  const graph = buildNativeObjectGraph({
+    milestones: [
+      { id: "m1", projectId: "p1", title: "Foundation", status: "completed", dependsOnMilestoneIds: [] },
+      { id: "m2", projectId: "p1", title: "Launch", status: "pending", dependsOnMilestoneIds: ["m1"] }
+    ],
+    projects: [{ id: "p1", name: "Project", archivedAt: null }]
+  });
+  assert.ok(graph.edges.some((edge) => edge.source === "achernus:milestone:m2" && edge.target === "achernus:milestone:m1" && edge.relation === "depends-on-milestone"));
 });
 
 test("boards connect to active tasks matching project, priority and tag filters", () => {
