@@ -49,7 +49,7 @@ test("supports Anki audio, TTS voices, speech speed and cloze-only", () => {
   assert.match(html, /data-anki-tts-speed="0.8"/);
   assert.match(html, /Speak cloze/);
   assert.match(html, /data-anki-tts-voices-list/);
-  assert.match(html, /data-anki-media="hello\\.mp3"/);
+  assert.ok(html.includes('data-anki-media="hello.mp3"'));
 });
 
 test("supports typed answers, hints and furigana filters", () => {
