@@ -119,6 +119,7 @@ export class ReviewService {
   }
 
   async setCardsSuspended(ids: string[], suspended: boolean): Promise<void> {
+    await this.ensureFsrsMigration();
     const uniqueIds = [...new Set(ids)].filter(Boolean);
     const cards = (await Promise.all(uniqueIds.map((id) => this.persistence.getReviewCard(id))))
       .filter((card): card is ReviewCard => Boolean(card));
