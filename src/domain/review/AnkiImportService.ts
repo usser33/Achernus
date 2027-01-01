@@ -38,6 +38,7 @@ interface ParsedAnkiCard {
   noteTypeKind: "standard" | "cloze" | "image-occlusion" | "unknown";
   cardOrdinal: number;
   templateName: string;
+  cardFlag: number;
   frontTemplate: string;
   backTemplate: string;
   css: string;
@@ -154,6 +155,7 @@ export class AnkiImportService {
           noteTypeId: source.noteTypeId,
           cardOrdinal: source.cardOrdinal,
           templateName: source.templateName,
+          cardFlag: source.cardFlag,
           fields: source.fields
         };
         const fieldEntries = Object.entries(source.fields);
