@@ -15,12 +15,12 @@ function escapeAttribute(value: string): string {
 }
 
 function scopedDeckCss(css: string, mediaByName: Map<string, string>): string {
-  const safe = sanitizeAnkiCss(css).replace(/url\(\s*["']?([^)"']+)["']?\s*\)/gi, (_all, raw) => {
+  const safe = sanitizeAnkiCss(css).replace(/url\(\s*["']?([^)"']+)["']?\s*\)/gi, (_all: string, raw: string) => {
     const filename = String(raw).trim().split(/[\\/]/).pop() ?? "";
     const local = mediaByName.get(filename.toLowerCase());
     return local ? 'url("' + local.replace(/"/g, "%22") + '")' : "none";
   });
-  return safe.replace(/(^|})\s*([^{}]+)\{/g, (match, prefix: string, selector: string) => {
+  return safe.replace(/(^|})\s*([^{}]+)\{/g, (match: string, prefix: string, selector: string) => {
     const trimmed = selector.trim();
     if (!trimmed || trimmed.startsWith("@") || trimmed.startsWith("/*")) return match;
     const scoped = trimmed.split(",").map((item) => {
