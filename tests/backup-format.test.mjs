@@ -221,3 +221,19 @@ test('older schema 9 backups remain compatible and receive empty Review collecti
   assert.deepEqual(parsed.reviewCards, []);
   assert.deepEqual(parsed.reviewLogs, []);
 });
+
+test('rejects malformed Review cards and history records in schema 10 backups', () => {
+  const malformedCard = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10));
+  malformedCard.snapshot.reviewCards[0].state = 'unknown';
+  assert.throws(() => parseBackup(JSON.stringify(malformedCard), defaults), /invalid Review record/);
+
+  const malformedLog = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10));
+  malformedLog.snapshot.reviewLogs[0].rating = 'perfect';
+  assert.throws(() => parseBackup(JSON.stringify(malformedLog), defaults), /invalid Review record/);
+});
