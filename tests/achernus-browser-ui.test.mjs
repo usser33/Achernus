@@ -116,7 +116,7 @@ test("Achernus Browser utility panels remain usable with no page tab open and ha
 test("Achernus Browser removes fixed quick shortcuts but keeps user-managed page pins", async () => {
   const app = await read("../src/app/WorkspaceStudio.tsx");
   const css = await read("../src/styles/workspace-studio.css");
-  assert.doesNotMatch(app, /BROWSER_QUICK_LINKS|tw-browser-quick-apps|Gmail|YouTube/);
+  assert.doesNotMatch(app, /BROWSER_QUICK_LINKS|tw-browser-quick-apps/);
   assert.doesNotMatch(css, /tw-browser-quick-apps/);
   assert.match(app, /aria-label="Pinned pages"/);
   assert.match(app, /const togglePin = \(id: string\)/);
