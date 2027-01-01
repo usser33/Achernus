@@ -403,7 +403,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
                     <path
                       d={clusterHullPaths.get(cluster.id) ?? ""}
                       className="tw-object-graph-cluster-hull"
-                      style={{ fill: cluster.color, stroke: cluster.color }}
+                      style={{ color: cluster.color, fill: cluster.color, stroke: cluster.color }}
                     />
                     <text
                       x={cluster.centerX}
