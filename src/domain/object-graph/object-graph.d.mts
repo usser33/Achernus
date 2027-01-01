@@ -28,12 +28,39 @@ export interface ObjectGraphSnapshot {
   edges: ObjectGraphEdge[];
   counts: { nodes: number; edges: number; byType: Record<string, number> };
 }
-export interface ObjectGraphPosition { node: ObjectGraphNode; x: number; y: number; }
+export interface ObjectGraphPosition {
+  node: ObjectGraphNode;
+  x: number;
+  y: number;
+  clusterId: string;
+  clusterName: string;
+  clusterColor: string;
+}
+export interface ObjectGraphCluster {
+  id: string;
+  name: string;
+  color: string;
+  nodeIds: string[];
+  size: number;
+  typeCounts: Record<string, number>;
+  centerX?: number;
+  centerY?: number;
+  radius?: number;
+  positions?: ObjectGraphPosition[];
+}
+export interface ObjectGraphLayout {
+  positions: ObjectGraphPosition[];
+  clusters: ObjectGraphCluster[];
+}
 export interface ObjectGraphConnection { edge: ObjectGraphEdge; node: ObjectGraphNode; direction: "incoming" | "outgoing"; }
 export function buildNativeObjectGraph(input?: {
   tasks?: unknown[]; projects?: unknown[]; habits?: unknown[]; goals?: unknown[]; projectGoals?: unknown[]; milestones?: unknown[]; boards?: unknown[]; crmContacts?: unknown[]; crmCompanies?: unknown[]; crmDeals?: unknown[]; crmActivities?: unknown[]; dependencies?: unknown[]; taskTags?: unknown[];
 }, options?: { includeArchived?: boolean }): ObjectGraphSnapshot;
-export function layoutGraphNodes(nodes: ObjectGraphNode[], width?: number, height?: number): ObjectGraphPosition[];
+export function buildObjectGraphClusters(nodes: ObjectGraphNode[], edges: ObjectGraphEdge[]): ObjectGraphCluster[];
+export function buildObjectGraphLayout(nodes: ObjectGraphNode[], width?: number, height?: number, edges?: ObjectGraphEdge[]): ObjectGraphLayout;
+export function buildObjectGraphHullPath(points: Array<{ x: number; y: number; node?: { size?: number } }>, padding?: number): string;
+export function buildObjectGraphEdgePath(edge: ObjectGraphEdge, positionById: Map<string, ObjectGraphPosition>, clusterById: Map<string, ObjectGraphCluster>): string;
+export function layoutGraphNodes(nodes: ObjectGraphNode[], width?: number, height?: number, edges?: ObjectGraphEdge[]): ObjectGraphPosition[];
 export function getObjectGraphLabelNodeIds(nodes: ObjectGraphNode[], selectedNodeId?: string | null): Set<string>;
 export function getObjectGraphConnections(snapshot: ObjectGraphSnapshot | null | undefined, nodeId: string | null | undefined): ObjectGraphConnection[];
 export function getObjectGraphTypeLabel(type: ObjectGraphNodeType): string;
