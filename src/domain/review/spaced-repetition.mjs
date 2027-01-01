@@ -32,7 +32,7 @@ function isFsrsState(value) {
 
 function stateForLegacyCard(card) {
   if (card.state === "new") return State.New;
-  if (card.state === "learning") {
+  if (card.state === "learning" || (card.state === "suspended" && Number(card.lapses) > 0 && Number(card.repetitions) === 0)) {
     return Number(card.repetitions) > 0 ? State.Relearning : State.Learning;
   }
   return Number(card.repetitions) > 0 ? State.Review : State.New;
@@ -96,11 +96,11 @@ function applyFsrsCard(card, fsrsCard, reviewedAt, migration) {
   };
 }
 
-function reviewLogSnapshot(log, before, after) {
+function reviewLogSnapshot(log, before, after, migration) {
   return {
     model: FSRS_MODEL,
-    before: snapshotFsrsCard(before, "replayed"),
-    after: snapshotFsrsCard(after, "replayed"),
+    before: snapshotFsrsCard(before, migration),
+    after: snapshotFsrsCard(after, migration),
     schedulerLog: {
       state: log.state,
       dueAt: log.due.getTime(),
@@ -210,7 +210,7 @@ export function scheduleReview(card, rating, reviewedAt = Date.now()) {
   const nextCard = applyFsrsCard(card, result.card, reviewedAt, card.fsrs.migration);
   return {
     card: nextCard,
-    fsrsLog: reviewLogSnapshot(result.log, before, result.card)
+    fsrsLog: reviewLogSnapshot(result.log, before, result.card, card.fsrs.migration)
   };
 }
 
