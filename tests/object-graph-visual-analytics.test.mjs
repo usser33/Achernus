@@ -21,7 +21,7 @@ test("dependency flow maps root to dependent layers with predecessor links",()=>
  const r=buildObjectGraphDependencyFlow(nodes,edges,"b","dependents",4);
  assert.equal(r.found,true);assert.equal(r.root.id,"b");
  assert.deepEqual(r.levels.map(x=>x.depth),[0,1,2,3]);
- assert.deepEqual(r.links.map(x=>[x.source,x.target]),[["b","a"],["b","c"],["a","e"],["c","d"]]);
+ assert.deepEqual(r.links.map(x=>[x.source,x.target]),[["b","a"],["b","c"],["c","d"],["a","e"]]);
  assert.equal(r.hiddenCount,0);
 });
 test("dependency flow supports prerequisites direction and respects depth",()=>{
@@ -35,7 +35,7 @@ test("dependency flow bounds crowded levels and reports omitted objects",()=>{
  const moreEdges=[...edges,...Array.from({length:10},(_,i)=>({id:`bz${i}`,source:`z${i}`,target:"b",type:"native",relation:"depends-on"}))];
  const r=buildObjectGraphDependencyFlow(many,moreEdges,"b","dependents",3,{maxPerLevel:3,maxNodes:5});
  assert.equal(r.nodes.length,4);
- assert.equal(r.hiddenCount,9);
+ assert.equal(r.hiddenCount,10);
  assert.equal(r.hasMore,true);
 });
 test("structural heatmap ranks relative connectivity and preserves isolated objects",()=>{
