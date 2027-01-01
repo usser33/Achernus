@@ -12427,3 +12427,10 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-review-leech-row small { color: var(--tw-text-muted); font-size: 8px; }
 .tw-review-leech-actions { display: flex; flex-shrink: 0; gap: 6px; }
 @media (max-width: 640px) { .tw-review-memory-note { grid-template-columns: minmax(0,1fr) 80px; } .tw-review-memory-note > button { grid-column: 1 / -1; justify-self: start; } .tw-review-leech-row { align-items: flex-start; flex-direction: column; } }
+
+/* ===== Confidence-aware recall ===== */
+.tw-review-confidence { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 8px; padding: 10px 12px; background: var(--tw-surface-raised); border: 1px solid var(--tw-border); border-radius: 8px; }
+.tw-review-confidence > span { width: 100%; color: var(--tw-text-dim); text-align: center; font-size: 7px; font-weight: 850; letter-spacing: .13em; }
+.tw-review-confidence button { min-height: 27px; padding: 0 10px; color: var(--tw-text-muted); background: var(--tw-surface); border: 1px solid var(--tw-border); border-radius: 6px; font: inherit; font-size: 8px; cursor: pointer; }
+.tw-review-confidence button.is-selected { color: var(--tw-accent); background: rgba(var(--tw-accent-rgb),.1); border-color: rgba(var(--tw-accent-rgb),.5); }
+.tw-review-confidence small { width: 100%; color: var(--tw-text-muted); text-align: center; font-size: 8px; }
