@@ -296,7 +296,7 @@ export function buildObjectGraphLayout(nodes, width = 1000, height = 800, edges 
 
   const safeWidth = Math.max(320, Number(width) || 1000);
   const safeHeight = Math.max(280, Number(height) || 800);
-  const columns = Math.max(1, Math.ceil(Math.sqrt(clusters.length * safeWidth / safeHeight)));
+  const columns = clusters.length === 1 ? 1 : Math.max(1, Math.ceil(Math.sqrt(clusters.length * safeWidth / safeHeight)));
   const rows = Math.max(1, Math.ceil(clusters.length / columns));
   const cellWidth = safeWidth / columns;
   const cellHeight = safeHeight / rows;
