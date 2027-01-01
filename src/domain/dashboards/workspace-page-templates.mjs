@@ -9,12 +9,14 @@ const TEMPLATE_WIDGETS = Object.freeze({
     "company-notes"
   ]),
   project: Object.freeze(["project-overview", "project-tasks", "upcoming"]),
-  team: Object.freeze([]),
-  person: Object.freeze([])
+  team: Object.freeze(["team-overview", "team-members", "team-capacity"]),
+  person: Object.freeze(["person-overview", "person-projects", "person-work", "person-activity"])
 });
 
 const COMPANY_WIDGETS = new Set(TEMPLATE_WIDGETS.company);
 const PROJECT_WIDGETS = new Set(TEMPLATE_WIDGETS.project);
+const TEAM_WIDGETS = new Set(TEMPLATE_WIDGETS.team);
+const PERSON_WIDGETS = new Set(TEMPLATE_WIDGETS.person);
 
 export function getWorkspacePageTemplateWidgets(pageKind) {
   return [...(TEMPLATE_WIDGETS[pageKind] ?? TEMPLATE_WIDGETS.general)];
@@ -23,6 +25,8 @@ export function getWorkspacePageTemplateWidgets(pageKind) {
 export function isWorkspaceWidgetAvailableForPage(widgetType, pageKind) {
   if (COMPANY_WIDGETS.has(widgetType)) return pageKind === "company";
   if (PROJECT_WIDGETS.has(widgetType)) return pageKind === "project";
+  if (TEAM_WIDGETS.has(widgetType)) return pageKind === "team";
+  if (PERSON_WIDGETS.has(widgetType)) return pageKind === "person";
   return true;
 }
 

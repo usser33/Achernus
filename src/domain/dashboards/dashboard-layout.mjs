@@ -32,10 +32,14 @@ export function normalizeDashboardWidgetConfiguration(type, value = {}) {
     ? value.title.trim().slice(0, 80)
     : fallback.title;
   const body = typeof value.body === "string" ? value.body.slice(0, 12000) : (fallback.body ?? "");
+  const tone = ["info", "success", "warning", "critical"].includes(value.tone) ? value.tone : "info";
+  const alignment = ["left", "center", "right"].includes(value.alignment) ? value.alignment : "left";
   return {
     ...value,
     title,
     ...(Object.prototype.hasOwnProperty.call(fallback, "body") ? { body } : {}),
+    ...(type === "callout-block" ? { tone } : {}),
+    ...(type === "heading-block" ? { alignment } : {}),
     span: ALLOWED_SPANS.has(rawSpan) ? rawSpan : fallback.span,
     height: ALLOWED_HEIGHTS.has(value.height) ? value.height : fallback.height,
     limit: Number.isFinite(rawLimit) ? Math.max(1, Math.min(20, Math.round(rawLimit))) : fallback.limit
