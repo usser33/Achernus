@@ -14,8 +14,12 @@ function escapeAttribute(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function scopedDeckCss(css: string): string {
-  const safe = sanitizeAnkiCss(css);
+function scopedDeckCss(css: string, mediaByName: Map<string, string>): string {
+  const safe = sanitizeAnkiCss(css).replace(/url\(\s*["']?([^)"']+)["']?\s*\)/gi, (_all, raw) => {
+    const filename = String(raw).trim().split(/[\\/]/).pop() ?? "";
+    const local = mediaByName.get(filename.toLowerCase());
+    return local ? 'url("' + local.replace(/"/g, "%22") + '")' : "none";
+  });
   return safe.replace(/(^|})\s*([^{}]+)\{/g, (match, prefix: string, selector: string) => {
     const trimmed = selector.trim();
     if (!trimmed || trimmed.startsWith("@") || trimmed.startsWith("/*")) return match;
@@ -56,8 +60,10 @@ function sanitizeCardHtml(source: string, mediaByName: Map<string, string>): str
   return html;
 }
 
-function normalizeAnswer(value: string): string {
-  return value.normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+function normalizeAnswer(value: string, ignoreCase: boolean, ignoreDiacritics: boolean): string {
+  let normalized = value.normalize("NFKC").replace(/\s+/g, " ").trim();
+  if (ignoreDiacritics) normalized = normalized.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
+  return ignoreCase ? normalized.toLocaleLowerCase() : normalized;
 }
 
 export function AnkiCardRenderer({ card, deck, media, revealed, getMediaUrl }: Props) {
@@ -142,15 +148,17 @@ export function AnkiCardRenderer({ card, deck, media, revealed, getMediaUrl }: P
     const target = event.target;
     if (!(target instanceof HTMLInputElement) || !target.classList.contains("anki-type-input")) return;
     const expected = target.dataset.expectedAnswer ?? "";
+    const ignoreCase = target.dataset.caseInsensitive === "true";
+    const ignoreDiacritics = target.dataset.ignoreDiacritics === "true";
     const status = target.parentElement?.querySelector<HTMLElement>(".anki-type-status");
     if (status) {
       if (!target.value) status.textContent = "";
-      else if (normalizeAnswer(target.value) === normalizeAnswer(expected)) status.textContent = "Match";
+      else if (normalizeAnswer(target.value, ignoreCase, ignoreDiacritics) === normalizeAnswer(expected, ignoreCase, ignoreDiacritics)) status.textContent = "Match";
       else status.textContent = "Keep trying";
     }
   };
 
-  const css = noteType?.css ? scopedDeckCss(noteType.css) : "";
+  const css = noteType?.css ? scopedDeckCss(noteType.css, mediaByName) : "";
   return (
     <div className="tw-anki-card">
       {css && <style>{css}</style>}
