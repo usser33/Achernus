@@ -57,7 +57,7 @@ export function projectReviewLibrary(cards = [], decks = [], selection = "all") 
         .filter(Boolean)
     );
     for (const noteType of deck.noteTypes ?? []) {
-      if (selection !== "all" && !usedNoteTypeIds.has(noteType.id)) continue;
+      if (!usedNoteTypeIds.has(noteType.id)) continue;
       for (const field of noteType.fields ?? []) addField(field);
     }
   }
