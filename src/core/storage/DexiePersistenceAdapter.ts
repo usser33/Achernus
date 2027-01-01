@@ -8,6 +8,8 @@ import type {
   HabitException,
   ReviewCard,
   ReviewLog,
+  ReviewDeck,
+  ReviewMediaFile,
   CrmActivity,
   CrmCompany,
   CrmContact,
@@ -172,6 +174,45 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
     });
   }
 
+
+  async getReviewCardBySourceKey(sourceKey: string): Promise<ReviewCard | undefined> {
+    return this.db.reviewCards.where("sourceKey").equals(sourceKey).first();
+  }
+  async listReviewDecks(): Promise<ReviewDeck[]> {
+    return this.db.reviewDecks.orderBy("importedAt").reverse().toArray();
+  }
+  async getReviewDeck(id: string): Promise<ReviewDeck | undefined> {
+    return this.db.reviewDecks.get(id);
+  }
+  async saveReviewDeck(deck: ReviewDeck): Promise<void> {
+    await this.db.reviewDecks.put(deck);
+  }
+  async importReviewDeck(deck: ReviewDeck, cards: ReviewCard[], mediaFiles: ReviewMediaFile[]): Promise<void> {
+    await this.db.transaction("rw", [this.db.reviewDecks, this.db.reviewCards, this.db.reviewMediaFiles], async () => {
+      await this.db.reviewDecks.put(deck);
+      if (cards.length) await this.db.reviewCards.bulkPut(cards);
+      if (mediaFiles.length) await this.db.reviewMediaFiles.bulkPut(mediaFiles);
+    });
+  }
+  async deleteReviewDeck(id: string): Promise<ReviewMediaFile[]> {
+    return this.db.transaction("rw", [this.db.reviewDecks, this.db.reviewCards, this.db.reviewLogs, this.db.reviewMediaFiles], async () => {
+      const mediaFiles = await this.db.reviewMediaFiles.where("deckId").equals(id).toArray();
+      const cards = await this.db.reviewCards.where("sourceDeckId").equals(id).toArray();
+      const cardIds = cards.map((card) => card.id);
+      if (cardIds.length) {
+        await this.db.reviewCards.bulkDelete(cardIds);
+        await this.db.reviewLogs.where("cardId").anyOf(cardIds).delete();
+      }
+      await this.db.reviewMediaFiles.where("deckId").equals(id).delete();
+      await this.db.reviewDecks.delete(id);
+      return mediaFiles;
+    });
+  }
+  async listReviewMediaFiles(deckId?: string): Promise<ReviewMediaFile[]> {
+    return deckId
+      ? this.db.reviewMediaFiles.where("deckId").equals(deckId).toArray()
+      : this.db.reviewMediaFiles.toArray();
+  }
 
   async listReviewCards(): Promise<ReviewCard[]> {
     return this.db.reviewCards.orderBy("createdAt").reverse().toArray();
@@ -513,7 +554,7 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       this.db.projectTeamMembers, this.db.projectTaskTypes, this.db.projectNotes,
       this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals,
       this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.habitEntries, this.db.habitExceptions,
-      this.db.reviewCards, this.db.reviewLogs
+      this.db.reviewCards, this.db.reviewLogs, this.db.reviewDecks, this.db.reviewMediaFiles
     ], async () => {
       const removedProjectGoals = await this.db.projectGoals.where("projectId").equals(id).toArray();
       const removedGoalIds = new Set(removedProjectGoals.map((goal) => goal.id));
@@ -1045,13 +1086,13 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       this.db.projectTeamMembers, this.db.projectTaskTypes, this.db.projectNotes,
       this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals,
       this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.habitEntries, this.db.habitExceptions,
-      this.db.reviewCards, this.db.reviewLogs
+      this.db.reviewCards, this.db.reviewLogs, this.db.reviewDecks, this.db.reviewMediaFiles
     ];
     return this.db.transaction("r", tables, async () => {
       const [tasks, projects, boards, tags, taskTags, dependencies, statuses, priorities, fieldDefinitions,
         timeEntries, recurrenceRules, savedViews, dashboards, widgets, activityLog, syncChanges,
         taskSequences, projectGoals, projectMilestones, projectCrmRecords, projectCrmActivities, projectFields, projectMetrics,
-        projectTeamMembers, projectTaskTypes, projectNotes, crmContacts, crmCompanies, crmDeals, crmActivities, globalGoals, habits, habitTrackingRevisions, habitScheduleRevisions, habitEntries, habitExceptions, reviewCards, reviewLogs] = await Promise.all([
+        projectTeamMembers, projectTaskTypes, projectNotes, crmContacts, crmCompanies, crmDeals, crmActivities, globalGoals, habits, habitTrackingRevisions, habitScheduleRevisions, habitEntries, habitExceptions, reviewCards, reviewLogs, reviewDecks, reviewMediaFiles] = await Promise.all([
         this.db.tasks.toArray(), this.db.projects.toArray(), this.db.boards.toArray(), this.db.tags.toArray(), this.db.taskTags.toArray(),
         this.db.dependencies.toArray(), this.db.statuses.toArray(), this.db.priorities.toArray(),
         this.db.fieldDefinitions.toArray(), this.db.timeEntries.toArray(), this.db.recurrenceRules.toArray(),
@@ -1061,21 +1102,21 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
         this.db.projectMetrics.toArray(), this.db.projectTeamMembers.toArray(), this.db.projectTaskTypes.toArray(), this.db.projectNotes.toArray(),
         this.db.crmContacts.toArray(), this.db.crmCompanies.toArray(), this.db.crmDeals.toArray(), this.db.crmActivities.toArray(), this.db.globalGoals.toArray(),
         this.db.habits.toArray(), this.db.habitTrackingRevisions.toArray(), this.db.habitScheduleRevisions.toArray(), this.db.habitEntries.toArray(), this.db.habitExceptions.toArray(),
-        this.db.reviewCards.toArray(), this.db.reviewLogs.toArray()
+        this.db.reviewCards.toArray(), this.db.reviewLogs.toArray(), this.db.reviewDecks.toArray(), this.db.reviewMediaFiles.toArray()
       ]);
       return {
-        schemaVersion: 10, exportedAt: Date.now(), tasks: tasks.map(normalizeTaskRecord), projects, boards, tags, taskTags, dependencies,
+        schemaVersion: 11, exportedAt: Date.now(), tasks: tasks.map(normalizeTaskRecord), projects, boards, tags, taskTags, dependencies,
         statuses, priorities, fieldDefinitions, timeEntries, recurrenceRules, savedViews,
         dashboards, widgets, activityLog, syncChanges, taskSequences, projectGoals, projectMilestones, projectCrmRecords,
         projectCrmActivities, projectFields, projectMetrics, projectTeamMembers, projectTaskTypes, projectNotes,
         crmContacts, crmCompanies, crmDeals, crmActivities, globalGoals,
-        habits, habitTrackingRevisions, habitScheduleRevisions, habitEntries, habitExceptions, reviewCards, reviewLogs
+        habits, habitTrackingRevisions, habitScheduleRevisions, habitEntries, habitExceptions, reviewCards, reviewLogs, reviewDecks, reviewMediaFiles
       };
     });
   }
 
   async importSnapshot(snapshot: WorkspaceSnapshot): Promise<void> {
-    if (snapshot.schemaVersion !== 1 && snapshot.schemaVersion !== 2 && snapshot.schemaVersion !== 3 && snapshot.schemaVersion !== 4 && snapshot.schemaVersion !== 5 && snapshot.schemaVersion !== 6 && snapshot.schemaVersion !== 7 && snapshot.schemaVersion !== 8 && snapshot.schemaVersion !== 9 && snapshot.schemaVersion !== 10) {
+    if (snapshot.schemaVersion !== 1 && snapshot.schemaVersion !== 2 && snapshot.schemaVersion !== 3 && snapshot.schemaVersion !== 4 && snapshot.schemaVersion !== 5 && snapshot.schemaVersion !== 6 && snapshot.schemaVersion !== 7 && snapshot.schemaVersion !== 8 && snapshot.schemaVersion !== 9 && snapshot.schemaVersion !== 10 && snapshot.schemaVersion !== 11) {
       throw new Error(`Unsupported backup schema version: ${snapshot.schemaVersion}`);
     }
     await this.db.transaction("rw", [
@@ -1099,7 +1140,7 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
         this.db.projectMetrics.clear(), this.db.projectTeamMembers.clear(), this.db.projectTaskTypes.clear(), this.db.projectNotes.clear(),
         this.db.crmContacts.clear(), this.db.crmCompanies.clear(), this.db.crmDeals.clear(), this.db.crmActivities.clear(), this.db.globalGoals.clear(),
         this.db.habits.clear(), this.db.habitTrackingRevisions.clear(), this.db.habitScheduleRevisions.clear(), this.db.habitEntries.clear(), this.db.habitExceptions.clear(),
-        this.db.reviewCards.clear(), this.db.reviewLogs.clear()
+        this.db.reviewCards.clear(), this.db.reviewLogs.clear(), this.db.reviewDecks.clear(), this.db.reviewMediaFiles.clear()
       ]);
       const normalizedTasks = normalizeTaskIssueKeys(snapshot.tasks ?? []);
       const importedSequence = (snapshot.taskSequences ?? []).find((item) => item.id === TASK_ISSUE_SEQUENCE_ID);
@@ -1153,6 +1194,8 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       if (snapshot.habitExceptions?.length) await this.db.habitExceptions.bulkPut(snapshot.habitExceptions);
       if (snapshot.reviewCards?.length) await this.db.reviewCards.bulkPut(snapshot.reviewCards);
       if (snapshot.reviewLogs?.length) await this.db.reviewLogs.bulkPut(snapshot.reviewLogs);
+      if (snapshot.reviewDecks?.length) await this.db.reviewDecks.bulkPut(snapshot.reviewDecks);
+      if (snapshot.reviewMediaFiles?.length) await this.db.reviewMediaFiles.bulkPut(snapshot.reviewMediaFiles);
     });
   }
 
