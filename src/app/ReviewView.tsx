@@ -1,12 +1,16 @@
-import React, { useEffect, useMemo, useState, type FormEvent } from "react";
-import type { Project, ReviewCard, ReviewLog, ReviewRating } from "../core/models/entities";
+import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { Project, ReviewCard, ReviewDeck, ReviewLog, ReviewMediaFile, ReviewRating } from "../core/models/entities";
 import type { VaultNote } from "../domain/notes/VaultNotesService";
 import type { ReviewService } from "../domain/review/ReviewService";
+import type { AnkiImportService, AnkiImportSummary } from "../domain/review/AnkiImportService";
+import { AnkiCardRenderer } from "./review/AnkiCardRenderer";
 import { formatReviewInterval } from "../domain/review/spaced-repetition.mjs";
 
 type ReviewTab = "today" | "library" | "insights";
+type AnkiImportPreview = Awaited<ReturnType<AnkiImportService["preview"]>>;
 interface Props {
   service: ReviewService;
+  ankiImportService: AnkiImportService;
   notes: VaultNote[];
   projects: Project[];
   onOpenNote: (path: string) => void;
@@ -19,7 +23,7 @@ const RATING_OPTIONS: Array<{ value: ReviewRating; label: string; hint: string }
   { value: "easy", label: "Easy", hint: "Effortless" }
 ];
 
-export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
+export function ReviewView({ service, ankiImportService, notes, projects, onOpenNote }: Props) {
   const [cards, setCards] = useState<ReviewCard[]>([]);
   const [logs, setLogs] = useState<ReviewLog[]>([]);
   const [tab, setTab] = useState<ReviewTab>("today");
@@ -38,12 +42,24 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
   const [now, setNow] = useState(Date.now());
   const [sessionTotal, setSessionTotal] = useState(0);
   const [sessionReviewed, setSessionReviewed] = useState(0);
+  const [decks, setDecks] = useState<ReviewDeck[]>([]);
+  const [mediaFiles, setMediaFiles] = useState<ReviewMediaFile[]>([]);
+  const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
+  const [importPreview, setImportPreview] = useState<AnkiImportPreview | null>(null);
+  const [importSummary, setImportSummary] = useState<AnkiImportSummary | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const refresh = async () => {
     try {
-      const [nextCards, nextLogs] = await Promise.all([service.listCards(), service.listLogs(20000)]);
+      const [nextCards, nextLogs, nextDecks, nextMedia] = await Promise.all([
+        service.listCards(), service.listLogs(20000), ankiImportService.listDecks(), ankiImportService.listMedia()
+      ]);
       setCards(nextCards);
       setLogs(nextLogs);
+      setDecks(nextDecks);
+      setMediaFiles(nextMedia);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Review could not be loaded.");
@@ -71,6 +87,48 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
     () => service.getQueue(cards, now, Math.max(0, 20 - introducedToday)),
     [service, cards, now, introducedToday]
   );
+  const inspectAnkiFile = async (file: File) => {
+    setImportError(null);
+    setImportSummary(null);
+    try {
+      const preview = await ankiImportService.preview(file);
+      setPendingImportFile(file);
+      setImportPreview(preview);
+    } catch (cause) {
+      setPendingImportFile(null);
+      setImportPreview(null);
+      setImportError(cause instanceof Error ? cause.message : "This Anki package could not be read.");
+    }
+  };
+
+  const importAnkiDeck = async () => {
+    if (!pendingImportFile || importing) return;
+    setImporting(true);
+    setImportError(null);
+    try {
+      const summary = await ankiImportService.importFile(pendingImportFile);
+      setImportSummary(summary);
+      setPendingImportFile(null);
+      setImportPreview(null);
+      await refresh();
+      setTab("library");
+    } catch (cause) {
+      setImportError(cause instanceof Error ? cause.message : "The Anki deck could not be imported.");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const deleteAnkiDeck = async (deck: ReviewDeck) => {
+    if (!window.confirm(`Remove “${deck.name}” and its imported cards and media from Achernus?`)) return;
+    try {
+      await ankiImportService.deleteDeck(deck.id);
+      await refresh();
+    } catch (cause) {
+      setImportError(cause instanceof Error ? cause.message : "The imported deck could not be removed.");
+    }
+  };
+
   const startSession = () => {
     setSessionReviewed(0);
     setSessionTotal(queue.length);
@@ -79,6 +137,9 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
     setTab("today");
   };
   const activeCard = queue[0] ?? null;
+  const activeDeckId = activeCard?.sourceDeckId ?? activeCard?.anki?.deckId ?? null;
+  const activeDeck = activeDeckId ? decks.find((deck) => deck.id === activeDeckId) ?? null : null;
+  const activeDeckMedia = activeDeckId ? mediaFiles.filter((media) => media.deckId === activeDeckId) : [];
   const dueCount = cards.filter((card) => (card.state === "learning" || card.state === "review") && card.dueAt <= now).length;
   const newCount = cards.filter((card) => card.state === "new").length;
   const learningCount = cards.filter((card) => card.state === "learning").length;
@@ -174,11 +235,35 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
         </div>
         <div className="tw-review-header-actions">
           <button type="button" className="tw-secondary-button" onClick={beginCreate}>＋ New card</button>
+          <button type="button" className="tw-secondary-button" onClick={() => importInputRef.current?.click()}>↥ Import Anki</button>
           <button type="button" className="tw-primary-button" onClick={startSession} disabled={!queue.length}>Start review <span>→</span></button>
+          <input ref={importInputRef} className="tw-review-file-input" type="file" accept=".apkg,application/zip" onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void inspectAnkiFile(file);
+          }} />
         </div>
       </header>
 
       {error && <div className="tw-review-error" role="alert">{error}<button type="button" onClick={() => setError(null)}>Dismiss</button></div>}
+      {importError && <div className="tw-review-error" role="alert">{importError}<button type="button" onClick={() => setImportError(null)}>Dismiss</button></div>}
+      {importSummary && <div className="tw-review-import-success" role="status">
+        <strong>{importSummary.deck.name}</strong> imported · {importSummary.created} new · {importSummary.updated} updated · {importSummary.unchanged} unchanged · {importSummary.mediaImported} media files
+        <button type="button" onClick={() => setImportSummary(null)}>Dismiss</button>
+      </div>}
+      {importPreview && pendingImportFile && <section className="tw-review-import-preview">
+        <div><span>ANKI PACKAGE DETECTED</span><h2>{importPreview.rootDeckName}</h2><p>{pendingImportFile.name} · Format {importPreview.packageFormat}</p></div>
+        <div className="tw-review-import-metrics">
+          <span><strong>{importPreview.cards}</strong> cards</span>
+          <span><strong>{importPreview.notes}</strong> notes</span>
+          <span><strong>{importPreview.mediaFiles}</strong> media files</span>
+          <span><strong>{formatReviewBytes(importPreview.mediaBytes)}</strong> media size</span>
+        </div>
+        <div className="tw-review-import-actions">
+          <button type="button" className="tw-secondary-button" onClick={() => { setPendingImportFile(null); setImportPreview(null); }}>Cancel</button>
+          <button type="button" className="tw-primary-button" disabled={importing} onClick={() => { void importAnkiDeck(); }}>{importing ? "Importing…" : "Import deck"}</button>
+        </div>
+      </section>}
 
       <section className="tw-review-stats">
         <div className="tw-review-stat tw-review-stat-featured"><span>READY TO REVIEW</span><strong>{loading ? "—" : dueCount}</strong><small>Due now</small></div>
@@ -227,7 +312,13 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
         <div className="tw-review-study-top"><button type="button" onClick={() => { setStudyMode(false); setRevealed(false); }}>← Exit session</button><span>REVIEW SESSION</span><b>{activeCard ? Math.min(sessionReviewed + 1, sessionTotal) : sessionTotal} / {sessionTotal}</b></div>
         {activeCard ? <div className="tw-review-flashcard">
           <div className="tw-review-card-meta"><span>{activeCard.state === "new" ? "NEW CARD" : "SCHEDULED REVIEW"}</span><span>{activeCard.tags.slice(0, 3).join(" · ")}</span></div>
-          <div className="tw-review-card-content"><span className="tw-review-card-label">{revealed ? "ANSWER" : "QUESTION"}</span><h2>{revealed ? activeCard.answer : activeCard.prompt}</h2></div>
+          {activeCard.anki && activeDeck ? <AnkiCardRenderer
+            card={activeCard}
+            deck={activeDeck}
+            media={activeDeckMedia}
+            revealed={revealed}
+            getMediaUrl={(item) => ankiImportService.getMediaUrl(item)}
+          /> : <div className="tw-review-card-content"><span className="tw-review-card-label">{revealed ? "ANSWER" : "QUESTION"}</span><h2>{revealed ? activeCard.answer : activeCard.prompt}</h2></div>}
           {activeCard.sourcePath && <button type="button" className="tw-review-source-link" onClick={() => onOpenNote(activeCard.sourcePath!)}>↗ Open linked note</button>}
           {!revealed ? <button type="button" className="tw-review-reveal" onClick={() => setRevealed(true)}>Reveal answer <span>↵</span></button> : <div className="tw-review-rating">
             <div className="tw-review-rating-caption">HOW WELL DID YOU REMEMBER?</div>
@@ -237,12 +328,21 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
       </section>}
 
       {tab === "library" && <section className="tw-review-library">
-        <div className="tw-review-section-heading"><div><span>YOUR KNOWLEDGE BASE</span><h2>Card library</h2></div><button type="button" className="tw-secondary-button" onClick={beginCreate}>＋ Add card</button></div>
+        <div className="tw-review-section-heading"><div><span>YOUR KNOWLEDGE BASE</span><h2>Card library</h2></div><div className="tw-review-library-tools"><button type="button" className="tw-secondary-button" onClick={() => importInputRef.current?.click()}>↥ Import .apkg</button><button type="button" className="tw-secondary-button" onClick={beginCreate}>＋ Add card</button></div></div>
+        {decks.length > 0 && <section className="tw-review-deck-library">
+          <div className="tw-review-deck-heading"><span>IMPORTED ANKI DECKS</span><b>{decks.length} decks</b></div>
+          {decks.map((deck) => <article className="tw-review-deck-row" key={deck.id}>
+            <div className="tw-review-deck-mark">A</div>
+            <div className="tw-review-deck-main"><strong>{deck.name}</strong><small>{deck.cardCount} cards · {deck.noteCount} notes · {deck.mediaCount} media files</small></div>
+            <span className="tw-review-deck-format">APKG v{deck.packageFormat}</span>
+            <button type="button" className="tw-review-deck-remove" onClick={() => { void deleteAnkiDeck(deck); }}>Remove</button>
+          </article>)}
+        </section>}
         {cards.length ? <div className="tw-review-card-list">{cards.map((card) => {
           const linkedNote = notes.find((note) => note.filePath === card.sourcePath);
           const linkedProject = projects.find((project) => project.id === card.projectId);
           return <article className="tw-review-library-card" key={card.id}>
-            <div className="tw-review-library-main"><span className={`tw-review-state state-${card.state}`}>{stateLabel(card.state)}</span><h3>{card.title}</h3><p>{card.prompt}</p><div className="tw-review-tags">{card.tags.map((tag) => <span key={tag}>{tag}</span>)}{linkedProject && <span className="is-project">{linkedProject.name}</span>}</div></div>
+            <div className="tw-review-library-main"><span className={`tw-review-state state-${card.state}`}>{stateLabel(card.state)}</span><h3>{card.title}</h3><p>{card.prompt}</p><div className="tw-review-tags">{card.tags.map((tag) => <span key={tag}>{tag}</span>)}{linkedProject && <span className="is-project">{linkedProject.name}</span>}{card.anki && <span className="is-anki">Anki · {card.anki.sourceDeckName}</span>}</div></div>
             <div className="tw-review-library-meta"><span>{card.state === "new" ? "Not reviewed" : card.state === "suspended" ? "Paused" : `Next · ${new Date(card.dueAt).toLocaleDateString()}`}</span><span>{card.repetitions} repetitions</span>{linkedNote && <button type="button" onClick={() => onOpenNote(linkedNote.filePath)}>↗ {linkedNote.title}</button>}</div>
             <div className="tw-review-library-actions"><button type="button" onClick={() => beginEdit(card)}>Edit</button><button type="button" onClick={() => { void toggleSuspended(card); }}>{card.state === "suspended" ? "Resume" : "Suspend"}</button><button type="button" className="is-danger" onClick={() => { void deleteCard(card); }}>Delete</button></div>
           </article>;
@@ -259,4 +359,12 @@ export function ReviewView({ service, notes, projects, onOpenNote }: Props) {
       </section>}
     </div>
   );
+}
+
+
+function formatReviewBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
