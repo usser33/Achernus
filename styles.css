@@ -12436,3 +12436,507 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-object-graph-analytics-history-row button { min-height:24px; padding:3px 6px; font-size:7px; }
 @media(max-width:900px) { .tw-object-graph-analytics-dashboard-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:620px) { .tw-object-graph-analytics-dashboard-header,.tw-object-graph-analytics-dashboard-card-header { align-items:flex-start; flex-direction:column; } .tw-object-graph-analytics-dashboard-actions { flex-wrap:wrap; } .tw-object-graph-analytics-compare-controls,.tw-object-graph-analytics-distribution-changes { grid-template-columns:1fr; } .tw-object-graph-analytics-comparison-row { grid-template-columns:minmax(95px,1.2fr) repeat(3,minmax(48px,.7fr)); gap:4px; } .tw-object-graph-analytics-history-row { align-items:flex-start; flex-direction:column; } }
+
+/* ===== src/styles/theme-module-overrides.css ===== */
+/* ==========================================================================
+   ACHERNUS 2.0 — THEME CONSISTENCY FOR NEW WORKSPACE MODULES
+   Shared component surfaces inherit the active workspace skin. Browser web
+   content remains independent; only Achernus-owned browser chrome is themed.
+   Emerald Citadel intentionally uses a restrained dark-green treatment here.
+   ========================================================================== */
+
+.tw-root .tw-habits-page,
+.tw-root .tw-daily-timeline,
+.tw-root .tw-object-graph,
+.tw-root .tw-studio-page,
+.tw-root .tw-browser-shell {
+  color: var(--tw-text);
+}
+
+/* Habits — all views, cards, editor and analytics. */
+.tw-root :is(
+  .tw-habits-tabs,
+  .tw-habits-kpi,
+  .tw-habits-today-row,
+  .tw-habits-weekly-panel,
+  .tw-habits-rhythm-panel,
+  .tw-habits-mini-card,
+  .tw-habits-library-card,
+  .tw-habits-editor,
+  .tw-habits-editor-section,
+  .tw-habits-insights-panel,
+  .tw-habits-donut-card,
+  .tw-habits-heatmap-panel,
+  .tw-habits-overview-chart-panel,
+  .tw-habits-category-panel,
+  .tw-habits-overview-insight-strip,
+  .tw-habits-history-calendar,
+  .tw-habits-history-feed,
+  .tw-habits-history-summary
+) {
+  border-color: var(--tw-border);
+}
+.tw-root :is(
+  .tw-habits-kpi,
+  .tw-habits-weekly-panel,
+  .tw-habits-rhythm-panel,
+  .tw-habits-mini-card,
+  .tw-habits-library-card,
+  .tw-habits-editor,
+  .tw-habits-editor-section,
+  .tw-habits-insights-panel,
+  .tw-habits-donut-card,
+  .tw-habits-heatmap-panel,
+  .tw-habits-overview-chart-panel,
+  .tw-habits-category-panel,
+  .tw-habits-history-calendar,
+  .tw-habits-history-feed,
+  .tw-habits-history-summary
+) {
+  color: var(--tw-text);
+  background: var(--tw-surface);
+  box-shadow: none;
+}
+.tw-root .tw-habits-tabs { background: var(--tw-surface-deep); }
+.tw-root .tw-habits-today-row { background: color-mix(in srgb, var(--tw-surface) 96%, var(--tw-text) 4%); }
+.tw-root .tw-habits-today-row:hover { background: var(--tw-surface-hover); }
+.tw-root .tw-habits-kpi strong,
+.tw-root .tw-habits-card-title,
+.tw-root .tw-habits-insights-grid strong,
+.tw-root .tw-habits-donut-copy strong { color: var(--tw-text); }
+.tw-root .tw-habits-filter-search,
+.tw-root .tw-habits-editor :is(input, select, textarea),
+.tw-root .tw-habits-library-toolbar :is(input, select),
+.tw-root .tw-habits-insights-toolbar :is(input, select),
+.tw-root .tw-habits-log-control input {
+  color: var(--tw-text);
+  background: var(--tw-surface-deep);
+  border-color: var(--tw-border-strong);
+}
+.tw-root .tw-habits-editor :is(label, small),
+.tw-root .tw-habits-card-meta,
+.tw-root .tw-habits-card-schedule,
+.tw-root .tw-habits-weekly-copy small,
+.tw-root .tw-habits-insights-footnote { color: var(--tw-text-muted); }
+.tw-root .tw-habits-tabs button.is-active,
+.tw-root .tw-habits-layout-toggle button.is-active,
+.tw-root .tw-habits-period-picks button.is-active {
+  color: var(--tw-accent-light);
+  background: var(--tw-accent-soft);
+  border-color: var(--tw-accent-border);
+}
+.tw-root .tw-habits-progress-track,
+.tw-root .tw-habits-weekday-track,
+.tw-root .tw-habits-cadence-track,
+.tw-root .tw-habits-weekly-bar-track { background: var(--tw-surface-hover); }
+
+/* Daily Timeline — preserve its day/night metaphor while deriving all shared
+   surfaces and typography from the active Achernus theme. */
+.tw-root .tw-daily-timeline {
+  --tw-daily-night: color-mix(in srgb, var(--tw-bg) 76%, #29234c 24%);
+  --tw-daily-night-hi: color-mix(in srgb, var(--tw-surface-raised) 70%, #8175cf 30%);
+  --tw-daily-day: var(--tw-surface);
+  --tw-daily-border: var(--tw-border);
+  --tw-daily-text: var(--tw-text);
+  --tw-daily-muted: var(--tw-text-muted);
+  --tw-daily-accent: var(--tw-accent-light);
+}
+.tw-root .tw-daily-viewport,
+.tw-root .tw-daily-zoom,
+.tw-root .tw-daily-toolbar-right select,
+.tw-root .tw-daily-button,
+.tw-root .tw-daily-icon-button,
+.tw-root .tw-daily-curtain-actions button,
+.tw-root .tw-daily-quick-popover,
+.tw-root .tw-daily-create-dialog {
+  border-color: var(--tw-border);
+}
+.tw-root .tw-daily-viewport,
+.tw-root .tw-daily-quick-popover,
+.tw-root .tw-daily-create-dialog { background-color: var(--tw-surface); }
+.tw-root .tw-daily-toolbar :is(button, select),
+.tw-root .tw-daily-zoom,
+.tw-root .tw-daily-zoom button {
+  color: var(--tw-text);
+  background-color: var(--tw-surface-raised);
+}
+.tw-root .tw-daily-heading-row :is(h2, p),
+.tw-root .tw-daily-eyebrow,
+.tw-root .tw-daily-time-axis,
+.tw-root .tw-daily-all-day-heading,
+.tw-root .tw-daily-timed-heading,
+.tw-root .tw-daily-footer-scale { color: var(--tw-daily-text); }
+.tw-root .tw-daily-segment.is-day { background: var(--tw-daily-day); }
+.tw-root .tw-daily-segment.is-night {
+  background:
+    radial-gradient(ellipse at 50% 8%, color-mix(in srgb, var(--tw-daily-night-hi) 58%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--tw-daily-night-hi), var(--tw-daily-night) 68%, var(--tw-bg));
+}
+.tw-root .tw-daily-segment.is-night.is-collapsed {
+  background: linear-gradient(180deg, var(--tw-daily-night-hi), var(--tw-daily-night));
+}
+.tw-root .tw-daily-expanded-heading,
+.tw-root .tw-daily-segment-heading.is-collapsed button,
+.tw-root .tw-daily-moon { color: var(--tw-text); }
+.tw-root .tw-daily-expanded-heading button,
+.tw-root .tw-daily-segment-heading.is-collapsed button:hover {
+  color: var(--tw-text);
+  border-color: var(--tw-border);
+  background: color-mix(in srgb, var(--tw-surface-raised) 75%, transparent);
+}
+.tw-root .tw-daily-time-axis,
+.tw-root .tw-daily-all-day-track,
+.tw-root .tw-daily-hour-grid i,
+.tw-root .tw-daily-hour-tick { border-color: var(--tw-border); }
+.tw-root .tw-daily-button.is-primary,
+.tw-root .tw-daily-new-block {
+  color: var(--tw-accent-contrast);
+  background: var(--tw-accent);
+  border-color: var(--tw-accent-border);
+}
+.tw-root .tw-daily-event,
+.tw-root .tw-daily-all-day-event {
+  color: var(--tw-text);
+}
+
+/* Qubit Graph — replace undefined legacy theme variables with the canonical
+   workspace tokens and keep all controls, cards and analysis panels consistent. */
+.tw-root .tw-object-graph {
+  color: var(--tw-text);
+  --tw-object-graph-panel: var(--tw-surface);
+}
+.tw-root .tw-object-graph :is(
+  .tw-object-graph-setup-grid > div,
+  .tw-object-graph-workspace,
+  .tw-object-graph-inspector,
+  .tw-object-graph-metrics > div,
+  .tw-object-graph-vault-note,
+  .tw-object-graph-vault-panel,
+  .tw-object-graph-folder-picker,
+  .tw-object-graph-relationship-filters,
+  .tw-object-graph-neighborhood,
+  .tw-object-graph-pathfinding,
+  .tw-object-graph-intelligence-card,
+  .tw-object-graph-impact-card,
+  .tw-object-graph-scenario-side,
+  .tw-object-graph-visual-card,
+  .tw-object-graph-statistics-card,
+  .tw-object-graph-analytics-dashboard-card
+) {
+  color: var(--tw-text);
+  background-color: var(--tw-surface);
+  border-color: var(--tw-border);
+}
+.tw-root .tw-object-graph :is(
+  .tw-object-graph-setup-grid span,
+  .tw-object-graph-inspector-title,
+  .tw-object-graph-inspector-row span,
+  .tw-object-graph-inspector-empty,
+  .tw-object-graph-filter,
+  .tw-object-graph-metrics span,
+  .tw-object-graph-footnote,
+  .tw-object-graph-footer
+) { color: var(--tw-text-muted); }
+.tw-root .tw-object-graph :is(
+  .tw-object-graph-primary,
+  .tw-object-graph-layer-pill,
+  .tw-object-graph-type,
+  .tw-object-graph-neighborhood-button,
+  .tw-object-graph-relationship-reset
+) {
+  color: var(--tw-accent-contrast);
+  background: var(--tw-accent);
+  border-color: var(--tw-accent-border);
+}
+.tw-root .tw-object-graph :is(
+  .tw-object-graph-search,
+  .tw-object-graph-filter select,
+  .tw-object-graph-vault-configuration :is(input, select),
+  .tw-object-graph-folder-option,
+  .tw-object-graph-relationship-filter-grid :is(input, select),
+  .tw-object-graph-pathfinding-controls :is(input, select)
+) {
+  color: var(--tw-text);
+  background: var(--tw-surface-deep);
+  border-color: var(--tw-border-strong);
+}
+.tw-root .tw-object-graph :is(
+  .tw-object-graph-viewport-controls,
+  .tw-object-graph-layout-switch,
+  .tw-object-graph-relationship-filter-header
+) {
+  color: var(--tw-text);
+  background: var(--tw-surface-raised);
+  border-color: var(--tw-border);
+}
+.tw-root .tw-object-graph :is(
+  .tw-object-graph-viewport-button,
+  .tw-object-graph-viewport-text-button,
+  .tw-object-graph-layout-option
+) { color: var(--tw-text); }
+.tw-root .tw-object-graph .tw-object-graph-node-selection { stroke: var(--tw-accent-light); }
+.tw-root .tw-object-graph .tw-object-graph-edge { stroke: color-mix(in srgb, var(--tw-text-muted) 42%, transparent); }
+.tw-root .tw-object-graph .tw-object-graph-grid-dot { fill: var(--tw-text-muted); }
+.tw-root .tw-object-graph :is(.tw-object-graph-toggle input, .tw-object-graph-limit input) { accent-color: var(--tw-accent); }
+
+/* Workspace Studio — theme the editor and Achernus Browser chrome, not the
+   rendered website inside its web frame. */
+.tw-root .tw-studio-page :is(
+  .tw-studio-toolbar,
+  .tw-studio-inline-form,
+  .tw-studio-confirm,
+  .tw-studio-catalog-item,
+  .tw-studio-widget,
+  .tw-studio-mini-stats > div,
+  .tw-studio-time-summary > div,
+  .tw-studio-empty,
+  .tw-studio-widget-empty
+) {
+  color: var(--tw-text);
+  background: var(--tw-surface);
+  border-color: var(--tw-border);
+}
+.tw-root .tw-studio-page :is(
+  .tw-studio-widget-title h2,
+  .tw-studio-task-list strong,
+  .tw-studio-mini-stats strong,
+  .tw-studio-empty h2
+) { color: var(--tw-text); }
+.tw-root .tw-studio-page :is(
+  .tw-studio-widget-title input,
+  .tw-studio-limit-select,
+  .tw-studio-dashboard-select :is(input, select),
+  .tw-studio-inline-form :is(input, select),
+  .tw-browser-create-form :is(input, textarea),
+  .tw-browser-address input
+) {
+  color: var(--tw-text);
+  background: var(--tw-surface-deep);
+  border-color: var(--tw-border-strong);
+}
+.tw-root .tw-browser-shell {
+  color: var(--tw-text);
+  background: var(--tw-surface-deep);
+}
+.tw-root .tw-browser-rail,
+.tw-root .tw-browser-main,
+.tw-root .tw-browser-toolbar,
+.tw-root .tw-browser-settings-shell,
+.tw-root .tw-browser-settings-sidebar,
+.tw-root .tw-browser-settings-content,
+.tw-root .tw-browser-menu-panel,
+.tw-root .tw-browser-tab-menu {
+  color: var(--tw-text);
+  background: var(--tw-surface);
+  border-color: var(--tw-border);
+}
+.tw-root .tw-browser-tabs,
+.tw-root .tw-browser-page-library,
+.tw-root .tw-browser-settings-card,
+.tw-root .tw-browser-plugin-card,
+.tw-root .tw-browser-history-entry,
+.tw-root .tw-browser-search-result {
+  color: var(--tw-text);
+  background: var(--tw-surface-raised);
+  border-color: var(--tw-border);
+}
+.tw-root .tw-browser-tab-open,
+.tw-root .tw-browser-library-open,
+.tw-root .tw-browser-new-tab,
+.tw-root .tw-browser-settings-nav button,
+.tw-root .tw-browser-toolbar button,
+.tw-root .tw-browser-tab-menu > button {
+  color: var(--tw-text-muted);
+}
+.tw-root .tw-browser-tab.is-active,
+.tw-root .tw-browser-tab.is-active .tw-browser-tab-open {
+  color: var(--tw-text);
+  background: var(--tw-accent-soft);
+}
+.tw-root .tw-browser-tab.is-active { box-shadow: inset 2px 0 0 var(--tw-accent-light); }
+.tw-root .tw-browser-tab-menu > button:hover,
+.tw-root .tw-browser-toolbar button:hover,
+.tw-root .tw-browser-settings-nav button:hover {
+  color: var(--tw-text);
+  background: var(--tw-surface-hover);
+}
+.tw-root .tw-browser-settings-content :is(input, select, textarea) {
+  color: var(--tw-text);
+  background: var(--tw-surface-deep);
+  border-color: var(--tw-border);
+}
+.tw-root .tw-browser-document-heading,
+.tw-root .tw-browser-block-grid,
+.tw-root .tw-browser-web-meta,
+.tw-root .tw-browser-history-toolbar {
+  border-color: var(--tw-border);
+}
+.tw-root .tw-community-feedback-popover {
+  color: var(--tw-text);
+  background: var(--tw-surface);
+  border-color: var(--tw-border);
+  box-shadow: var(--tw-shadow);
+}
+.tw-root .tw-community-feedback-field :is(input, textarea, select) {
+  color: var(--tw-text);
+  background: var(--tw-surface-deep);
+  border-color: var(--tw-border-strong);
+}
+.tw-root .tw-community-feedback-trigger,
+.tw-root .tw-community-feedback-send {
+  color: var(--tw-accent-contrast);
+  background: var(--tw-accent);
+  border-color: var(--tw-accent-border);
+}
+
+/* BLACK AMOLED — retain true-black surfaces and monochrome Achernus accents. */
+.tw-root[data-skin="black-amoled"] :is(
+  .tw-habits-kpi, .tw-habits-weekly-panel, .tw-habits-rhythm-panel,
+  .tw-habits-mini-card, .tw-habits-library-card, .tw-habits-editor,
+  .tw-habits-insights-panel, .tw-habits-donut-card, .tw-habits-heatmap-panel,
+  .tw-habits-overview-chart-panel, .tw-habits-category-panel,
+  .tw-habits-history-calendar, .tw-habits-history-feed, .tw-habits-history-summary,
+  .tw-daily-viewport, .tw-daily-quick-popover, .tw-daily-create-dialog,
+  .tw-object-graph-workspace, .tw-object-graph-inspector,
+  .tw-object-graph-setup-grid > div, .tw-object-graph-analytics-dashboard-card,
+  .tw-studio-widget, .tw-studio-toolbar, .tw-studio-catalog-item,
+  .tw-browser-rail, .tw-browser-main, .tw-browser-toolbar,
+  .tw-browser-settings-shell, .tw-browser-settings-sidebar,
+  .tw-browser-settings-content, .tw-browser-tab-menu,
+  .tw-community-feedback-popover
+) { background-color: #000 !important; border-color: var(--tw-border) !important; }
+.tw-root[data-skin="black-amoled"] .tw-daily-timeline {
+  --tw-daily-night: #000;
+  --tw-daily-night-hi: #080808;
+  --tw-daily-day: #050505;
+}
+.tw-root[data-skin="black-amoled"] .tw-object-graph-canvas {
+  background: radial-gradient(ellipse at center, rgba(220,224,231,.045), transparent 68%);
+}
+
+/* WHITE AMOLED — remove dark remnants from every new workspace module. */
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-habits-kpi, .tw-habits-weekly-panel, .tw-habits-rhythm-panel,
+  .tw-habits-mini-card, .tw-habits-library-card, .tw-habits-editor,
+  .tw-habits-insights-panel, .tw-habits-donut-card, .tw-habits-heatmap-panel,
+  .tw-habits-overview-chart-panel, .tw-habits-category-panel,
+  .tw-habits-history-calendar, .tw-habits-history-feed, .tw-habits-history-summary,
+  .tw-daily-viewport, .tw-daily-quick-popover, .tw-daily-create-dialog,
+  .tw-object-graph-workspace, .tw-object-graph-inspector,
+  .tw-object-graph-setup-grid > div, .tw-object-graph-analytics-dashboard-card,
+  .tw-studio-widget, .tw-studio-toolbar, .tw-studio-catalog-item,
+  .tw-browser-rail, .tw-browser-main, .tw-browser-toolbar,
+  .tw-browser-settings-shell, .tw-browser-settings-sidebar,
+  .tw-browser-settings-content, .tw-browser-tab-menu,
+  .tw-community-feedback-popover
+) {
+  color: #17191e !important;
+  background: #fff !important;
+  background-image: none !important;
+  border-color: rgba(24,26,31,.13) !important;
+  box-shadow: 0 3px 14px rgba(20,23,30,.035);
+}
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-habits-kpi strong, .tw-habits-card-title, .tw-habits-insights-grid strong,
+  .tw-studio-widget-title h2, .tw-studio-task-list strong, .tw-studio-mini-stats strong,
+  .tw-studio-empty h2, .tw-browser-tab-open, .tw-browser-library-open,
+  .tw-browser-settings-nav button, .tw-browser-toolbar button,
+  .tw-browser-tab-menu > button
+) { color: #202329 !important; }
+.tw-root[data-skin="white-amoled"] :is(
+  .tw-habits-filter-search, .tw-habits-editor :is(input,select,textarea),
+  .tw-habits-library-toolbar :is(input,select), .tw-habits-insights-toolbar :is(input,select),
+  .tw-daily-toolbar :is(button,select), .tw-daily-zoom, .tw-daily-zoom button,
+  .tw-object-graph-search, .tw-object-graph-filter select,
+  .tw-studio-page :is(input,select,textarea), .tw-browser-shell :is(input,select,textarea),
+  .tw-community-feedback-field :is(input,textarea,select)
+) {
+  color: #202329 !important;
+  background: #f7f7f8 !important;
+  border-color: rgba(24,26,31,.18) !important;
+}
+.tw-root[data-skin="white-amoled"] .tw-daily-timeline {
+  --tw-daily-night: #303139;
+  --tw-daily-night-hi: #4a4b57;
+  --tw-daily-day: #f5f5f6;
+  --tw-daily-text: #fff;
+  --tw-daily-muted: #646a74;
+  --tw-daily-accent: #373941;
+}
+.tw-root[data-skin="white-amoled"] .tw-object-graph-canvas {
+  background: radial-gradient(ellipse at center, rgba(41,44,50,.035), transparent 68%);
+}
+.tw-root[data-skin="white-amoled"] .tw-object-graph-edge { stroke: rgba(91,95,114,.3); }
+.tw-root[data-skin="white-amoled"] .tw-object-graph-node text { fill: #242630; stroke: rgba(255,255,255,.9); }
+.tw-root[data-skin="white-amoled"] .tw-object-graph-grid-dot { fill: #777d8b; }
+
+/* EMERALD CITADEL — these modules use dark green only, without bronze frames,
+   ornamental motifs or the Citadel's elaborate FUI treatment. */
+.tw-root[data-skin="emerald-citadel"] {
+  --tw-module-green-bg: #07130a;
+  --tw-module-green-surface: #0b1a0e;
+  --tw-module-green-raised: #102315;
+  --tw-module-green-hover: #172d1b;
+  --tw-module-green-border: rgba(111,166,105,.19);
+  --tw-module-green-text: #e1ebdf;
+  --tw-module-green-muted: #9eaf9d;
+}
+.tw-root[data-skin="emerald-citadel"] :is(
+  .tw-habits-tabs, .tw-habits-kpi, .tw-habits-today-row,
+  .tw-habits-weekly-panel, .tw-habits-rhythm-panel, .tw-habits-mini-card,
+  .tw-habits-library-card, .tw-habits-editor, .tw-habits-editor-section,
+  .tw-habits-insights-panel, .tw-habits-donut-card, .tw-habits-heatmap-panel,
+  .tw-habits-overview-chart-panel, .tw-habits-category-panel,
+  .tw-habits-history-calendar, .tw-habits-history-feed, .tw-habits-history-summary,
+  .tw-daily-viewport, .tw-daily-quick-popover, .tw-daily-create-dialog,
+  .tw-object-graph-workspace, .tw-object-graph-inspector,
+  .tw-object-graph-setup-grid > div, .tw-object-graph-analytics-dashboard-card,
+  .tw-studio-widget, .tw-studio-toolbar, .tw-studio-catalog-item,
+  .tw-browser-rail, .tw-browser-main, .tw-browser-toolbar,
+  .tw-browser-settings-shell, .tw-browser-settings-sidebar,
+  .tw-browser-settings-content, .tw-browser-tab-menu,
+  .tw-community-feedback-popover
+) {
+  color: var(--tw-module-green-text) !important;
+  background: var(--tw-module-green-surface) !important;
+  background-image: none !important;
+  border-color: var(--tw-module-green-border) !important;
+  box-shadow: none !important;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-daily-timeline {
+  --tw-daily-night: #030a05;
+  --tw-daily-night-hi: #0b1b0e;
+  --tw-daily-day: #0b1a0e;
+  --tw-daily-text: var(--tw-module-green-text);
+  --tw-daily-muted: var(--tw-module-green-muted);
+  --tw-daily-accent: #8bc58a;
+}
+.tw-root[data-skin="emerald-citadel"] :is(
+  .tw-habits-kpi strong, .tw-habits-card-title, .tw-habits-insights-grid strong,
+  .tw-studio-widget-title h2, .tw-studio-task-list strong, .tw-studio-mini-stats strong,
+  .tw-studio-empty h2, .tw-browser-tab-open, .tw-browser-library-open,
+  .tw-browser-settings-nav button, .tw-browser-toolbar button,
+  .tw-browser-tab-menu > button
+) { color: var(--tw-module-green-text) !important; }
+.tw-root[data-skin="emerald-citadel"] :is(
+  .tw-habits-filter-search, .tw-habits-editor :is(input,select,textarea),
+  .tw-habits-library-toolbar :is(input,select), .tw-habits-insights-toolbar :is(input,select),
+  .tw-daily-toolbar :is(button,select), .tw-daily-zoom, .tw-daily-zoom button,
+  .tw-object-graph-search, .tw-object-graph-filter select,
+  .tw-studio-page :is(input,select,textarea), .tw-browser-shell :is(input,select,textarea),
+  .tw-community-feedback-field :is(input,textarea,select)
+) {
+  color: var(--tw-module-green-text) !important;
+  background: var(--tw-module-green-bg) !important;
+  border-color: var(--tw-module-green-border) !important;
+}
+.tw-root[data-skin="emerald-citadel"] .tw-object-graph-canvas {
+  background: radial-gradient(ellipse at center, rgba(109,166,106,.055), transparent 68%);
+}
+.tw-root[data-skin="emerald-citadel"] .tw-object-graph-edge { stroke: rgba(158,190,155,.27); }
+.tw-root[data-skin="emerald-citadel"] .tw-object-graph-grid-dot { fill: #9eaf9d; }
+.tw-root[data-skin="emerald-citadel"] .tw-object-graph-primary {
+  color: #e1ebdf;
+  background: #17351d;
+  border-color: var(--tw-module-green-border);
+}
