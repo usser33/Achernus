@@ -1,4 +1,4 @@
-import type { ReviewCard, ReviewLog, ReviewRating, ReviewCardState } from "../../core/models/entities";
+import type { ReviewCard, ReviewLog, ReviewRating, ReviewCardState, ReviewConfidence } from "../../core/models/entities";
 import type { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
 import {
@@ -8,6 +8,7 @@ import {
   getMemoryStats,
   getSchedulingPreview,
   migrateLegacyReviewCard,
+  resolveConfidenceRating,
   scheduleReview
 } from "./spaced-repetition.mjs";
 
@@ -153,16 +154,19 @@ export class ReviewService {
     return getMemoryStats(card, now);
   }
 
-  async gradeCard(id: string, rating: ReviewRating, reviewedAt = Date.now()): Promise<ReviewCard> {
+  async gradeCard(id: string, rating: ReviewRating, reviewedAt = Date.now(), confidence: ReviewConfidence = "unsure"): Promise<ReviewCard> {
     const current = await this.requireCard(id);
     if (current.state === "suspended") throw new Error("Resume this card before reviewing it.");
     if (current.state !== "new" && current.dueAt > reviewedAt) throw new Error("This card is not due yet.");
-    const scheduled = scheduleReview(current, rating, reviewedAt);
+    const effectiveRating = resolveConfidenceRating(rating, confidence);
+    const scheduled = scheduleReview(current, effectiveRating, reviewedAt);
     const next = scheduled.card;
     const log: ReviewLog = {
       id: createId(),
       cardId: current.id,
-      rating,
+      rating: effectiveRating,
+      confidence,
+      selectedRating: rating,
       reviewedAt,
       previousState: current.state,
       nextState: next.state,
