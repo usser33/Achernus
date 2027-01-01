@@ -36,7 +36,7 @@ function scopedDeckCss(css: string, mediaByName: Map<string, string>): string {
 
 function sanitizeCardHtml(source: string, mediaByName: Map<string, string>): string {
   let html = String(source ?? "");
-  html = html.replace(/<(script|iframe|object|embed|form|base|meta|link|applet)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
+  html = html.replace(/<(script|style|iframe|object|embed|form|base|meta|link|applet)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
   html = html.replace(/<(script|iframe|object|embed|form|base|meta|link|applet)\b[^>]*\/?>/gi, "");
   html = html.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
   html = html.replace(/\s+(?:srcdoc|formaction)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
