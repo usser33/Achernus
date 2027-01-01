@@ -184,14 +184,18 @@ export function renderAnkiTemplate(template, options = {}) {
   html = html.replace(/\{\{Tags\}\}/gi, escapeAnkiHtml(context.tags));
   html = html.replace(/\{\{Card\}\}/gi, escapeAnkiHtml(context.cardName));
   html = html.replace(/\{\{FrontSide\}\}/gi, context.frontSide);
-  html = renderTtsBlocks(html);
-  html = html.replace(/\{\{tts(?:-voices)?\s+([^:}]+):([^}]+)\}\}/gi, (_all, language, field) => {
-    if (String(language).trim().toLowerCase() === "voices") return "";
-    const lang = String(language).trim().split(/\s+/)[0];
-    const mode = /\bcloze-only\b/i.test(language) ? "cloze-only" : "";
-    return makeTtsButton(context.fields[String(field).trim()] ?? "", lang, mode);
+  html = html.replace(/\{\{tts-voices:\s*\}\}/gi,
+    '<span class="anki-tts-voices" data-anki-tts-voices-list="true">Available voices will appear here.</span>');
+  html = html.replace(/\{\{tts\s+([^:}]+):([^}]+)\}\}/gi, (_all, settings, field) => {
+    const parts = String(settings).trim().split(/\s+/);
+    const language = parts.shift() ?? "";
+    const voices = parts.find((part) => /^voices=/i.test(part))?.slice(7) ?? "";
+    const speed = parts.find((part) => /^speed=/i.test(part))?.slice(6) ?? "1";
+    const mode = /\bcloze-only\b/i.test(settings) ? "cloze-only" : "";
+    return makeTtsButton(context.fields[String(field).trim()] ?? "", language, mode, voices, Number(speed));
   });
   html = html.replace(/\{\{([^{}]+)\}\}/g, (_all, token) => fieldToken(token, context));
+  html = renderTtsBlocks(html);
   return renderSoundTags(html);
 }
 
