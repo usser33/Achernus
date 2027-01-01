@@ -1,6 +1,6 @@
 # Qubit Graph — Graph Statistics
 
-Graph Statistics provides a descriptive profile of the currently filtered candidate graph and its currently selected relationship category, origin and exact-type filters.
+Graph Statistics provides a descriptive profile of the currently filtered graph projection and its currently filtered candidate objects and its currently selected relationship category, origin and exact-type filters.
 
 ## Global metrics
 - Objects and stored relationship records.
