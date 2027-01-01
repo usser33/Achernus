@@ -85,5 +85,5 @@ test("Qubit Graph exposes dependency impact and separates contextual relationshi
   assert.match(view, /Indirect dependents/);
   assert.match(view, /Related context/);
   assert.match(css, /\.tw-object-graph-impact/);
-  assert.match(docs, /never counted as propagated impact/i);
+  assert.match(docs, /not counted as impacted/i);
 });
