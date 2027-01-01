@@ -59,7 +59,9 @@ test('toolbar and popovers have compact responsive layouts', () => {
 });
 
 
+
+
 test('community feedback is available from the upper-right toolbar', () => {
-  assert.match(app, /import \\{ CommunityFeedback \\} from "\\.\\/CommunityFeedback"/);
-  assert.match(app, /<CommunityFeedback \\/>/);
+  assert.match(app, /import \{ CommunityFeedback \} from "\.\/CommunityFeedback"/);
+  assert.match(app, /<CommunityFeedback \/>/);
 });
