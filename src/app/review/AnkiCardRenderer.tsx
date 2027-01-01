@@ -40,8 +40,14 @@ function sanitizeCardHtml(source: string, mediaByName: Map<string, string>): str
   html = html.replace(/<(script|iframe|object|embed|form|base|meta|link|applet)\b[^>]*\/?>/gi, "");
   html = html.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
   html = html.replace(/\s+(?:srcdoc|formaction)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-  html = html.replace(/\s+style\s*=\s*(["'])([\s\S]*?)\1/gi, (_all, quote, value) => {
-    const safe = String(value).replace(/expression\s*\([^)]*\)|javascript\s*:/gi, "");
+  html = html.replace(/\\s+style\\s*=\\s*(["'])([\\s\\S]*?)\\1/gi, (_all, quote, value) => {
+    const safe = String(value)
+      .replace(/expression\\s*\\([^)]*\\)|javascript\\s*:/gi, "")
+      .replace(/url\\(\\s*["']?([^)"']+)["']?\\s*\\)/gi, (_url, raw) => {
+        const filename = String(raw).trim().split(/[\\\\/]/).pop() ?? "";
+        const local = mediaByName.get(filename.toLowerCase());
+        return local ? 'url("' + escapeAttribute(local) + '")' : "none";
+      });
     return " style=" + quote + safe + quote;
   });
   html = html.replace(/\s+(src|poster|data-anki-media)\s*=\s*(["'])(.*?)\2/gi, (all, attribute: string, quote: string, raw: string) => {
