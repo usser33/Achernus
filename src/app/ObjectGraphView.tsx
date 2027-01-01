@@ -6,6 +6,7 @@ import type { ObjectGraphNode, ObjectGraphNodeType, ObjectGraphSnapshot } from "
 import { mergeObjectGraphSnapshots } from "../domain/object-graph/vault-graph.mjs";
 import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
 import { findObjectGraphRelationshipPath } from "../domain/object-graph/object-graph-pathfinding.mjs";
+import { analyzeObjectGraphIntelligence } from "../domain/object-graph/object-graph-intelligence.mjs";
 import { filterObjectGraphEdges, getObjectGraphNeighborhood, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel, OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH } from "../domain/object-graph/object-graph-relationships.mjs";
 import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
 import type { ObjectGraphViewport } from "../domain/object-graph/object-graph-viewport.mjs";
@@ -220,6 +221,13 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   );
   const visibleLabelNodeIds = useMemo(() => getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId), [visibleNodes, selectedNodeId]);
   const selectedNode = combinedSnapshot?.nodes.find((node) => node.id === selectedNodeId) ?? null;
+  const graphIntelligence = useMemo(
+    () => analyzeObjectGraphIntelligence(
+      candidateVisibleNodes,
+      relationshipEdges.filter((edge) => candidateVisibleNodeIds.has(edge.source) && candidateVisibleNodeIds.has(edge.target))
+    ),
+    [candidateVisibleNodes, candidateVisibleNodeIds, relationshipEdges]
+  );
   const pathStart = pathStartId || selectedNodeId || candidateVisibleNodes[0]?.id || "";
   const pathEnd = pathEndId || candidateVisibleNodes.find((node) => node.id !== pathStart)?.id || pathStart;
   const relationshipPath = useMemo(
@@ -653,6 +661,64 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
         </div>
       </section>
 
+
+
+      <section className="tw-object-graph-intelligence" aria-label="Graph Intelligence">
+        <div className="tw-object-graph-intelligence-header">
+          <div><span>STRUCTURAL ANALYSIS / CURRENT FILTERED GRAPH</span><strong>Graph Intelligence</strong></div>
+          <span className="tw-object-graph-intelligence-scope">Read-only analysis · {graphIntelligence.nodeCount.toLocaleString()} objects</span>
+        </div>
+        <div className="tw-object-graph-intelligence-metrics">
+          <div className="tw-object-graph-intelligence-metric"><span>CONNECTED OBJECTS</span><strong>{graphIntelligence.connectedNodeCount.toLocaleString()}</strong></div>
+          <div className="tw-object-graph-intelligence-metric"><span>STRUCTURAL GROUPS</span><strong>{graphIntelligence.componentCount.toLocaleString()}</strong></div>
+          <div className="tw-object-graph-intelligence-metric"><span>ISOLATED</span><strong>{graphIntelligence.isolatedCount.toLocaleString()}</strong></div>
+          <div className="tw-object-graph-intelligence-metric"><span>CRITICAL CONNECTORS</span><strong>{graphIntelligence.articulationCount.toLocaleString()}</strong></div>
+          <div className="tw-object-graph-intelligence-metric"><span>NETWORK DENSITY</span><strong>{(graphIntelligence.density * 100).toFixed(1)}%</strong></div>
+        </div>
+        <div className="tw-object-graph-intelligence-grid">
+          <div className="tw-object-graph-intelligence-card">
+            <strong>Connection hubs</strong>
+            <div className="tw-object-graph-intelligence-list">
+              {graphIntelligence.hubs.length ? graphIntelligence.hubs.map((metric) => (
+                <button key={metric.node.id} type="button" className="tw-object-graph-intelligence-item" onClick={() => setSelectedNodeId(metric.node.id)} title="Select object in the graph inspector">
+                  <span>{metric.node.title}</span><small>{metric.degree} links</small>
+                </button>
+              )) : <span className="tw-object-graph-intelligence-empty">No connected objects.</span>}
+            </div>
+          </div>
+          <div className="tw-object-graph-intelligence-card">
+            <strong>Critical connectors</strong>
+            <div className="tw-object-graph-intelligence-list">
+              {graphIntelligence.articulationPoints.length ? graphIntelligence.articulationPoints.slice(0, 5).map((metric) => (
+                <button key={metric.node.id} type="button" className="tw-object-graph-intelligence-item" onClick={() => setSelectedNodeId(metric.node.id)} title="Select structural connector">
+                  <span>{metric.node.title}</span><small>bridge · {metric.degree}</small>
+                </button>
+              )) : <span className="tw-object-graph-intelligence-empty">No articulation points detected.</span>}
+            </div>
+          </div>
+          <div className="tw-object-graph-intelligence-card">
+            <strong>Isolated objects</strong>
+            <div className="tw-object-graph-intelligence-list">
+              {graphIntelligence.isolatedNodes.length ? graphIntelligence.isolatedNodes.slice(0, 5).map((metric) => (
+                <button key={metric.node.id} type="button" className="tw-object-graph-intelligence-item" onClick={() => setSelectedNodeId(metric.node.id)} title="Select isolated object">
+                  <span>{metric.node.title}</span><small>0 links</small>
+                </button>
+              )) : <span className="tw-object-graph-intelligence-empty">No isolated objects.</span>}
+            </div>
+            {graphIntelligence.isolatedCount > 5 && <span className="tw-object-graph-intelligence-empty">And {graphIntelligence.isolatedCount - 5} more.</span>}
+          </div>
+          <div className="tw-object-graph-intelligence-card">
+            <strong>Structural groups</strong>
+            <div className="tw-object-graph-intelligence-groups">
+              {graphIntelligence.components.slice(0, 5).map((component, index) => (
+                <div key={component.id} className="tw-object-graph-intelligence-group"><span>Group {index + 1}</span><strong>{component.size} objects</strong></div>
+              ))}
+              {!graphIntelligence.components.length && <span className="tw-object-graph-intelligence-empty">No objects in this projection.</span>}
+              {graphIntelligence.componentCount > 5 && <span className="tw-object-graph-intelligence-empty">And {graphIntelligence.componentCount - 5} more groups.</span>}
+            </div>
+          </div>
+        </div>
+      </section>
 
       <section className="tw-object-graph-pathfinding" aria-label="Relationship pathfinding">
         <div className="tw-object-graph-pathfinding-header">
