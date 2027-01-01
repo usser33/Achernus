@@ -14,6 +14,8 @@ export type WorkspaceEvent =
   | { type: "global-goals.deleted"; goalId: string }
   | { type: "habits.changed"; habitId: string }
   | { type: "habits.deleted"; habitId: string }
+  | { type: "reviews.changed"; cardId: string }
+  | { type: "reviews.deleted"; cardId: string }
   | { type: "habits.entries.changed"; habitId: string; entryId: string }
   | { type: "workspace.restored" }
   | { type: "workspace.metadata.changed" };
