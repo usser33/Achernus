@@ -5,6 +5,8 @@ import type {
   HabitScheduleRevision,
   HabitEntry,
   HabitException,
+  ReviewCard,
+  ReviewLog,
   CrmActivity,
   CrmCompany,
   CrmContact,
@@ -53,6 +55,12 @@ export interface PersistenceAdapter {
   listCrmActivities(): Promise<CrmActivity[]>;
   saveCrmActivity(activity: CrmActivity): Promise<void>;
   deleteCrmActivity(id: string): Promise<void>;
+  listReviewCards(): Promise<ReviewCard[]>;
+  getReviewCard(id: string): Promise<ReviewCard | undefined>;
+  saveReviewCard(card: ReviewCard): Promise<void>;
+  recordReview(card: ReviewCard, log: ReviewLog): Promise<void>;
+  deleteReviewCard(id: string): Promise<void>;
+  listReviewLogs(limit?: number): Promise<ReviewLog[]>;
   listHabits(): Promise<Habit[]>;
   getHabit(id: string): Promise<Habit | undefined>;
   saveHabit(habit: Habit): Promise<void>;
