@@ -396,7 +396,7 @@ export class WorkspaceDatabase extends Dexie {
       habitExceptions: "id, habitId, startDate, endDate, [habitId+startDate]",
       reviewCards: "id, state, dueAt, sourcePath, projectId, createdAt, updatedAt",
       reviewLogs: "id, cardId, reviewedAt, rating"
-    }
+    });
 
     // v11 adds source-preserving Anki deck imports and their local media index.
     this.version(11).stores({tasks: "id, &issueKey, status, priority, projectId, parentId, dueAt, startAt, createdAt, updatedAt, archivedAt, [status+dueAt], [parentId+order]",
@@ -436,10 +436,9 @@ export class WorkspaceDatabase extends Dexie {
       habitEntries: "id, habitId, localDate, trackingRevisionId, recordedAt, [habitId+localDate]",
       habitExceptions: "id, habitId, startDate, endDate, [habitId+startDate]",
       reviewCards: "id, state, dueAt, sourcePath, projectId, sourceKey, sourceDeckId, createdAt, updatedAt",
-      reviewLogs: "id, cardId, reviewedAt, rating"
-    ,
+      reviewLogs: "id, cardId, reviewedAt, rating",
       reviewDecks: "id, name, sourceFingerprint, importedAt, updatedAt",
       reviewMediaFiles: "id, deckId, originalName, vaultPath, mimeType"
-    }););
+    });
   }
 }
