@@ -10,6 +10,8 @@ import { analyzeObjectGraphIntelligence } from "../domain/object-graph/object-gr
 import { analyzeObjectGraphImpact } from "../domain/object-graph/object-graph-impact.mjs";
 import { simulateObjectGraphScenario } from "../domain/object-graph/object-graph-scenario.mjs";
 import { analyzeObjectGraphStatistics } from "../domain/object-graph/object-graph-statistics.mjs";
+import { appendObjectGraphAnalyticsSnapshot, buildObjectGraphAnalyticsTrend, compareObjectGraphAnalyticsSnapshots, createObjectGraphAnalyticsSnapshot, normalizeObjectGraphAnalyticsHistory, removeObjectGraphAnalyticsSnapshot } from "../domain/object-graph/object-graph-history.mjs";
+import type { ObjectGraphAnalyticsHistory, ObjectGraphAnalyticsMetric } from "../domain/object-graph/object-graph-history.mjs";
 import { buildObjectGraphDependencyFlow, buildObjectGraphStructuralHeatmap, rankObjectGraphCentrality } from "../domain/object-graph/object-graph-visual-analytics.mjs";
 import { filterObjectGraphEdges, getObjectGraphNeighborhood, getObjectGraphRelationshipCategoryLabel, getObjectGraphRelationshipFilterOptions, getObjectGraphRelationshipLabel, getObjectGraphRelationshipOriginLabel, OBJECT_GRAPH_MAX_NEIGHBORHOOD_DEPTH } from "../domain/object-graph/object-graph-relationships.mjs";
 import { centerGraphViewport, fitGraphViewport, panGraphViewport, zoomGraphViewportAtPoint } from "../domain/object-graph/object-graph-viewport.mjs";
@@ -21,6 +23,8 @@ interface Props {
   settings: ObjectGraphSettings;
   onChangeSettings: (settings: ObjectGraphSettings) => Promise<void>;
   onOpenNode: (node: ObjectGraphNode) => void;
+  graphAnalyticsHistory: ObjectGraphAnalyticsHistory;
+  onSaveGraphAnalyticsHistory: (history: ObjectGraphAnalyticsHistory) => Promise<void>;
 }
 
 const GRAPH_FILTERS: Array<{ value: ObjectGraphNodeType | "all"; label: string }> = [
@@ -57,7 +61,7 @@ function canvasViewBoxPoint(svg: SVGSVGElement, clientX: number, clientY: number
   }
 }
 
-export function ObjectGraphView({ service, vaultService, settings, onChangeSettings, onOpenNode }: Props) {
+export function ObjectGraphView({ service, vaultService, settings, onChangeSettings, onOpenNode, graphAnalyticsHistory, onSaveGraphAnalyticsHistory }: Props) {
   const [nativeSnapshot, setNativeSnapshot] = useState<ObjectGraphSnapshot | null>(null);
   const [vaultSnapshot, setVaultSnapshot] = useState<ObjectGraphSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
@@ -92,6 +96,12 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const [visualFlowDepth, setVisualFlowDepth] = useState(4);
   const [visualFlowRequested, setVisualFlowRequested] = useState(false);
   const [centralitySort, setCentralitySort] = useState<"degree" | "inDegree" | "outDegree" | "componentSize" | "degreeCentrality" | "relationshipCount">("degree");
+  const [analyticsHistory, setAnalyticsHistory] = useState<ObjectGraphAnalyticsHistory>(() => normalizeObjectGraphAnalyticsHistory(graphAnalyticsHistory));
+  const [historySaving, setHistorySaving] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyMetric, setHistoryMetric] = useState<ObjectGraphAnalyticsMetric>("objectCount");
+  const [historyOlderId, setHistoryOlderId] = useState<string>("");
+  const [historyNewerId, setHistoryNewerId] = useState<string>("");
   const [reloadToken, setReloadToken] = useState(0);
   const [folderChoices, setFolderChoices] = useState<string[]>([]);
   const [folderLoading, setFolderLoading] = useState(false);
@@ -108,6 +118,10 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     startViewport: ObjectGraphViewport;
   } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setAnalyticsHistory(normalizeObjectGraphAnalyticsHistory(graphAnalyticsHistory));
+  }, [graphAnalyticsHistory]);
 
   useEffect(() => {
     if (!settings.enabled) {
@@ -299,6 +313,84 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     [graphIntelligence.nodeMetrics, centralitySort]
   );
   const centralityMaximum = Math.max(1, ...centralityRanking.rows.map((row) => row.value));
+  const historySnapshots = analyticsHistory.snapshots;
+  const historyOlder = historySnapshots.find((item) => item.id === historyOlderId) ?? historySnapshots[Math.max(0, historySnapshots.length - 2)] ?? null;
+  const historyNewer = historySnapshots.find((item) => item.id === historyNewerId) ?? historySnapshots.at(-1) ?? null;
+  const historyComparison = useMemo(
+    () => historyOlder && historyNewer ? compareObjectGraphAnalyticsSnapshots(historyOlder, historyNewer) : null,
+    [historyOlder, historyNewer]
+  );
+  const historyTrend = useMemo(
+    () => buildObjectGraphAnalyticsTrend(analyticsHistory, historyMetric),
+    [analyticsHistory, historyMetric]
+  );
+  const historyTrendGeometry = useMemo(() => {
+    const width = 680, height = 150, left = 20, right = 16, top = 15, bottom = 24;
+    const values = historyTrend.points.map((point) => point.value);
+    const minimum = values.length ? Math.min(...values) : 0;
+    const maximum = values.length ? Math.max(...values) : 1;
+    const range = maximum - minimum || 1;
+    const points = historyTrend.points.map((point, index) => {
+      const x = historyTrend.points.length <= 1 ? width / 2 : left + index * (width - left - right) / (historyTrend.points.length - 1);
+      const y = top + (1 - (point.value - minimum) / range) * (height - top - bottom);
+      return { ...point, x, y };
+    });
+    return { width, height, minimum, maximum, points, polyline: points.map((point) => `${point.x},${point.y}`).join(" ") };
+  }, [historyTrend]);
+  const historyScopeMatches = Boolean(historyOlder && historyNewer
+    && JSON.stringify(historyOlder.scope) === JSON.stringify(historyNewer.scope));
+  const saveGraphHistory = async (nextHistory: ObjectGraphAnalyticsHistory) => {
+    setHistorySaving(true);
+    setHistoryError(null);
+    try {
+      const normalized = normalizeObjectGraphAnalyticsHistory(nextHistory);
+      await onSaveGraphAnalyticsHistory(normalized);
+      setAnalyticsHistory(normalized);
+    } catch (cause) {
+      setHistoryError(cause instanceof Error ? cause.message : "Could not save graph snapshot history.");
+    } finally {
+      setHistorySaving(false);
+    }
+  };
+  const captureGraphSnapshot = async () => {
+    const capturedAt = Date.now();
+    const previous = historySnapshots.at(-1) ?? null;
+    const snapshot = createObjectGraphAnalyticsSnapshot(candidateVisibleNodes, relationshipEdges, {
+      id: `graph-${capturedAt.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      capturedAt,
+      label: new Date(capturedAt).toLocaleString(),
+      scope: {
+        objectType: filter,
+        relationshipCategory: relationshipCategoryFilter,
+        relationshipOrigin: relationshipOriginFilter,
+        relationshipType: relationshipTypeFilter,
+        visibleNodeLimit: settings.visibleNodeLimit,
+        includeArchived: settings.includeArchived,
+        vaultEnabled: settings.vaultEnabled,
+        vaultScope: settings.vaultScope
+      }
+    });
+    if (!snapshot) {
+      setHistoryError("A snapshot could not be created from the current graph projection.");
+      return;
+    }
+    const next = appendObjectGraphAnalyticsSnapshot(analyticsHistory, snapshot);
+    await saveGraphHistory(next);
+    setHistoryOlderId(previous?.id ?? snapshot.id);
+    setHistoryNewerId(snapshot.id);
+  };
+  const deleteGraphSnapshot = async (snapshotId: string) => {
+    const next = removeObjectGraphAnalyticsSnapshot(analyticsHistory, snapshotId);
+    await saveGraphHistory(next);
+    if (historyOlderId === snapshotId) setHistoryOlderId(next.snapshots[Math.max(0, next.snapshots.length - 2)]?.id ?? "");
+    if (historyNewerId === snapshotId) setHistoryNewerId(next.snapshots.at(-1)?.id ?? "");
+  };
+  const formatHistoryValue = (value: number, format: "count" | "decimal" | "percent") => {
+    if (format === "percent") return `${(value * 100).toFixed(1)}%`;
+    if (format === "decimal") return value.toFixed(2);
+    return Math.round(value).toLocaleString();
+  };
+
   const scenarioSource = candidateVisibleNodeIds.has(scenarioSourceId)
     ? scenarioSourceId
     : selectedNodeId && candidateVisibleNodeIds.has(selectedNodeId)
@@ -957,6 +1049,148 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
         </div>
         <div className="tw-object-graph-statistics-disclaimer">
           All values describe the current filtered projection. Degree counts unique neighboring objects; relationship totals count edge records. Density uses unique undirected pairs. "Outside projection" includes edges whose endpoints are excluded by the current object filters or visible-node limit; it does not automatically indicate corrupted data.
+        </div>
+      </section>
+
+
+      <section className="tw-object-graph-analytics-dashboard" aria-label="Graph Analytics Dashboard">
+        <div className="tw-object-graph-analytics-dashboard-header">
+          <div><span>HISTORICAL INTELLIGENCE / LOCAL SNAPSHOT ARCHIVE</span><strong>Graph Analytics Dashboard</strong></div>
+          <div className="tw-object-graph-analytics-dashboard-actions">
+            <span>{historySnapshots.length}/120 snapshots</span>
+            <button type="button" className="tw-object-graph-secondary" disabled={historySaving || candidateVisibleNodes.length === 0} onClick={() => { void captureGraphSnapshot(); }}>
+              {historySaving ? "Saving…" : "Capture snapshot"}
+            </button>
+          </div>
+        </div>
+        <div className="tw-object-graph-analytics-dashboard-notice">
+          Snapshots are manual and stored in local plugin data. Each capture saves aggregate metrics and distributions only; object names, record IDs, relationship IDs and Markdown content are not stored. Historical data begins with your first capture.
+        </div>
+        {historyError && <div className="tw-object-graph-analytics-dashboard-error" role="alert">{historyError}</div>}
+        <div className="tw-object-graph-analytics-dashboard-kpis">
+          <div><span>CAPTURES</span><strong>{historySnapshots.length}</strong></div>
+          <div><span>OLDEST</span><strong>{historySnapshots[0] ? new Date(historySnapshots[0].capturedAt).toLocaleDateString() : "—"}</strong></div>
+          <div><span>LATEST</span><strong>{historySnapshots.at(-1) ? new Date(historySnapshots.at(-1)!.capturedAt).toLocaleDateString() : "—"}</strong></div>
+          <div><span>RETENTION</span><strong>120 max</strong></div>
+        </div>
+        <div className="tw-object-graph-analytics-dashboard-card">
+          <div className="tw-object-graph-analytics-dashboard-card-header">
+            <div><strong>Historical trend</strong><span>Chronological evolution across captured graph states</span></div>
+            <label>METRIC
+              <select value={historyMetric} onChange={(event) => setHistoryMetric(event.target.value as ObjectGraphAnalyticsMetric)}>
+                <option value="objectCount">Objects</option>
+                <option value="relationshipCount">Relationships</option>
+                <option value="connectedObjectCount">Connected objects</option>
+                <option value="averageDegree">Average degree</option>
+                <option value="density">Network density</option>
+                <option value="componentCount">Components</option>
+                <option value="largestComponentSize">Largest component</option>
+              </select>
+            </label>
+          </div>
+          {historyTrend.points.length >= 2 ? (
+            <>
+              <div className="tw-object-graph-analytics-trend-scroll">
+                <svg className="tw-object-graph-analytics-trend" viewBox={`0 0 ${historyTrendGeometry.width} ${historyTrendGeometry.height}`} role="img" aria-label={`Historical trend for ${historyMetric}`}>
+                  {[0,1,2,3].map((line) => {
+                    const y = 15 + line * 37;
+                    return <line key={line} x1="20" x2="664" y1={y} y2={y} className="tw-object-graph-analytics-gridline" />;
+                  })}
+                  <polyline points={historyTrendGeometry.polyline} className="tw-object-graph-analytics-trend-line" />
+                  {historyTrendGeometry.points.map((point) => (
+                    <g key={point.id}>
+                      <circle cx={point.x} cy={point.y} r="3.5" className="tw-object-graph-analytics-trend-point" />
+                      <title>{new Date(point.capturedAt).toLocaleString()}: {point.value.toFixed(2)}</title>
+                    </g>
+                  ))}
+                  <text x="20" y="143" className="tw-object-graph-analytics-axis-label">{new Date(historyTrend.points[0].capturedAt).toLocaleDateString()}</text>
+                  <text x="664" y="143" textAnchor="end" className="tw-object-graph-analytics-axis-label">{new Date(historyTrend.points.at(-1)!.capturedAt).toLocaleDateString()}</text>
+                  <text x="20" y="10" className="tw-object-graph-analytics-axis-label">MAX {historyTrendGeometry.maximum.toFixed(2)}</text>
+                  <text x="664" y="10" textAnchor="end" className="tw-object-graph-analytics-axis-label">MIN {historyTrendGeometry.minimum.toFixed(2)}</text>
+                </svg>
+              </div>
+              <div className="tw-object-graph-analytics-trend-footer">{historyTrend.points.length} captures · {historyTrendGeometry.minimum.toFixed(2)} to {historyTrendGeometry.maximum.toFixed(2)}</div>
+            </>
+          ) : (
+            <div className="tw-object-graph-analytics-dashboard-empty">
+              {historyTrend.points.length === 1 ? "Capture one more snapshot to begin a historical trend." : "No historical captures yet. Capture a snapshot to start tracking graph evolution."}
+            </div>
+          )}
+        </div>
+        <div className="tw-object-graph-analytics-dashboard-card">
+          <div className="tw-object-graph-analytics-dashboard-card-header">
+            <div><strong>Compare snapshots</strong><span>Review metric and distribution changes between two captures</span></div>
+            <span>{historySnapshots.length >= 2 ? "PAIRWISE COMPARISON" : "NEEDS 2 CAPTURES"}</span>
+          </div>
+          {historySnapshots.length >= 2 && (
+            <div className="tw-object-graph-analytics-compare-controls">
+              <label>BASELINE SNAPSHOT
+                <select value={historyOlder?.id ?? ""} onChange={(event) => setHistoryOlderId(event.target.value)}>
+                  {historySnapshots.map((snapshot) => <option key={snapshot.id} value={snapshot.id}>{new Date(snapshot.capturedAt).toLocaleString()}</option>)}
+                </select>
+              </label>
+              <label>COMPARISON SNAPSHOT
+                <select value={historyNewer?.id ?? ""} onChange={(event) => setHistoryNewerId(event.target.value)}>
+                  {historySnapshots.map((snapshot) => <option key={snapshot.id} value={snapshot.id}>{new Date(snapshot.capturedAt).toLocaleString()}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
+          {historySnapshots.length < 2 ? (
+            <div className="tw-object-graph-analytics-dashboard-empty">A comparison becomes available after you have at least two snapshots.</div>
+          ) : historyComparison?.valid ? (
+            <>
+              {!historyScopeMatches && <div className="tw-object-graph-analytics-dashboard-warning">These captures use different object or relationship filters. Their metric differences may reflect scope changes as well as graph evolution.</div>}
+              <div className="tw-object-graph-analytics-comparison-table">
+                <div className="tw-object-graph-analytics-comparison-row is-header"><span>METRIC</span><span>BASELINE</span><span>NEW</span><span>CHANGE</span></div>
+                {historyComparison.metrics.map((metric) => (
+                  <div key={metric.key} className="tw-object-graph-analytics-comparison-row">
+                    <span>{metric.label}</span>
+                    <strong>{formatHistoryValue(metric.before,metric.format)}</strong>
+                    <strong>{formatHistoryValue(metric.after,metric.format)}</strong>
+                    <b className={metric.delta > 0 ? "is-positive" : metric.delta < 0 ? "is-negative" : ""}>{metric.delta > 0 ? "+" : ""}{formatHistoryValue(metric.delta,metric.format)}</b>
+                  </div>
+                ))}
+              </div>
+              <div className="tw-object-graph-analytics-distribution-changes">
+                {[
+                  { key:"byObjectType", label:"Object types" },
+                  { key:"byRelationshipCategory", label:"Relationship categories" },
+                  { key:"byRelationshipType", label:"Relationship types" },
+                  { key:"bySource", label:"Object sources" }
+                ].map((section) => {
+                  const distribution = historyComparison.distributions.find((item) => item.key === section.key);
+                  return (
+                    <div key={section.key} className="tw-object-graph-analytics-distribution-card">
+                      <strong>{section.label}</strong>
+                      {distribution?.rows.length ? distribution.rows.slice(0,6).map((row) => (
+                        <div key={row.key}><span>{row.label}</span><b>{row.before} → {row.after}</b><small className={row.delta > 0 ? "is-positive" : "is-negative"}>{row.delta > 0 ? "+" : ""}{row.delta}</small></div>
+                      )) : <span>No distribution changes.</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : null}
+        </div>
+        <div className="tw-object-graph-analytics-dashboard-card">
+          <div className="tw-object-graph-analytics-dashboard-card-header">
+            <div><strong>Snapshot history</strong><span>Newest captures first · Maximum 120 retained</span></div>
+            <span>LOCAL ARCHIVE</span>
+          </div>
+          {historySnapshots.length ? (
+            <div className="tw-object-graph-analytics-history-list">
+              {[...historySnapshots].reverse().map((snapshot) => (
+                <div key={snapshot.id} className="tw-object-graph-analytics-history-row">
+                  <div><strong>{new Date(snapshot.capturedAt).toLocaleString()}</strong><span>{snapshot.metrics.objectCount} objects · {snapshot.metrics.relationshipCount} relationships · {snapshot.scope.objectType} filter</span></div>
+                  <div>
+                    <button type="button" className="tw-object-graph-secondary" onClick={() => { setHistoryNewerId(snapshot.id); if (historySnapshots.length > 1) setHistoryOlderId(historySnapshots.find((item) => item.id !== snapshot.id)?.id ?? snapshot.id); }}>Compare</button>
+                    <button type="button" className="tw-object-graph-secondary" disabled={historySaving} onClick={() => { void deleteGraphSnapshot(snapshot.id); }}>Delete</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : <div className="tw-object-graph-analytics-dashboard-empty">The archive is empty. Your first manual capture will appear here.</div>}
         </div>
       </section>
 
