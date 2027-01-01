@@ -6,6 +6,7 @@ import {
   getMemoryStats,
   getSchedulingPreview,
   migrateLegacyReviewCard,
+  resolveConfidenceRating,
   scheduleReview,
   scheduleReviewCard
 } from "../src/domain/review/spaced-repetition.mjs";
@@ -113,4 +114,28 @@ test("review queue orders due learning, due review, then limited new cards", () 
     { ...due, id: "suspended", dueAt: NOW - DAY, state: "suspended" }
   ], NOW, 1);
   assert.deepEqual(queue.map((card) => card.id), ["learning", "due", "oldFresh"]);
+});
+
+test("confidence-aware recall maps guesses to Again for every selected grade", () => {
+  for (const rating of ["again", "hard", "good", "easy"]) {
+    assert.equal(resolveConfidenceRating(rating, "guess"), "again");
+  }
+});
+
+test("uncertain recall caps Easy at Good but preserves Again, Hard and Good", () => {
+  assert.equal(resolveConfidenceRating("easy", "unsure"), "good");
+  assert.equal(resolveConfidenceRating("again", "unsure"), "again");
+  assert.equal(resolveConfidenceRating("hard", "unsure"), "hard");
+  assert.equal(resolveConfidenceRating("good", "unsure"), "good");
+});
+
+test("sure recall preserves the selected FSRS grade", () => {
+  for (const rating of ["again", "hard", "good", "easy"]) {
+    assert.equal(resolveConfidenceRating(rating, "sure"), rating);
+  }
+});
+
+test("confidence mapping rejects unsupported grades or confidence levels", () => {
+  assert.throws(() => resolveConfidenceRating("perfect", "sure"), /Unsupported review rating/);
+  assert.throws(() => resolveConfidenceRating("good", "maybe"), /Unsupported review confidence/);
 });
