@@ -541,6 +541,7 @@ export interface ReviewAnkiCardSource {
   noteTypeId: string;
   cardOrdinal: number;
   templateName: string;
+  cardFlag?: number;
   fields: Record<string, string>;
 }
 
