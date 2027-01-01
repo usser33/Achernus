@@ -227,8 +227,8 @@ function normalizeLegacyNoteType(model) {
 
 function parseModernModels(database) {
   const noteTypeRows = readRows(database, "SELECT id, name, config FROM notetypes ORDER BY id");
-  const fieldRows = readRows(database, "SELECT id, ntid, ord, name FROM fields ORDER BY ntid, ord");
-  const templateRows = readRows(database, "SELECT id, ntid, ord, name, config FROM templates ORDER BY ntid, ord");
+  const fieldRows = readRows(database, "SELECT ntid, ord, name FROM fields ORDER BY ntid, ord");
+  const templateRows = readRows(database, "SELECT ntid, ord, name, config FROM templates ORDER BY ntid, ord");
   const deckRows = readRows(database, "SELECT id, name FROM decks ORDER BY id").map((row) => ({
     id: String(row.id), name: normalizeDeckName(row.name), description: ""
   }));
