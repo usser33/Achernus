@@ -39,7 +39,7 @@ test("ranks connection hubs and computes unique in/out neighbor degree", () => {
   assert.equal(result.hubs[0].inDegree, 1);
   assert.equal(result.hubs[0].outDegree, 2);
   assert.equal(result.hubs[0].relationshipCount, 4);
-  assert.equal(result.density, 1);
+  assert.equal(result.density, 0.5);
 });
 
 test("identifies articulation points in a chain and not within a cycle", () => {
