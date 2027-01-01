@@ -58,6 +58,7 @@ test("direction is relative to the selected object and is inactive without one",
     ["depends"]
   );
   assert.equal(filterObjectGraphEdges(edges, { direction: "incoming" }).length, edges.length);
+  assert.equal(filterObjectGraphEdges(edges, null).length, edges.length);
   assert.deepEqual(
     filterObjectGraphEdges(edges, { direction: "incoming", selectedNodeId: "task-a", category: "support" }).map((edge) => edge.id),
     ["supports"]
