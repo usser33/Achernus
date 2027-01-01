@@ -13,6 +13,7 @@ export function buildNativeObjectGraph(input = {}, options = {}) {
   const goals = list(input.goals);
   const boards = list(input.boards);
   const dependencies = list(input.dependencies);
+  const taskTags = list(input.taskTags);
   const nodes = [];
   const nodeIds = new Set();
   const edges = [];
@@ -65,8 +66,19 @@ export function buildNativeObjectGraph(input = {}, options = {}) {
     for (const goalId of list(habit.linkedGlobalGoalIds)) addEdge("habit", habit.id, "goal", goalId, "supports-goal");
   }
   for (const board of boards) {
-    const projectId = board?.filters?.projectId;
-    if (projectId) addEdge("board", board.id, "project", projectId, "filters-project");
+    const filters = board?.filters ?? {};
+    const projectId = filters.projectId;
+    if (projectId && projectId !== "unassigned") addEdge("board", board.id, "project", projectId, "filters-project");
+    // A board is a filtered view over canonical tasks, not a container that owns copies.
+    // Only active tasks matching its persistent filters become relationships.
+    for (const task of tasks) {
+      if (isArchived(task)) continue;
+      if (projectId === "unassigned" && task.projectId !== null) continue;
+      if (projectId && projectId !== "unassigned" && task.projectId !== projectId) continue;
+      if (filters.priority !== null && filters.priority !== undefined && task.priority !== filters.priority) continue;
+      if (filters.tagId && !taskTags.some((link) => link.taskId === task.id && link.tagId === filters.tagId)) continue;
+      addEdge("board", board.id, "task", task.id, "filters-task");
+    }
   }
 
   const typeCounts = Object.fromEntries(NODE_TYPES.map((type) => [type, 0]));
@@ -98,6 +110,28 @@ export function layoutGraphNodes(nodes, width = 1000, height = 640) {
     });
   }
   return positions;
+}
+
+/** Return stable, typed connections around one node for the inspector. */
+export function getObjectGraphConnections(snapshot, nodeId) {
+  if (!snapshot || typeof nodeId !== "string" || !nodeId) return [];
+  const nodesById = new Map(list(snapshot.nodes).map((node) => [node.id, node]));
+  const connections = [];
+  for (const edge of list(snapshot.edges)) {
+    let neighborId = null;
+    let direction = null;
+    if (edge.source === nodeId) { neighborId = edge.target; direction = "outgoing"; }
+    else if (edge.target === nodeId) { neighborId = edge.source; direction = "incoming"; }
+    if (!neighborId) continue;
+    const node = nodesById.get(neighborId);
+    if (!node) continue;
+    connections.push({ edge, node, direction });
+  }
+  return connections.sort((a, b) =>
+    a.edge.relation.localeCompare(b.edge.relation) ||
+    a.node.title.localeCompare(b.node.title) ||
+    a.direction.localeCompare(b.direction)
+  );
 }
 
 export function getObjectGraphTypeLabel(type) {
