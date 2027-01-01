@@ -75,6 +75,16 @@ test("Vault Graph needs its own explicit scope, enable action and manual scan", 
   assert.match(cssBuild, /src\/styles\/object-graph\.css/);
 });
 
+test("Qubit Graph can switch between the original Classic renderer and Cluster islands", () => {
+  assert.match(view, /value={settings\.appearance}/);
+  assert.match(view, /option value="cluster">Cluster islands/);
+  assert.match(view, /option value="classic">Classic network/);
+  assert.match(view, /layoutClassicGraphNodes\(visibleNodes, 1000, 800\)/);
+  assert.match(view, /if \(!isClusterAppearance\)/);
+  assert.match(view, /return <line key={edge\.id}/);
+  assert.match(view, /isClusterAppearance && clusters\.map/);
+});
+
 test("Qubit Graph does not fall through to the reserved-module placeholder", () => {
   const placeholderGuardStart = app.indexOf("!( [");
   assert.notEqual(placeholderGuardStart, -1, "The module placeholder guard should remain explicit.");
