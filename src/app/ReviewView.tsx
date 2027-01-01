@@ -404,12 +404,12 @@ function formatReviewLibraryFieldPreview(value: string | undefined, limit = 1200
   const plain = extractAnkiPlainText(source);
   const mediaLabels: string[] = [];
   const addMedia = (kind: string, names: string[]) => {
-    for (const name of names) mediaLabels.push("[" + kind + ": " + (name.split(/[\\\\/]/).pop() || "embedded") + "]");
+    for (const name of names) mediaLabels.push("[" + kind + ": " + (name.split(/[\\/]/).pop() || "embedded") + "]");
   };
-  addMedia("Image", [...source.matchAll(/<img\\b[^>]*\\bsrc\\s*=\\s*["']([^"']+)["']/gi)].map((match) => match[1]));
-  addMedia("Audio", [...source.matchAll(/\\[sound:([^\\]]+)\\]/gi)].map((match) => match[1]));
-  addMedia("Video", [...source.matchAll(/<(?:video|source)\\b[^>]*\\bsrc\\s*=\\s*["']([^"']+)["']/gi)].map((match) => match[1]));
-  const output = [plain, ...mediaLabels].filter(Boolean).join(" · ") || (/<(?:svg|canvas|audio|video)\\b/i.test(source) ? "[Embedded content]" : "");
+  addMedia("Image", [...source.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map((match) => match[1]));
+  addMedia("Audio", [...source.matchAll(/\[sound:([^\]]+)\]/gi)].map((match) => match[1]));
+  addMedia("Video", [...source.matchAll(/<(?:video|source)\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map((match) => match[1]));
+  const output = [plain, ...mediaLabels].filter(Boolean).join(" · ") || (/<(?:svg|canvas|audio|video)\b/i.test(source) ? "[Embedded content]" : "");
   return output.length > limit ? output.slice(0, Math.max(0, limit - 1)) + "…" : output;
 }
 
