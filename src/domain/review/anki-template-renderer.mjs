@@ -141,29 +141,42 @@ function renderSoundTags(source) {
   });
 }
 
+function getClozeAnswers(value, cardOrdinal) {
+  const active = Math.max(1, Math.floor(Number(cardOrdinal) || 0) + 1);
+  return parseClozes(String(value ?? ""))
+    .filter((item) => item.ordinals.includes(active))
+    .map((item) => stripAnkiHtml(item.hidden))
+    .filter(Boolean)
+    .join(", ");
+}
+
 function fieldToken(token, context) {
   const parts = String(token ?? "").split(":");
-  const filter = parts.length > 1 ? parts.shift().trim().toLowerCase() : "";
-  const fieldName = parts.join(":").trim();
+  const fieldName = parts.pop()?.trim() ?? "";
+  const filters = parts.map((part) => part.trim().toLowerCase()).filter(Boolean);
   if (!fieldName) return "";
   const value = context.fields[fieldName] ?? "";
-  if (filter === "cloze") return renderClozeField(value, context.cardOrdinal, context.reveal);
-  if (filter === "text") return escapeAnkiHtml(stripAnkiHtml(value));
-  if (filter === "hint") {
+  if (filters.includes("type")) {
+    const expected = filters.includes("cloze")
+      ? getClozeAnswers(value, context.cardOrdinal)
+      : stripAnkiHtml(value);
+    const ignoreCase = filters.includes("ci");
+    const ignoreDiacritics = filters.includes("nc");
+    return '<span class="anki-type-answer"><input type="text" class="anki-type-input" data-expected-answer="' +
+      escapeAnkiHtml(expected) + '" data-case-insensitive="' + String(ignoreCase) +
+      '" data-ignore-diacritics="' + String(ignoreDiacritics) +
+      '" aria-label="Type your answer" autocomplete="off" />' +
+      '<span class="anki-type-status" aria-live="polite"></span></span>';
+  }
+  if (filters.includes("cloze")) return renderClozeField(value, context.cardOrdinal, context.reveal);
+  if (filters.includes("text")) return escapeAnkiHtml(stripAnkiHtml(value));
+  if (filters.includes("hint")) {
     const hint = stripAnkiHtml(value);
     return hint ? '<details class="anki-hint"><summary>Show hint</summary><span>' + escapeAnkiHtml(hint) + "</span></details>" : "";
   }
-  if (filter === "type") {
-    const expected = stripAnkiHtml(value);
-    return '<span class="anki-type-answer"><input type="text" class="anki-type-input" data-expected-answer="' +
-      escapeAnkiHtml(expected) + '" aria-label="Type your answer" autocomplete="off" />' +
-      '<span class="anki-type-status" aria-live="polite"></span></span>';
-  }
-  if (filter === "furigana" || filter === "kana" || filter === "kanji") return furigana(value, filter);
-  if (filter === "tts") {
-    const language = parts.shift() ?? "";
-    return makeTtsButton(value, language);
-  }
+  if (filters.includes("furigana")) return furigana(value, "furigana");
+  if (filters.includes("kana")) return furigana(value, "kana");
+  if (filters.includes("kanji")) return furigana(value, "kanji");
   return value;
 }
 
