@@ -59,7 +59,7 @@ test("supports typed answers, hints and furigana filters", () => {
   );
   assert.match(html, /anki-type-input/);
   assert.match(html, /A blood vessel/);
-  assert.match(html, /<ruby>東京<rt>とうきょう<\\/rt><\\/ruby>/);
+  assert.ok(html.includes('<ruby>東京<rt>とうきょう</rt></ruby>'));
 });
 
 test("extracts local media names and removes remote CSS imports", () => {
