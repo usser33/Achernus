@@ -1,4 +1,4 @@
-declare module "sql.js/dist/sql-wasm-inline.js" {
+declare module "sql.js" {
   export interface SqlJsResult {
     columns: string[];
     values: unknown[][];
@@ -11,6 +11,15 @@ declare module "sql.js/dist/sql-wasm-inline.js" {
   export interface SqlJsStatic {
     Database: new (data?: Uint8Array) => SqlJsDatabase;
   }
-  const initSqlJs: () => Promise<SqlJsStatic>;
+  export interface SqlJsConfig {
+    locateFile?: (filename: string, prefix: string) => string;
+    wasmBinary?: ArrayBuffer | Uint8Array;
+  }
+  const initSqlJs: (config?: SqlJsConfig) => Promise<SqlJsStatic>;
   export default initSqlJs;
+}
+
+declare module "sql.js/dist/sql-wasm.wasm" {
+  const wasmUrl: string;
+  export default wasmUrl;
 }
