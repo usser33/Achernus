@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { Project, ReviewCard, ReviewDeck, ReviewLog, ReviewMediaFile, ReviewRating } from "../core/models/entities";
+import type { Project, ReviewCard, ReviewDeck, ReviewLog, ReviewMediaFile, ReviewRating, ReviewConfidence } from "../core/models/entities";
 import type { VaultNote } from "../domain/notes/VaultNotesService";
 import type { ReviewService } from "../domain/review/ReviewService";
 import type { AnkiImportService, AnkiImportSummary } from "../domain/review/AnkiImportService";
 import { AnkiCardRenderer } from "./review/AnkiCardRenderer";
-import { formatFsrsDue, formatReviewInterval, FSRS_DESIRED_RETENTION, FSRS_MODEL } from "../domain/review/spaced-repetition.mjs";
+import { formatFsrsDue, formatReviewInterval, FSRS_DESIRED_RETENTION, FSRS_MODEL, resolveConfidenceRating } from "../domain/review/spaced-repetition.mjs";
 import { buildReviewLibraryDeckOptions, projectReviewLibrary, filterReviewLibraryCards, sortReviewLibraryCards } from "../domain/review/review-library-table.mjs";
 import { extractAnkiPlainText } from "../domain/review/anki-template-renderer.mjs";
 import { buildReviewSkillRadar } from "../domain/review/review-skill-radar.mjs";
@@ -35,6 +35,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const [error, setError] = useState<string | null>(null);
   const [studyMode, setStudyMode] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [recallConfidence, setRecallConfidence] = useState<ReviewConfidence>("unsure");
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -345,9 +346,10 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   const rate = async (rating: ReviewRating) => {
     if (!activeCard) return;
     try {
-      await service.gradeCard(activeCard.id, rating);
+      await service.gradeCard(activeCard.id, rating, Date.now(), recallConfidence);
       setSessionReviewed((count) => count + 1);
       setRevealed(false);
+      setRecallConfidence("unsure");
       await refresh();
       // Keep the session surface open so the completion state is visible when the queue is empty.
     } catch (cause) {
@@ -456,7 +458,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
       </div>}
 
       {tab === "today" && studyMode && <section className="tw-review-study">
-        <div className="tw-review-study-top"><button type="button" onClick={() => { setStudyMode(false); setRevealed(false); }}>← Exit session</button><span>REVIEW SESSION</span><b>{activeCard ? Math.min(sessionReviewed + 1, sessionTotal) : sessionTotal} / {sessionTotal}</b></div>
+        <div className="tw-review-study-top"><button type="button" onClick={() => { setStudyMode(false); setRevealed(false); setRecallConfidence("unsure"); }}>← Exit session</button><span>REVIEW SESSION</span><b>{activeCard ? Math.min(sessionReviewed + 1, sessionTotal) : sessionTotal} / {sessionTotal}</b></div>
         {activeCard ? <div className="tw-review-flashcard">
           <div className="tw-review-card-meta"><span>{activeCard.state === "new" ? "NEW CARD" : "SCHEDULED REVIEW"}</span><span>{activeCard.tags.slice(0, 3).join(" · ")}</span></div>
           {activeCard.anki && activeDeck ? <AnkiCardRenderer
@@ -469,13 +471,28 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
           {activeCard.sourcePath && <button type="button" className="tw-review-source-link" onClick={() => onOpenNote(activeCard.sourcePath!)}>↗ Open linked note</button>}
           {!revealed ? <button type="button" className="tw-review-reveal" onClick={() => setRevealed(true)}>Reveal answer <span>↵</span></button> : <div className="tw-review-rating">
             <div className="tw-review-rating-caption">HOW WELL DID YOU REMEMBER?</div>
+            <div className="tw-review-confidence">
+              <span>RECALL CONFIDENCE</span>
+              {([
+                ["guess", "I guessed"],
+                ["unsure", "Not sure"],
+                ["sure", "I knew it"]
+              ] as Array<[ReviewConfidence, string]>).map(([value, label]) => <button type="button" key={value} className={recallConfidence === value ? "is-selected" : ""} aria-pressed={recallConfidence === value} onClick={() => setRecallConfidence(value)}>{label}</button>)}
+              <small>{recallConfidence === "guess" ? "A guessed answer is recorded as Again, even if it felt familiar." : recallConfidence === "unsure" ? "Easy is capped at Good when recall was uncertain." : "Your selected FSRS grade is applied as chosen."}</small>
+            </div>
             {activeMemoryStats && <div className="tw-review-memory-strip">
               <span><b>STABILITY</b>{formatReviewInterval(activeMemoryStats.stability, "review")}</span>
               <span><b>DIFFICULTY</b>{activeMemoryStats.difficulty.toFixed(1)} / 10</span>
               <span><b>RETRIEVABILITY</b>{Math.round(activeMemoryStats.retrievability * 100)}%</span>
               <span className="tw-review-fsrs-model">{activeMemoryStats.model}</span>
             </div>}
-            {RATING_OPTIONS.map((option) => <button type="button" key={option.value} className={`tw-review-rating-${option.value}`} onClick={() => { void rate(option.value); }}><strong>{option.label}</strong><small>{activeSchedulePreview?.[option.value] ?? "—"}</small></button>)}
+            {RATING_OPTIONS.map((option) => {
+              const effectiveRating = resolveConfidenceRating(option.value, recallConfidence);
+              const previewLabel = effectiveRating !== option.value
+                ? (effectiveRating === "again" ? "Again · " : "Good · ") + (activeSchedulePreview?.[effectiveRating] ?? "—")
+                : activeSchedulePreview?.[effectiveRating] ?? "—";
+              return <button type="button" key={option.value} className={"tw-review-rating-" + option.value} onClick={() => { void rate(option.value); }}><strong>{option.label}</strong><small>{previewLabel}</small></button>;
+            })}
           </div>}
         </div> : <div className="tw-review-session-complete"><span>✦</span><h2>Session complete</h2><p>You have cleared your current review queue.</p><button type="button" className="tw-primary-button" onClick={() => setStudyMode(false)}>Back to Review</button></div>}
       </section>}
