@@ -10,7 +10,7 @@ Graph Impact Analysis traces dependency propagation from a selected object throu
 - A configurable depth cap (1–5) bounds analysis and reports when additional unseen impact exists beyond the cap.
 
 ## Related context is not impact
-Projects, goals, milestones, CRM objects, notes and other connected entities can provide useful context. They appear separately when connected to the root or reached dependency objects through non-dependency relationships. Contextual objects are not counted as impacted, and a context link does not imply that a change will propagate.
+Projects, goals, milestones, CRM objects, notes and other connected entities can provide useful context. They appear separately when connected to the root or reached dependency objects through non-dependency relationships. Contextual objects are not counted as impacted and are never counted as propagated impact; a context link does not imply that a change will propagate.
 
 ## Scope and invariants
 - Uses the current type/search/visible-node candidate set and active relationship category, origin and exact-type filters.
