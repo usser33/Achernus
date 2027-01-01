@@ -758,6 +758,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
               <strong>{analyticsData.confidenceDistribution.guess} guessed</strong>
               <strong>{analyticsData.confidenceDistribution.unsure} unsure</strong>
               <strong>{analyticsData.confidenceDistribution.sure} certain</strong>
+              <strong>{analyticsData.confidenceDistribution.unknown} untracked</strong>
             </div>
           </div>
           <div className="tw-review-analytics-panel">
