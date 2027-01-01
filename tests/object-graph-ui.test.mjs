@@ -22,7 +22,7 @@ test("Qubit Graph is reachable from navigation and starts disabled", () => {
   assert.match(view, /if \(!settings\.enabled\)/);
   assert.ok(view.includes("Open source object"));
   assert.ok(view.includes("onOpenNode(selectedNode)"));
-  assert.ok(view.includes("getObjectGraphConnections(combinedSnapshot, selectedNodeId)"));
+  assert.ok(view.includes("combinedSnapshot ? { ...combinedSnapshot, nodes: visibleNodes, edges: visibleEdges } : null"));
   assert.ok(view.includes("CONNECTED OBJECTS"));
   assert.ok(view.includes("Project goals"));
   assert.ok(view.includes("Milestones"));
