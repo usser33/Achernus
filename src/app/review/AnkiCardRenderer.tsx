@@ -85,7 +85,8 @@ export function AnkiCardRenderer({ card, deck, media, revealed, getMediaUrl }: P
       tags: card.tags,
       deckName: source.sourceDeckName,
       cardName: source.templateName,
-      noteTypeName: noteType?.name ?? ""
+      noteTypeName: noteType?.name ?? "",
+      cardFlag: source.cardFlag ?? 0
     });
   }, [source, template, card.tags, noteType]);
   const rendered = useMemo(() => {
@@ -99,6 +100,7 @@ export function AnkiCardRenderer({ card, deck, media, revealed, getMediaUrl }: P
           deckName: source.sourceDeckName,
           cardName: source.templateName,
           noteTypeName: noteType?.name ?? "",
+          cardFlag: source.cardFlag ?? 0,
           frontSide: front
         })
       : front;
