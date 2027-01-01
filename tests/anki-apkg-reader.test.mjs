@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import initSqlJs from "sql.js/dist/sql-wasm-inline.js";
 import { strToU8, zipSync } from "fflate";
-import { readAnkiApkgData } from "../src/domain/review/anki-apkg-reader.mjs";
+import { readAnkiApkgData, readAnkiApkgFile } from "../src/domain/review/anki-apkg-reader.mjs";
 
 const SQL = await initSqlJs();
 
@@ -74,6 +74,26 @@ test("reads a legacy shared deck, note types, tags, card ordinals, flags and med
   assert.equal(parsed.media.length, 1);
   assert.equal(parsed.media[0].originalName, "hello.mp3");
   assert.equal(parsed.media[0].mimeType, "audio/mpeg");
+});
+
+test("accepts valid .apkg filenames, including uppercase extensions", async () => {
+  const bytes = makeLegacyApkg();
+  const makeFile = (name) => ({
+    name,
+    size: bytes.byteLength,
+    arrayBuffer: async () => bytes.slice().buffer
+  });
+
+  const parsed = await readAnkiApkgFile(makeFile("shared-science.apkg"));
+  assert.equal(parsed.cards.length, 2);
+
+  const uppercase = await readAnkiApkgFile(makeFile("shared-science.APKG"));
+  assert.equal(uppercase.cards.length, 2);
+
+  await assert.rejects(
+    () => readAnkiApkgFile(makeFile("shared-science.zip")),
+    /Only Anki .apkg deck packages are supported/
+  );
 });
 
 test("reads decks that deliberately omit media", async () => {
