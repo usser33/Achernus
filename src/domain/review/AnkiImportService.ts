@@ -4,7 +4,7 @@ import type {
 } from "../../core/models/entities";
 import type { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
-import { readAnkiApkgFile, type } from "./anki-apkg-reader.mjs";
+import { readAnkiApkgFile } from "./anki-apkg-reader.mjs";
 import { extractAnkiPlainText } from "./anki-template-renderer.mjs";
 
 const MEDIA_ROOT = "Achernus/Review Media";
@@ -141,7 +141,6 @@ export class AnkiImportService {
       for (const source of parsed.cards) {
         const sourceKey = makeSourceKey(parsed.rootDeckName, source);
         const existing = await this.persistence.getReviewCardBySourceKey(sourceKey);
-        const noteType = parsed.noteTypes.find((type) => type.id === source.noteTypeId);
         const sourceMeta: ReviewAnkiCardSource = {
           deckId,
           sourceKey,
