@@ -81,6 +81,58 @@ test('schema 7 backups without the Global Goals collection remain restorable', (
   assert.equal(parsed.schemaVersion, 8);
 });
 
+test('schema 8 backups remain compatible and receive empty habit collections', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, statuses: defaults.statuses,
+    priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 8), defaults);
+  assert.equal(parsed.schemaVersion, 8);
+  assert.deepEqual(parsed.habits, []);
+  assert.deepEqual(parsed.habitTrackingRevisions, []);
+  assert.deepEqual(parsed.habitScheduleRevisions, []);
+  assert.deepEqual(parsed.habitEntries, []);
+  assert.deepEqual(parsed.habitExceptions, []);
+});
+
+
+const habitCollections = {
+  habits: [{ id: 'habit-1', name: 'Read', status: 'active', currentTrackingRevisionId: 'tracking-1', currentScheduleRevisionId: 'schedule-1' }],
+  habitTrackingRevisions: [{ id: 'tracking-1', habitId: 'habit-1', effectiveFrom: '2026-12-31' }],
+  habitScheduleRevisions: [{ id: 'schedule-1', habitId: 'habit-1', effectiveFrom: '2026-12-31' }],
+  habitEntries: [{ id: 'entry-1', habitId: 'habit-1', localDate: '2026-12-31', trackingRevisionId: 'tracking-1' }],
+  habitExceptions: [{ id: 'exception-1', habitId: 'habit-1', startDate: '2026-12-31', endDate: '2026-12-31', kind: 'rest' }]
+};
+
+test('schema 9 backups preserve every Habits collection', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 9), defaults);
+  assert.equal(parsed.schemaVersion, 9);
+  assert.equal(parsed.habits[0].id, 'habit-1');
+  assert.equal(parsed.habitTrackingRevisions[0].id, 'tracking-1');
+  assert.equal(parsed.habitScheduleRevisions[0].id, 'schedule-1');
+  assert.equal(parsed.habitEntries[0].id, 'entry-1');
+  assert.equal(parsed.habitExceptions[0].id, 'exception-1');
+});
+
+test('schema 9 backups require every Habits collection', () => {
+  const payload = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 9));
+  delete payload.snapshot.habitEntries;
+  assert.throws(() => parseBackup(JSON.stringify(payload), defaults), /"habitEntries" is missing or invalid/);
+});
+
+test('rejects malformed Habits records before restore', () => {
+  assert.throws(() => parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections,
+    habits: [{ id: 'habit-1', name: 'Read', status: 'active' }],
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 9), defaults), /invalid record in "habits"/);
+});
+
 test('schema 8 backups require the Global Goals collection', () => {
   const payload = JSON.parse(envelope({ ...projectCollections, ...crmCollections }));
   delete payload.snapshot.globalGoals;
@@ -98,7 +150,7 @@ test('rejects unknown format identifiers and envelope versions', () => {
 
 test('rejects invalid envelope timestamps and unsupported schema versions', () => {
   assert.throws(() => parseBackup(envelope({}, { exportedAt: 'today' })), /export timestamp/);
-  assert.throws(() => parseBackup(envelope({}, {}, 9)), /invalid or unsupported/);
+  assert.throws(() => parseBackup(envelope({}, {}, 12)), /invalid or unsupported/);
 });
 
 test('rejects backups missing required current-schema collections', () => {
@@ -125,4 +177,93 @@ test('schema 6 backups reject an invalid task sequence counter', () => {
 test('rejects malformed task and project records before restore', () => {
   assert.throws(() => parseBackup(envelope({ ...projectCollections, ...crmCollections, tasks: [{ id: 'task-1', title: 42, status: 'todo' }] })), /invalid record in "tasks"/);
   assert.throws(() => parseBackup(envelope({ ...projectCollections, ...crmCollections, projects: [{ id: 'project-1' }] })), /invalid record in "projects"/);
+});
+
+
+const reviewCollections = {
+  reviewCards: [{
+    id: 'review-1', title: 'Cell', prompt: 'What is a cell?', answer: 'The basic unit of life.',
+    state: 'new', sourcePath: null, projectId: null, tags: [], dueAt: timestamp,
+    intervalDays: 0, easeFactor: 2.5, repetitions: 0, lapses: 0,
+    lastReviewedAt: null, createdAt: timestamp, updatedAt: timestamp
+  }],
+  reviewLogs: [{
+    id: 'review-log-1', cardId: 'review-1', rating: 'good', reviewedAt: timestamp,
+    previousState: 'new', nextState: 'review', previousDueAt: timestamp, nextDueAt: timestamp + 86400000, intervalDays: 1
+  }]
+};
+
+test('schema 10 backups preserve Review cards and scheduling history', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10), defaults);
+  assert.equal(parsed.schemaVersion, 10);
+  assert.equal(parsed.reviewCards[0].id, 'review-1');
+  assert.equal(parsed.reviewLogs[0].cardId, 'review-1');
+});
+
+test('schema 10 backups require both Review collections', () => {
+  const payload = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10));
+  delete payload.snapshot.reviewLogs;
+  assert.throws(() => parseBackup(JSON.stringify(payload), defaults), /"reviewLogs" is missing or invalid/);
+});
+
+test('older schema 9 backups remain compatible and receive empty Review collections', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 9), defaults);
+  assert.equal(parsed.schemaVersion, 9);
+  assert.deepEqual(parsed.reviewCards, []);
+  assert.deepEqual(parsed.reviewLogs, []);
+});
+
+test('rejects malformed Review cards and history records in schema 10 backups', () => {
+  const malformedCard = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10));
+  malformedCard.snapshot.reviewCards[0].state = 'unknown';
+  assert.throws(() => parseBackup(JSON.stringify(malformedCard), defaults), /invalid Review record/);
+
+  const malformedLog = JSON.parse(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10));
+  malformedLog.snapshot.reviewLogs[0].rating = 'perfect';
+  assert.throws(() => parseBackup(JSON.stringify(malformedLog), defaults), /invalid Review record/);
+});
+
+test('schema 11 backups preserve imported Anki deck metadata and media index', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    reviewDecks: [{
+      id: 'anki-deck', name: 'Biology', description: 'Shared deck', sourcePackageName: 'biology.apkg',
+      sourceFingerprint: 'abc123', packageFormat: 3, importedAt: timestamp, updatedAt: timestamp,
+      noteCount: 4, cardCount: 5, mediaCount: 2, deckNames: ['Biology'], noteTypes: []
+    }],
+    reviewMediaFiles: [{
+      id: 'anki-deck:audio.mp3', deckId: 'anki-deck', originalName: 'audio.mp3',
+      vaultPath: 'Achernus/Review Media/anki-deck/audio.mp3', mimeType: 'audio/mpeg',
+      sizeBytes: 1024, createdAt: timestamp
+    }],
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 11), defaults);
+  assert.equal(parsed.schemaVersion, 11);
+  assert.equal(parsed.reviewDecks[0].id, 'anki-deck');
+  assert.equal(parsed.reviewMediaFiles[0].originalName, 'audio.mp3');
+});
+
+test('schema 10 backups remain compatible with empty Anki deck collections', () => {
+  const parsed = parseBackup(envelope({
+    ...projectCollections, ...crmCollections, ...habitCollections, ...reviewCollections,
+    statuses: defaults.statuses, priorities: defaults.priorities, fieldDefinitions: []
+  }, {}, 10), defaults);
+  assert.equal(parsed.schemaVersion, 10);
+  assert.deepEqual(parsed.reviewDecks, []);
+  assert.deepEqual(parsed.reviewMediaFiles, []);
 });

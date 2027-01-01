@@ -11,6 +11,12 @@ export class ProjectWorkspaceService {
     this.activity = activity ?? new ActivityHistoryService(persistence);
   }
 
+  subscribe(projectId: string, listener: () => void): () => void {
+    return this.events.subscribe((event) => {
+      if (event.type === "projects.changed" && event.projectId === projectId) listener();
+    });
+  }
+
   async load(projectId: string): Promise<ProjectWorkspaceData> {
     const project = await this.persistence.getProject(projectId);
     if (!project) throw new Error("This project no longer exists.");

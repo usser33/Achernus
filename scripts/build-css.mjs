@@ -9,6 +9,7 @@ const sources = [
   "src/styles/project-dashboard.css",
   "src/styles/project-operations.css",
   "src/styles/calendar.css",
+  "src/styles/daily-timeline.css",
   "src/styles/time-management.css",
   "src/styles/analytics.css",
   "src/styles/workspace-studio.css",
@@ -20,6 +21,7 @@ const sources = [
   "src/styles/notes-dashboard.css",
   "src/styles/crm.css",
   "src/styles/goals.css",
+  "src/styles/habits.css",
   "src/styles/gantt.css",
   "src/styles/quick-launcher.css",
   "src/styles/workspace-telemetry.css",
@@ -32,7 +34,12 @@ const sources = [
   "src/styles/skins/emerald-citadel-architecture.css",
   "src/styles/skins/emerald-citadel-modules.css",
   "src/styles/skins/emerald-citadel-detailing.css",
-  "src/styles/skins/black-amoled.css"
+  "src/styles/skins/black-amoled.css",
+  "src/styles/skins/white-amoled.css",
+  "src/styles/object-graph.css",
+  "src/styles/review.css",
+  "src/styles/theme-review-overrides.css",
+  "src/styles/theme-module-overrides.css"
 ];
 
 const sections = [];

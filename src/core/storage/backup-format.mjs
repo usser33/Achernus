@@ -6,7 +6,9 @@ const COLLECTIONS = [
   'recurrenceRules', 'savedViews', 'dashboards', 'widgets', 'activityLog', 'syncChanges',
   'projectGoals', 'projectMilestones', 'projectCrmRecords', 'projectCrmActivities', 'projectFields',
   'projectMetrics', 'projectTeamMembers', 'projectTaskTypes', 'projectNotes', 'taskSequences',
-  'crmContacts', 'crmCompanies', 'crmDeals', 'crmActivities', 'globalGoals'
+  'crmContacts', 'crmCompanies', 'crmDeals', 'crmActivities', 'globalGoals',
+  'habits', 'habitTrackingRevisions', 'habitScheduleRevisions', 'habitEntries', 'habitExceptions',
+  'reviewCards', 'reviewLogs', 'reviewDecks', 'reviewMediaFiles'
 ];
 
 const REQUIRED_FIELDS = {
@@ -37,7 +39,16 @@ const REQUIRED_FIELDS = {
   crmCompanies: ['id', 'name'],
   crmDeals: ['id', 'title', 'stage'],
   crmActivities: ['id', 'title', 'type'],
-  globalGoals: ['id', 'title', 'status']
+  globalGoals: ['id', 'title', 'status'],
+  habits: ['id', 'name', 'status', 'currentTrackingRevisionId', 'currentScheduleRevisionId'],
+  habitTrackingRevisions: ['id', 'habitId', 'effectiveFrom'],
+  habitScheduleRevisions: ['id', 'habitId', 'effectiveFrom'],
+  habitEntries: ['id', 'habitId', 'localDate', 'trackingRevisionId'],
+  habitExceptions: ['id', 'habitId', 'startDate', 'endDate', 'kind'],
+  reviewCards: ['id', 'title', 'prompt', 'answer', 'state'],
+  reviewLogs: ['id', 'cardId', 'rating', 'previousState', 'nextState'],
+  reviewDecks: ['id', 'name', 'sourceFingerprint'],
+  reviewMediaFiles: ['id', 'deckId', 'originalName', 'vaultPath']
 };
 
 /** Parse and normalize a Achernus backup envelope without touching storage. */
@@ -57,7 +68,7 @@ export function parseBackup(raw, defaults = {}) {
   }
 
   const snapshot = parsed.snapshot;
-  if (!isRecord(snapshot) || ![1, 2, 3, 4, 5, 6, 7, 8].includes(snapshot.schemaVersion)
+  if (!isRecord(snapshot) || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(snapshot.schemaVersion)
     || typeof snapshot.exportedAt !== 'number' || !Number.isFinite(snapshot.exportedAt)) {
     throw new Error('The backup has an invalid or unsupported snapshot header.');
   }
@@ -69,7 +80,9 @@ export function parseBackup(raw, defaults = {}) {
         || (name === 'projectTaskTypes' && snapshot.schemaVersion < 5)
         || (name === 'taskSequences' && snapshot.schemaVersion < 6)
         || (name.startsWith('crm') && snapshot.schemaVersion < 7)
-        || (name === 'globalGoals' && snapshot.schemaVersion < 8);
+        || (name === 'globalGoals' && snapshot.schemaVersion < 8)
+        || (name.startsWith('habit') && snapshot.schemaVersion < 9)
+        || (name.startsWith('review') && snapshot.schemaVersion < (name === 'reviewCards' || name === 'reviewLogs' ? 10 : 11));
       if (!legacyOptional) throw new Error(`The backup is incomplete: "${name}" is missing or invalid.`);
     }
   }
@@ -85,9 +98,45 @@ export function parseBackup(raw, defaults = {}) {
     if (invalid) throw new Error(`The backup contains an invalid record in "${collection}".`);
   }
 
+  if (snapshot.schemaVersion >= 10) {
+    const states = new Set(['new', 'learning', 'review', 'suspended']);
+    const ratings = new Set(['again', 'hard', 'good', 'easy']);
+    const invalidCard = snapshot.reviewCards.some((card) =>
+      !states.has(card.state)
+      || !(card.sourcePath === null || typeof card.sourcePath === 'string')
+      || !(card.projectId === null || typeof card.projectId === 'string')
+      || !Array.isArray(card.tags) || card.tags.some((tag) => typeof tag !== 'string')
+      || !['dueAt', 'intervalDays', 'easeFactor', 'repetitions', 'lapses', 'createdAt', 'updatedAt'].every((key) => Number.isFinite(card[key]))
+      || !(card.lastReviewedAt === null || Number.isFinite(card.lastReviewedAt))
+    );
+    const invalidLog = snapshot.reviewLogs.some((log) =>
+      !ratings.has(log.rating) || !states.has(log.previousState) || !states.has(log.nextState)
+      || !['reviewedAt', 'previousDueAt', 'nextDueAt', 'intervalDays'].every((key) => Number.isFinite(log[key]))
+    );
+    if (invalidCard || invalidLog) throw new Error('The backup contains an invalid Review record.');
+  }
+
+  if (snapshot.schemaVersion >= 11) {
+    const invalidDeck = snapshot.reviewDecks.some((deck) =>
+      typeof deck.description !== 'string'
+      || typeof deck.sourcePackageName !== 'string'
+      || typeof deck.sourceFingerprint !== 'string'
+      || ![1, 2, 3].includes(deck.packageFormat)
+      || !['importedAt', 'updatedAt', 'noteCount', 'cardCount', 'mediaCount'].every((key) => Number.isFinite(deck[key]))
+      || !Array.isArray(deck.deckNames) || !Array.isArray(deck.noteTypes)
+    );
+    const invalidMedia = snapshot.reviewMediaFiles.some((media) =>
+      typeof media.originalName !== 'string' || typeof media.vaultPath !== 'string'
+      || typeof media.mimeType !== 'string'
+      || !Number.isFinite(media.sizeBytes) || media.sizeBytes < 0
+      || !Number.isFinite(media.createdAt)
+    );
+    if (invalidDeck || invalidMedia) throw new Error('The backup contains invalid imported Anki deck metadata.');
+  }
+
   return {
     ...snapshot,
-    schemaVersion: 8,
+    schemaVersion: snapshot.schemaVersion >= 11 ? 11 : snapshot.schemaVersion >= 10 ? 10 : snapshot.schemaVersion === 9 ? 9 : 8,
     boards: arrayOrEmpty(snapshot.boards),
     statuses: arrayOrFallback(snapshot.statuses, defaults.statuses),
     priorities: arrayOrFallback(snapshot.priorities, defaults.priorities),
@@ -106,7 +155,16 @@ export function parseBackup(raw, defaults = {}) {
     crmCompanies: arrayOrEmpty(snapshot.crmCompanies),
     crmDeals: arrayOrEmpty(snapshot.crmDeals),
     crmActivities: arrayOrEmpty(snapshot.crmActivities),
-    globalGoals: arrayOrEmpty(snapshot.globalGoals)
+    globalGoals: arrayOrEmpty(snapshot.globalGoals),
+    habits: arrayOrEmpty(snapshot.habits),
+    habitTrackingRevisions: arrayOrEmpty(snapshot.habitTrackingRevisions),
+    habitScheduleRevisions: arrayOrEmpty(snapshot.habitScheduleRevisions),
+    habitEntries: arrayOrEmpty(snapshot.habitEntries),
+    habitExceptions: arrayOrEmpty(snapshot.habitExceptions),
+    reviewCards: arrayOrEmpty(snapshot.reviewCards),
+    reviewLogs: arrayOrEmpty(snapshot.reviewLogs),
+    reviewDecks: arrayOrEmpty(snapshot.reviewDecks),
+    reviewMediaFiles: arrayOrEmpty(snapshot.reviewMediaFiles)
   };
 }
 

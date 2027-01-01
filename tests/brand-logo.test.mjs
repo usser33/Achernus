@@ -26,7 +26,7 @@ test("logo is embedded in the production bundle rather than resolved from an ins
   assert.match(main, /import brandLogoUrl from "\.\.\/assets\/black-flash-logo\.png"/);
   assert.match(build, /"\.png": "dataurl"/);
   assert.doesNotMatch(main, /getResourcePath\(`\$\{pluginDirectory\}\/assets\/black-flash-logo\.png`\)/);
-  assert.match(main, /saveAppearanceSettings, workspaceTelemetrySettings, saveWorkspaceTelemetrySettings, astronomyLocation, saveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, customBackgroundUrl, uploadAppearanceBackground, deleteAppearanceBackground\)/);
+  assert.match(main, /workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, customBackgroundUrl, uploadAppearanceBackground, deleteAppearanceBackground, objectGraphService, vaultGraphService, objectGraphSettings, saveObjectGraphSettings(?:, graphAnalyticsHistory, saveGraphAnalyticsHistory)?\)/);
   assert.match(view, /brandLogoUrl=\{this\.brandLogoUrl\}/);
   assert.match(view, /emeraldCitadelPanoramaUrl=\{this\.emeraldCitadelPanoramaUrl\}/);
   assert.match(view, /emeraldCitadelFrameUrl=\{this\.emeraldCitadelFrameUrl\}/);

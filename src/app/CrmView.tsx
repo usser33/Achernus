@@ -5,9 +5,10 @@ import { CRM_STAGES, buildActivityReport, buildCrmDashboardMetrics, buildPipelin
 
 type CrmTab = "dashboard" | "pipeline" | "contacts" | "companies" | "activities";
 type CrmReport = "pipeline" | "sales" | "activity";
+type CrmGraphTarget = { type: "contact" | "company" | "deal" | "activity"; id: string };
 type EditorState = { type: "contact" | "company" | "deal" | "activity"; record?: CrmContact | CrmCompany | CrmDeal | CrmActivity } | null;
 
-interface Props { service: CrmService; projects: Project[]; tasks: Task[]; onSelectProject: (id: string) => void; onSelectTask: (id: string) => void; }
+interface Props { service: CrmService; projects: Project[]; tasks: Task[]; onSelectProject: (id: string) => void; onSelectTask: (id: string) => void; initialObject?: CrmGraphTarget | null; onInitialObjectHandled?: () => void; }
 
 const money = (value: number, currency = "USD") => {
   try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(Number.isFinite(value) ? value : 0); }
@@ -19,8 +20,9 @@ const dateValue = (value: FormDataEntryValue | null) => { const text = String(va
 const valueText = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const valuesText = (form: FormData, key: string) => form.getAll(key).map(String).filter(Boolean);
 
-export function CrmView({ service, projects, tasks, onSelectProject, onSelectTask }: Props) {
+export function CrmView({ service, projects, tasks, onSelectProject, onSelectTask, initialObject, onInitialObjectHandled }: Props) {
   const [data, setData] = useState<CrmWorkspaceData>(EMPTY_CRM_WORKSPACE_DATA);
+  const [initialDataReady, setInitialDataReady] = useState(false);
   const [tab, setTab] = useState<CrmTab>("dashboard");
   const [report, setReport] = useState<CrmReport | null>(null);
   const [query, setQuery] = useState("");
@@ -31,8 +33,28 @@ export function CrmView({ service, projects, tasks, onSelectProject, onSelectTas
   const [stageFilter, setStageFilter] = useState<CrmDealStage | "all">("all");
   const [currencyFilter, setCurrencyFilter] = useState("all");
 
-  const refresh = async () => { try { setData(await service.load()); setError(null); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load CRM data."); } };
-  useEffect(() => { let active = true; const load = async () => { try { const next = await service.load(); if (active) setData(next); } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "Could not load CRM data."); } }; void load(); const unsubscribe = service.subscribe(() => { if (active) void load(); }); return () => { active = false; unsubscribe(); }; }, [service]);
+  const refresh = async () => { try { setData(await service.load()); setInitialDataReady(true); setError(null); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load CRM data."); setInitialDataReady(true); } };
+  useEffect(() => { let active = true; const load = async () => { try { const next = await service.load(); if (active) setData(next); } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "Could not load CRM data."); } finally { if (active) setInitialDataReady(true); } }; void load(); const unsubscribe = service.subscribe(() => { if (active) void load(); }); return () => { active = false; unsubscribe(); }; }, [service]);
+
+  useEffect(() => {
+    if (!initialObject || !initialDataReady) return;
+    let found = false;
+    if (initialObject.type === "contact") {
+      const record = data.contacts.find((item) => item.id === initialObject.id);
+      if (record) { setTab("contacts"); setQuery(""); setEditor({ type: "contact", record }); found = true; }
+    } else if (initialObject.type === "company") {
+      const record = data.companies.find((item) => item.id === initialObject.id);
+      if (record) { setTab("companies"); setQuery(""); setEditor({ type: "company", record }); found = true; }
+    } else if (initialObject.type === "deal") {
+      const record = data.deals.find((item) => item.id === initialObject.id);
+      if (record) { setTab("pipeline"); setQuery(""); setEditor({ type: "deal", record }); found = true; }
+    } else {
+      const record = data.activities.find((item) => item.id === initialObject.id);
+      if (record) { setTab("activities"); setQuery(record.title); found = true; }
+    }
+    if (!found) setError("The selected CRM record is no longer available.");
+    onInitialObjectHandled?.();
+  }, [data.activities, data.companies, data.contacts, data.deals, initialDataReady, initialObject, onInitialObjectHandled]);
 
   const metrics = useMemo(() => buildCrmDashboardMetrics(data), [data]);
   const contactById = useMemo(() => new Map(data.contacts.map((item) => [item.id, item])), [data.contacts]);

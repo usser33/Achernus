@@ -439,12 +439,34 @@ export interface SavedView {
   updatedAt: number;
 }
 
+export type WorkspacePageKind = "general" | "company" | "project" | "team" | "person";
+export type WorkspaceEntityReferenceType = "crm-company" | "project" | "project-team" | "crm-contact";
+
+/** A stable reference to an existing Achernus object; pages never own copies of entity data. */
+export interface WorkspaceEntityReference {
+  type: WorkspaceEntityReferenceType;
+  id: string;
+}
+
+export type WorkspaceLayoutMode = "freeform" | "single" | "two-column" | "three-column";
+
 export interface Dashboard {
   id: string;
   name: string;
   description: string;
   createdAt: number;
   updatedAt: number;
+  /** Optional page classification. Missing values are treated as legacy general pages. */
+  pageKind?: WorkspacePageKind;
+  /** Optional binding to an existing entity in the Achernus data layer. */
+  entityRef?: WorkspaceEntityReference | null;
+  icon?: string | null;
+  coverImage?: string | null;
+  /** Optional saved canvas composition; old pages default to freeform. */
+  layoutMode?: WorkspaceLayoutMode;
+  /** Reusable visual blueprint; hidden from page navigation. */
+  isTemplate?: boolean;
+  templatePageKind?: WorkspacePageKind;
 }
 
 export interface DashboardWidget {
@@ -457,14 +479,14 @@ export interface DashboardWidget {
 
 export interface ActivityRecord {
   id: string;
-  entityType: "task" | "project" | "board" | "time-entry" | "dashboard" | "note" | "system" | "crm-contact" | "crm-company" | "crm-deal" | "crm-activity" | "global-goal";
+  entityType: "task" | "project" | "board" | "time-entry" | "dashboard" | "note" | "system" | "crm-contact" | "crm-company" | "crm-deal" | "crm-activity" | "global-goal" | "habit";
   entityId: string;
   action: string;
   timestamp: number;
   metadata: Record<string, unknown>;
 }
 
-export type SyncEntityType = "task" | "time-entry" | "project" | "board" | "dashboard" | "dashboard-widget" | "saved-view" | "tag" | "task-tags" | "task-dependencies" | "task-status" | "priority-definition" | "task-field-definition" | "project-workspace-data" | "recurrence-rule" | "crm-contact" | "crm-company" | "crm-deal" | "crm-activity" | "global-goal";
+export type SyncEntityType = "habit" | "habit-tracking-revision" | "habit-schedule-revision" | "habit-entry" | "habit-exception" | "task" | "time-entry" | "project" | "board" | "dashboard" | "dashboard-widget" | "saved-view" | "tag" | "task-tags" | "task-dependencies" | "task-status" | "priority-definition" | "task-field-definition" | "project-workspace-data" | "recurrence-rule" | "crm-contact" | "crm-company" | "crm-deal" | "crm-activity" | "global-goal";
 export type SyncOperation = "upsert" | "delete";
 
 export interface SyncChange {
@@ -475,6 +497,165 @@ export interface SyncChange {
   localUpdatedAt: number;
   syncStatus: "pending" | "synced";
   payload: unknown;
+}
+
+
+export type HabitStatus = "active" | "paused" | "archived";
+export type HabitTrackingConfig =
+  | { mode: "binary" }
+  | { mode: "measurable"; metric: "duration" | "quantity" | "numeric"; unit: string; targetValue: number | null; targetOperator: "at-least" | "at-most" | "exact"; aggregation: "sum" | "latest" | "max" };
+export interface Habit { id: string; name: string; description: string; icon: string; color: string; category: string; status: HabitStatus; currentTrackingRevisionId: string; currentScheduleRevisionId: string; linkedGlobalGoalIds: string[]; linkedProjectIds: string[]; order: number; createdAt: number; updatedAt: number; archivedAt: number | null; }
+export interface HabitTrackingRevision { id: string; habitId: string; effectiveFrom: string; config: HabitTrackingConfig; createdAt: number; }
+export interface HabitScheduleRevision { id: string; habitId: string; effectiveFrom: string; rule: import("../../domain/habits/habit-scheduling.mjs").HabitScheduleRule; timeZone: string; weekStartsOn: import("../../domain/habits/habit-scheduling.mjs").HabitIsoWeekday; state: "active" | "paused"; createdAt: number; }
+export interface HabitEntry { id: string; habitId: string; localDate: string; trackingRevisionId: string; recordedAt: number; value: number | null; unitSnapshot: string | null; note: string; source: "manual" | "timer" | "task"; sourceId: string | null; createdAt: number; updatedAt: number; }
+export interface HabitException { id: string; habitId: string; startDate: string; endDate: string; kind: "rest" | "excused" | "skipped"; note: string; createdAt: number; }
+
+export type ReviewCardState = "new" | "learning" | "review" | "suspended";
+export type ReviewRating = "again" | "hard" | "good" | "easy";
+export type ReviewConfidence = "guess" | "unsure" | "sure";
+
+export type ReviewFSRSStateValue = 0 | 1 | 2 | 3;
+export type ReviewFSRSMigration = "fresh" | "replayed" | "estimated";
+
+/** Persisted FSRS-6 memory state. The due date is retained on SM-2 migration. */
+export interface ReviewFSRSState {
+  version: 1;
+  model: "FSRS-6";
+  state: ReviewFSRSStateValue;
+  dueAt: number;
+  stability: number;
+  difficulty: number;
+  elapsedDays: number;
+  scheduledDays: number;
+  learningSteps: number;
+  repetitions: number;
+  lapses: number;
+  lastReviewedAt: number | null;
+  migration: ReviewFSRSMigration;
+}
+
+export interface ReviewFSRSLog {
+  model: "FSRS-6";
+  before: ReviewFSRSState;
+  after: ReviewFSRSState;
+  schedulerLog: {
+    state: ReviewFSRSStateValue;
+    dueAt: number;
+    stability: number;
+    difficulty: number;
+    elapsedDays: number;
+    lastElapsedDays: number;
+    scheduledDays: number;
+    learningSteps: number;
+    reviewedAt: number;
+  };
+}
+
+/** A local-first flashcard linked to an optional Vault note and project. */
+export interface ReviewAnkiTemplate {
+  name: string;
+  ord: number;
+  front: string;
+  back: string;
+}
+
+export interface ReviewAnkiNoteType {
+  id: string;
+  name: string;
+  fields: string[];
+  css: string;
+  templates: ReviewAnkiTemplate[];
+  kind: "standard" | "cloze" | "image-occlusion" | "unknown";
+}
+
+export interface ReviewAnkiCardSource {
+  deckId: string;
+  sourceKey: string;
+  sourceDeckName: string;
+  sourceNoteGuid: string;
+  sourceNoteId: number;
+  sourceCardId: number;
+  sourceModifiedAt: number;
+  noteTypeId: string;
+  cardOrdinal: number;
+  templateName: string;
+  cardFlag?: number;
+  fields: Record<string, string>;
+}
+
+export interface ReviewDeck {
+  id: string;
+  name: string;
+  description: string;
+  sourcePackageName: string;
+  sourceFingerprint: string;
+  packageFormat: 1 | 2 | 3;
+  importedAt: number;
+  updatedAt: number;
+  noteCount: number;
+  cardCount: number;
+  mediaCount: number;
+  deckNames: string[];
+  noteTypes: ReviewAnkiNoteType[];
+}
+
+export interface ReviewMediaFile {
+  id: string;
+  deckId: string;
+  originalName: string;
+  vaultPath: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: number;
+}
+
+export interface ReviewCard {
+  id: string;
+  title: string;
+  prompt: string;
+  answer: string;
+  sourcePath: string | null;
+  projectId: string | null;
+  tags: string[];
+  /** User-defined competency axis used by the FSRS-aware Skill Radar. */
+  skillArea?: string | null;
+  /** Stable importer key (Anki GUID + card ordinal) for safe re-imports. */
+  sourceKey?: string;
+  sourceDeckId?: string;
+  /** Rich source metadata for an imported Anki card. */
+  anki?: ReviewAnkiCardSource;
+  /** Canonical FSRS-6 memory state; absent only on legacy records awaiting migration. */
+  fsrs?: ReviewFSRSState;
+  state: ReviewCardState;
+  dueAt: number;
+  intervalDays: number;
+  easeFactor: number;
+  repetitions: number;
+  lapses: number;
+  lastReviewedAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Immutable scheduling history for one review response. */
+export interface ReviewLog {
+  id: string;
+  cardId: string;
+  rating: ReviewRating;
+  /** User-declared confidence before revealing the FSRS grade. */
+  confidence?: ReviewConfidence;
+  /** Button selected before confidence mapping; rating remains the actual FSRS input. */
+  selectedRating?: ReviewRating;
+  /** Time from card presentation to grade selection; capped at 60 seconds. */
+  timeSpentMs?: number;
+  reviewedAt: number;
+  previousState: ReviewCardState;
+  nextState: ReviewCardState;
+  previousDueAt: number;
+  nextDueAt: number;
+  intervalDays: number;
+  /** FSRS memory-state transition and scheduler log; absent on pre-FSRS history. */
+  fsrs?: ReviewFSRSLog;
 }
 
 export interface WorkspaceSnapshot {
@@ -513,6 +694,17 @@ export interface WorkspaceSnapshot {
   crmActivities?: CrmActivity[];
   /** Workspace-wide goals introduced in snapshot schema v8. */
   globalGoals?: GlobalGoal[];
+  habits?: Habit[];
+  habitTrackingRevisions?: HabitTrackingRevision[];
+  habitScheduleRevisions?: HabitScheduleRevision[];
+  habitEntries?: HabitEntry[];
+  habitExceptions?: HabitException[];
+  /** Review cards and their scheduling history introduced in snapshot schema v10. */
+  reviewCards?: ReviewCard[];
+  reviewLogs?: ReviewLog[];
+  /** Imported Anki deck metadata and local media references introduced in schema v11. */
+  reviewDecks?: ReviewDeck[];
+  reviewMediaFiles?: ReviewMediaFile[];
 }
 
 export const DEFAULT_STATUSES: TaskStatusDefinition[] = [

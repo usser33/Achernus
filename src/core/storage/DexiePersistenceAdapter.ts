@@ -1,6 +1,15 @@
 import type { Table } from "dexie";
 import type {
   ActivityRecord,
+  Habit,
+  HabitTrackingRevision,
+  HabitScheduleRevision,
+  HabitEntry,
+  HabitException,
+  ReviewCard,
+  ReviewLog,
+  ReviewDeck,
+  ReviewMediaFile,
   CrmActivity,
   CrmCompany,
   CrmContact,
@@ -32,6 +41,8 @@ import { DEFAULT_PRIORITIES, DEFAULT_STATUSES } from "../models/entities";
 import type { PersistenceAdapter } from "./PersistenceAdapter";
 import { WorkspaceDatabase } from "./WorkspaceDatabase";
 import { normalizeTaskRecord } from "../../domain/tasks/task-record.mjs";
+import { normalizeHabitExceptions, normalizeHabitScheduleRevisions } from "../../domain/habits/habit-scheduling.mjs";
+import { normalizeHabitTrackingRevisions, validateHabitEntryAgainstTracking } from "../../domain/habits/habit-validation.mjs";
 import { formatTaskIssueKey, getNextTaskIssueNumber, normalizeTaskIssueKeys, parseTaskIssueNumber, selectStableTaskIssueKey, TASK_ISSUE_PREFIX, TASK_ISSUE_SEQUENCE_ID } from "../../domain/tasks/task-issue-keys.mjs";
 
 export class DexiePersistenceAdapter implements PersistenceAdapter {
@@ -160,6 +171,239 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
     await this.db.transaction("rw", [this.db.crmActivities, this.db.syncChanges], async () => {
       await this.db.crmActivities.delete(id);
       await this.db.syncChanges.add({ id: createId(), entityType: "crm-activity", entityId: id, operation: "delete", localUpdatedAt: Date.now(), syncStatus: "pending", payload: null });
+    });
+  }
+
+
+  async getReviewCardBySourceKey(sourceKey: string): Promise<ReviewCard | undefined> {
+    return this.db.reviewCards.where("sourceKey").equals(sourceKey).first();
+  }
+  async listReviewDecks(): Promise<ReviewDeck[]> {
+    return this.db.reviewDecks.orderBy("importedAt").reverse().toArray();
+  }
+  async getReviewDeck(id: string): Promise<ReviewDeck | undefined> {
+    return this.db.reviewDecks.get(id);
+  }
+  async saveReviewDeck(deck: ReviewDeck): Promise<void> {
+    await this.db.reviewDecks.put(deck);
+  }
+  async importReviewDeck(deck: ReviewDeck, cards: ReviewCard[], mediaFiles: ReviewMediaFile[]): Promise<void> {
+    await this.db.transaction("rw", [this.db.reviewDecks, this.db.reviewCards, this.db.reviewMediaFiles], async () => {
+      await this.db.reviewDecks.put(deck);
+      // A newer package may remove or rename media entries; replace only this deck's media index.
+      await this.db.reviewMediaFiles.where("deckId").equals(deck.id).delete();
+      if (cards.length) await this.db.reviewCards.bulkPut(cards);
+      if (mediaFiles.length) await this.db.reviewMediaFiles.bulkPut(mediaFiles);
+    });
+  }
+  async deleteReviewDeck(id: string): Promise<ReviewMediaFile[]> {
+    return this.db.transaction("rw", [this.db.reviewDecks, this.db.reviewCards, this.db.reviewLogs, this.db.reviewMediaFiles], async () => {
+      const mediaFiles = await this.db.reviewMediaFiles.where("deckId").equals(id).toArray();
+      const cards = await this.db.reviewCards.where("sourceDeckId").equals(id).toArray();
+      const cardIds = cards.map((card) => card.id);
+      if (cardIds.length) {
+        await this.db.reviewCards.bulkDelete(cardIds);
+        await this.db.reviewLogs.where("cardId").anyOf(cardIds).delete();
+      }
+      await this.db.reviewMediaFiles.where("deckId").equals(id).delete();
+      await this.db.reviewDecks.delete(id);
+      return mediaFiles;
+    });
+  }
+  async listReviewMediaFiles(deckId?: string): Promise<ReviewMediaFile[]> {
+    return deckId
+      ? this.db.reviewMediaFiles.where("deckId").equals(deckId).toArray()
+      : this.db.reviewMediaFiles.toArray();
+  }
+
+  async listReviewCards(): Promise<ReviewCard[]> {
+    return this.db.reviewCards.orderBy("createdAt").reverse().toArray();
+  }
+  async getReviewCard(id: string): Promise<ReviewCard | undefined> {
+    return this.db.reviewCards.get(id);
+  }
+  async saveReviewCard(card: ReviewCard): Promise<void> {
+    await this.db.reviewCards.put(card);
+  }
+  async recordReview(card: ReviewCard, log: ReviewLog): Promise<void> {
+    await this.db.transaction("rw", [this.db.reviewCards, this.db.reviewLogs], async () => {
+      await this.db.reviewCards.put(card);
+      await this.db.reviewLogs.add(log);
+    });
+  }
+  async deleteReviewCard(id: string): Promise<void> {
+    await this.db.transaction("rw", [this.db.reviewCards, this.db.reviewLogs], async () => {
+      await this.db.reviewCards.delete(id);
+      await this.db.reviewLogs.where("cardId").equals(id).delete();
+    });
+  }
+  async listReviewLogs(limit = 5000): Promise<ReviewLog[]> {
+    const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(20000, Math.floor(limit))) : 5000;
+    return this.db.reviewLogs.orderBy("reviewedAt").reverse().limit(safeLimit).toArray();
+  }
+
+  async listAllReviewLogs(): Promise<ReviewLog[]> {
+    return this.db.reviewLogs.orderBy("reviewedAt").toArray();
+  }
+
+  async listHabits(): Promise<Habit[]> { return this.db.habits.orderBy("order").toArray(); }
+  async getHabit(id: string): Promise<Habit | undefined> { return this.db.habits.get(id); }
+  async saveHabit(habit: Habit): Promise<void> {
+    await this.db.transaction("rw", [this.db.habits, this.db.syncChanges], async () => {
+      await this.db.habits.put(habit);
+      await this.db.syncChanges.add({ id: createId(), entityType: "habit", entityId: habit.id, operation: "upsert", localUpdatedAt: Date.now(), syncStatus: "pending", payload: habit });
+    });
+  }
+  async createHabitBundle(habit: Habit, tracking: HabitTrackingRevision, schedule: HabitScheduleRevision): Promise<void> {
+    await this.db.transaction("rw", [this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.syncChanges], async () => {
+      await this.db.habits.add(habit);
+      await this.db.habitTrackingRevisions.add(tracking);
+      await this.db.habitScheduleRevisions.add(schedule);
+      const timestamp = Date.now();
+      await this.db.syncChanges.bulkAdd([
+        { id: createId(), entityType: "habit", entityId: habit.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: habit },
+        { id: createId(), entityType: "habit-tracking-revision", entityId: tracking.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: tracking },
+        { id: createId(), entityType: "habit-schedule-revision", entityId: schedule.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: schedule }
+      ]);
+    });
+  }
+  async saveHabitWithTrackingRevision(habit: Habit, revision: HabitTrackingRevision): Promise<void> {
+    if (revision.habitId !== habit.id || habit.currentTrackingRevisionId !== revision.id) {
+      throw new Error("The tracking revision and habit pointer must belong to the same habit.");
+    }
+    await this.db.transaction("rw", [this.db.habits, this.db.habitTrackingRevisions, this.db.syncChanges], async () => {
+      const storedHabit = await this.db.habits.get(habit.id);
+      if (!storedHabit) throw new Error("Cannot revise a habit that no longer exists.");
+      const rows = await this.db.habitTrackingRevisions.where("habitId").equals(habit.id).toArray();
+      const orderedRows = rows.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+      const latest = orderedRows[orderedRows.length - 1];
+      if (!latest || storedHabit.currentTrackingRevisionId !== latest.id) throw new Error("Habit tracking was changed by another operation. Reload and try again.");
+      normalizeHabitTrackingRevisions([...rows, revision], habit.id);
+      await this.db.habitTrackingRevisions.add(revision);
+      await this.db.habits.put(habit);
+      const timestamp = Date.now();
+      await this.db.syncChanges.bulkAdd([
+        { id: createId(), entityType: "habit-tracking-revision", entityId: revision.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: revision },
+        { id: createId(), entityType: "habit", entityId: habit.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: habit }
+      ]);
+    });
+  }
+
+  async saveHabitWithScheduleRevision(habit: Habit, revision: HabitScheduleRevision): Promise<void> {
+    const expectedState = habit.status === "active" ? "active" : "paused";
+    if (revision.habitId !== habit.id || habit.currentScheduleRevisionId !== revision.id || revision.state !== expectedState) {
+      throw new Error("The schedule revision, habit status and current revision pointer must agree.");
+    }
+    await this.db.transaction("rw", [this.db.habits, this.db.habitScheduleRevisions, this.db.syncChanges], async () => {
+      const storedHabit = await this.db.habits.get(habit.id);
+      if (!storedHabit) throw new Error("Cannot revise a habit that no longer exists.");
+      const rows = await this.db.habitScheduleRevisions.where("habitId").equals(habit.id).toArray();
+      const orderedRows = rows.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+      const latest = orderedRows[orderedRows.length - 1];
+      if (!latest || storedHabit.currentScheduleRevisionId !== latest.id) throw new Error("Habit schedule was changed by another operation. Reload and try again.");
+      normalizeHabitScheduleRevisions([...rows, revision]);
+      await this.db.habitScheduleRevisions.add(revision);
+      await this.db.habits.put(habit);
+      const timestamp = Date.now();
+      await this.db.syncChanges.bulkAdd([
+        { id: createId(), entityType: "habit-schedule-revision", entityId: revision.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: revision },
+        { id: createId(), entityType: "habit", entityId: habit.id, operation: "upsert", localUpdatedAt: timestamp, syncStatus: "pending", payload: habit }
+      ]);
+    });
+  }
+  async deleteHabit(id: string): Promise<void> {
+    await this.db.transaction("rw", [this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.habitEntries, this.db.habitExceptions, this.db.syncChanges], async () => {
+      await this.db.habits.delete(id);
+      const [tracking, schedules, entries, exceptions] = await Promise.all([
+        this.db.habitTrackingRevisions.where("habitId").equals(id).toArray(),
+        this.db.habitScheduleRevisions.where("habitId").equals(id).toArray(),
+        this.db.habitEntries.where("habitId").equals(id).toArray(),
+        this.db.habitExceptions.where("habitId").equals(id).toArray()
+      ]);
+      await Promise.all([
+        this.db.habitTrackingRevisions.where("habitId").equals(id).delete(),
+        this.db.habitScheduleRevisions.where("habitId").equals(id).delete(),
+        this.db.habitEntries.where("habitId").equals(id).delete(),
+        this.db.habitExceptions.where("habitId").equals(id).delete()
+      ]);
+      const timestamp = Date.now();
+      for (const entity of [
+        ...tracking.map((row) => ["habit-tracking-revision", row.id] as const),
+        ...schedules.map((row) => ["habit-schedule-revision", row.id] as const),
+        ...entries.map((row) => ["habit-entry", row.id] as const),
+        ...exceptions.map((row) => ["habit-exception", row.id] as const),
+        ["habit", id] as const
+      ]) await this.db.syncChanges.add({ id: createId(), entityType: entity[0], entityId: entity[1], operation: "delete", localUpdatedAt: timestamp, syncStatus: "pending", payload: null });
+    });
+  }
+  async listHabitTrackingRevisions(habitId: string): Promise<HabitTrackingRevision[]> {
+    return (await this.db.habitTrackingRevisions.where("habitId").equals(habitId).toArray()).sort((a,b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  }
+  async saveHabitTrackingRevision(revision: HabitTrackingRevision): Promise<void> {
+    await this.db.transaction("rw", [this.db.habitTrackingRevisions, this.db.syncChanges], async () => {
+      const rows = await this.db.habitTrackingRevisions.where("habitId").equals(revision.habitId).toArray();
+      if (rows.some((row) => row.effectiveFrom === revision.effectiveFrom || row.id === revision.id)) throw new Error("Tracking revisions are immutable and require a unique effective date.");
+      await this.db.habitTrackingRevisions.put(revision);
+      await this.db.syncChanges.add({ id: createId(), entityType: "habit-tracking-revision", entityId: revision.id, operation: "upsert", localUpdatedAt: Date.now(), syncStatus: "pending", payload: revision });
+    });
+  }
+  async listHabitScheduleRevisions(habitId: string): Promise<HabitScheduleRevision[]> {
+    return (await this.db.habitScheduleRevisions.where("habitId").equals(habitId).toArray()).sort((a,b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  }
+  async saveHabitScheduleRevision(revision: HabitScheduleRevision): Promise<void> {
+    await this.db.transaction("rw", [this.db.habitScheduleRevisions, this.db.syncChanges], async () => {
+      const rows = await this.db.habitScheduleRevisions.where("habitId").equals(revision.habitId).toArray();
+      if (rows.some((row) => row.effectiveFrom === revision.effectiveFrom || row.id === revision.id)) throw new Error("Schedule revisions are immutable and require a unique effective date.");
+      await this.db.habitScheduleRevisions.put(revision);
+      await this.db.syncChanges.add({ id: createId(), entityType: "habit-schedule-revision", entityId: revision.id, operation: "upsert", localUpdatedAt: Date.now(), syncStatus: "pending", payload: revision });
+    });
+  }
+  async listHabitEntries(habitId: string, startDate?: string, endDate?: string): Promise<HabitEntry[]> {
+    const rows = await this.db.habitEntries.where("habitId").equals(habitId).toArray();
+    return rows.filter((row) => (!startDate || row.localDate >= startDate) && (!endDate || row.localDate <= endDate)).sort((a,b) => a.recordedAt - b.recordedAt);
+  }
+  async getHabitEntry(id: string): Promise<HabitEntry | undefined> { return this.db.habitEntries.get(id); }
+  async saveHabitEntry(entry: HabitEntry): Promise<void> {
+    await this.db.transaction("rw", [this.db.habits, this.db.habitEntries, this.db.habitTrackingRevisions, this.db.syncChanges], async () => {
+      if (!(await this.db.habits.get(entry.habitId))) throw new Error("Cannot record an entry for a habit that no longer exists.");
+      const revisions = await this.db.habitTrackingRevisions.where("habitId").equals(entry.habitId).toArray();
+      const tracking = validateHabitEntryAgainstTracking(entry, revisions);
+      const existing = await this.db.habitEntries.get(entry.id);
+      if (existing && existing.habitId !== entry.habitId) throw new Error("A habit entry cannot be moved between habits.");
+      if (tracking.config.mode === "binary") {
+        const sameDay = await this.db.habitEntries.where("[habitId+localDate]").equals([entry.habitId, entry.localDate]).toArray();
+        if (sameDay.some((row) => row.id !== entry.id)) {
+          throw new Error("This binary habit is already completed for the selected date.");
+        }
+      }
+      await this.db.habitEntries.put(entry);
+      await this.db.syncChanges.add({ id: createId(), entityType: "habit-entry", entityId: entry.id, operation: "upsert", localUpdatedAt: Date.now(), syncStatus: "pending", payload: entry });
+    });
+  }
+  async deleteHabitEntry(id: string): Promise<void> {
+    await this.db.transaction("rw", [this.db.habitEntries, this.db.syncChanges], async () => {
+      await this.db.habitEntries.delete(id);
+      await this.db.syncChanges.add({ id: createId(), entityType: "habit-entry", entityId: id, operation: "delete", localUpdatedAt: Date.now(), syncStatus: "pending", payload: null });
+    });
+  }
+  async listHabitExceptions(habitId: string): Promise<HabitException[]> {
+    return (await this.db.habitExceptions.where("habitId").equals(habitId).toArray()).sort((a,b) => a.startDate.localeCompare(b.startDate));
+  }
+  async saveHabitException(exception: HabitException): Promise<void> {
+    await this.db.transaction("rw", [this.db.habits, this.db.habitExceptions, this.db.syncChanges], async () => {
+      if (!(await this.db.habits.get(exception.habitId))) throw new Error("Cannot add an exception for a habit that no longer exists.");
+      const existing = await this.db.habitExceptions.get(exception.id);
+      if (existing && existing.habitId !== exception.habitId) throw new Error("A habit exception cannot be moved between habits.");
+      const rows = await this.db.habitExceptions.where("habitId").equals(exception.habitId).toArray();
+      normalizeHabitExceptions([...rows.filter((row) => row.id !== exception.id), exception], exception.habitId);
+      await this.db.habitExceptions.put(exception);
+      await this.db.syncChanges.add({ id: createId(), entityType: "habit-exception", entityId: exception.id, operation: "upsert", localUpdatedAt: Date.now(), syncStatus: "pending", payload: exception });
+    });
+  }
+  async deleteHabitException(id: string): Promise<void> {
+    await this.db.transaction("rw", [this.db.habitExceptions, this.db.syncChanges], async () => {
+      await this.db.habitExceptions.delete(id);
+      await this.db.syncChanges.add({ id: createId(), entityType: "habit-exception", entityId: id, operation: "delete", localUpdatedAt: Date.now(), syncStatus: "pending", payload: null });
     });
   }
 
@@ -314,7 +558,9 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       this.db.projects, this.db.tasks, this.db.syncChanges, this.db.projectGoals, this.db.projectMilestones,
       this.db.projectCrmRecords, this.db.projectCrmActivities, this.db.projectFields, this.db.projectMetrics,
       this.db.projectTeamMembers, this.db.projectTaskTypes, this.db.projectNotes,
-      this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals
+      this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals,
+      this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.habitEntries, this.db.habitExceptions,
+      this.db.reviewCards, this.db.reviewLogs, this.db.reviewDecks, this.db.reviewMediaFiles
     ], async () => {
       const removedProjectGoals = await this.db.projectGoals.where("projectId").equals(id).toArray();
       const removedGoalIds = new Set(removedProjectGoals.map((goal) => goal.id));
@@ -844,13 +1090,15 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       this.db.activityLog, this.db.syncChanges, this.db.taskSequences, this.db.projectGoals, this.db.projectMilestones,
       this.db.projectCrmRecords, this.db.projectCrmActivities, this.db.projectFields, this.db.projectMetrics,
       this.db.projectTeamMembers, this.db.projectTaskTypes, this.db.projectNotes,
-      this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals
+      this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals,
+      this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.habitEntries, this.db.habitExceptions,
+      this.db.reviewCards, this.db.reviewLogs, this.db.reviewDecks, this.db.reviewMediaFiles
     ];
     return this.db.transaction("r", tables, async () => {
       const [tasks, projects, boards, tags, taskTags, dependencies, statuses, priorities, fieldDefinitions,
         timeEntries, recurrenceRules, savedViews, dashboards, widgets, activityLog, syncChanges,
         taskSequences, projectGoals, projectMilestones, projectCrmRecords, projectCrmActivities, projectFields, projectMetrics,
-        projectTeamMembers, projectTaskTypes, projectNotes, crmContacts, crmCompanies, crmDeals, crmActivities, globalGoals] = await Promise.all([
+        projectTeamMembers, projectTaskTypes, projectNotes, crmContacts, crmCompanies, crmDeals, crmActivities, globalGoals, habits, habitTrackingRevisions, habitScheduleRevisions, habitEntries, habitExceptions, reviewCards, reviewLogs, reviewDecks, reviewMediaFiles] = await Promise.all([
         this.db.tasks.toArray(), this.db.projects.toArray(), this.db.boards.toArray(), this.db.tags.toArray(), this.db.taskTags.toArray(),
         this.db.dependencies.toArray(), this.db.statuses.toArray(), this.db.priorities.toArray(),
         this.db.fieldDefinitions.toArray(), this.db.timeEntries.toArray(), this.db.recurrenceRules.toArray(),
@@ -858,20 +1106,23 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
         this.db.activityLog.toArray(), this.db.syncChanges.toArray(), this.db.taskSequences.toArray(), this.db.projectGoals.toArray(), this.db.projectMilestones.toArray(),
         this.db.projectCrmRecords.toArray(), this.db.projectCrmActivities.toArray(), this.db.projectFields.toArray(),
         this.db.projectMetrics.toArray(), this.db.projectTeamMembers.toArray(), this.db.projectTaskTypes.toArray(), this.db.projectNotes.toArray(),
-        this.db.crmContacts.toArray(), this.db.crmCompanies.toArray(), this.db.crmDeals.toArray(), this.db.crmActivities.toArray(), this.db.globalGoals.toArray()
+        this.db.crmContacts.toArray(), this.db.crmCompanies.toArray(), this.db.crmDeals.toArray(), this.db.crmActivities.toArray(), this.db.globalGoals.toArray(),
+        this.db.habits.toArray(), this.db.habitTrackingRevisions.toArray(), this.db.habitScheduleRevisions.toArray(), this.db.habitEntries.toArray(), this.db.habitExceptions.toArray(),
+        this.db.reviewCards.toArray(), this.db.reviewLogs.toArray(), this.db.reviewDecks.toArray(), this.db.reviewMediaFiles.toArray()
       ]);
       return {
-        schemaVersion: 8, exportedAt: Date.now(), tasks: tasks.map(normalizeTaskRecord), projects, boards, tags, taskTags, dependencies,
+        schemaVersion: 11, exportedAt: Date.now(), tasks: tasks.map(normalizeTaskRecord), projects, boards, tags, taskTags, dependencies,
         statuses, priorities, fieldDefinitions, timeEntries, recurrenceRules, savedViews,
         dashboards, widgets, activityLog, syncChanges, taskSequences, projectGoals, projectMilestones, projectCrmRecords,
         projectCrmActivities, projectFields, projectMetrics, projectTeamMembers, projectTaskTypes, projectNotes,
-        crmContacts, crmCompanies, crmDeals, crmActivities, globalGoals
+        crmContacts, crmCompanies, crmDeals, crmActivities, globalGoals,
+        habits, habitTrackingRevisions, habitScheduleRevisions, habitEntries, habitExceptions, reviewCards, reviewLogs, reviewDecks, reviewMediaFiles
       };
     });
   }
 
   async importSnapshot(snapshot: WorkspaceSnapshot): Promise<void> {
-    if (snapshot.schemaVersion !== 1 && snapshot.schemaVersion !== 2 && snapshot.schemaVersion !== 3 && snapshot.schemaVersion !== 4 && snapshot.schemaVersion !== 5 && snapshot.schemaVersion !== 6 && snapshot.schemaVersion !== 7 && snapshot.schemaVersion !== 8) {
+    if (snapshot.schemaVersion !== 1 && snapshot.schemaVersion !== 2 && snapshot.schemaVersion !== 3 && snapshot.schemaVersion !== 4 && snapshot.schemaVersion !== 5 && snapshot.schemaVersion !== 6 && snapshot.schemaVersion !== 7 && snapshot.schemaVersion !== 8 && snapshot.schemaVersion !== 9 && snapshot.schemaVersion !== 10 && snapshot.schemaVersion !== 11) {
       throw new Error(`Unsupported backup schema version: ${snapshot.schemaVersion}`);
     }
     await this.db.transaction("rw", [
@@ -881,7 +1132,9 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       this.db.activityLog, this.db.syncChanges, this.db.taskSequences, this.db.projectGoals, this.db.projectMilestones,
       this.db.projectCrmRecords, this.db.projectCrmActivities, this.db.projectFields, this.db.projectMetrics,
       this.db.projectTeamMembers, this.db.projectTaskTypes, this.db.projectNotes,
-      this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals
+      this.db.crmContacts, this.db.crmCompanies, this.db.crmDeals, this.db.crmActivities, this.db.globalGoals,
+      this.db.habits, this.db.habitTrackingRevisions, this.db.habitScheduleRevisions, this.db.habitEntries, this.db.habitExceptions,
+      this.db.reviewCards, this.db.reviewLogs, this.db.reviewDecks, this.db.reviewMediaFiles
     ], async () => {
       await Promise.all([
         this.db.tasks.clear(), this.db.projects.clear(), this.db.boards.clear(), this.db.tags.clear(), this.db.taskTags.clear(),
@@ -891,7 +1144,9 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
         this.db.activityLog.clear(), this.db.syncChanges.clear(), this.db.taskSequences.clear(), this.db.projectGoals.clear(), this.db.projectMilestones.clear(),
         this.db.projectCrmRecords.clear(), this.db.projectCrmActivities.clear(), this.db.projectFields.clear(),
         this.db.projectMetrics.clear(), this.db.projectTeamMembers.clear(), this.db.projectTaskTypes.clear(), this.db.projectNotes.clear(),
-        this.db.crmContacts.clear(), this.db.crmCompanies.clear(), this.db.crmDeals.clear(), this.db.crmActivities.clear(), this.db.globalGoals.clear()
+        this.db.crmContacts.clear(), this.db.crmCompanies.clear(), this.db.crmDeals.clear(), this.db.crmActivities.clear(), this.db.globalGoals.clear(),
+        this.db.habits.clear(), this.db.habitTrackingRevisions.clear(), this.db.habitScheduleRevisions.clear(), this.db.habitEntries.clear(), this.db.habitExceptions.clear(),
+        this.db.reviewCards.clear(), this.db.reviewLogs.clear(), this.db.reviewDecks.clear(), this.db.reviewMediaFiles.clear()
       ]);
       const normalizedTasks = normalizeTaskIssueKeys(snapshot.tasks ?? []);
       const importedSequence = (snapshot.taskSequences ?? []).find((item) => item.id === TASK_ISSUE_SEQUENCE_ID);
@@ -938,6 +1193,15 @@ export class DexiePersistenceAdapter implements PersistenceAdapter {
       if (snapshot.crmDeals?.length) await this.db.crmDeals.bulkPut(snapshot.crmDeals);
       if (snapshot.crmActivities?.length) await this.db.crmActivities.bulkPut(snapshot.crmActivities);
       if (snapshot.globalGoals?.length) await this.db.globalGoals.bulkPut(snapshot.globalGoals);
+      if (snapshot.habits?.length) await this.db.habits.bulkPut(snapshot.habits);
+      if (snapshot.habitTrackingRevisions?.length) await this.db.habitTrackingRevisions.bulkPut(snapshot.habitTrackingRevisions);
+      if (snapshot.habitScheduleRevisions?.length) await this.db.habitScheduleRevisions.bulkPut(snapshot.habitScheduleRevisions);
+      if (snapshot.habitEntries?.length) await this.db.habitEntries.bulkPut(snapshot.habitEntries);
+      if (snapshot.habitExceptions?.length) await this.db.habitExceptions.bulkPut(snapshot.habitExceptions);
+      if (snapshot.reviewCards?.length) await this.db.reviewCards.bulkPut(snapshot.reviewCards);
+      if (snapshot.reviewLogs?.length) await this.db.reviewLogs.bulkPut(snapshot.reviewLogs);
+      if (snapshot.reviewDecks?.length) await this.db.reviewDecks.bulkPut(snapshot.reviewDecks);
+      if (snapshot.reviewMediaFiles?.length) await this.db.reviewMediaFiles.bulkPut(snapshot.reviewMediaFiles);
     });
   }
 

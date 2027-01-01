@@ -1,5 +1,14 @@
 import type {
   ActivityRecord,
+  Habit,
+  HabitTrackingRevision,
+  HabitScheduleRevision,
+  HabitEntry,
+  HabitException,
+  ReviewCard,
+  ReviewLog,
+  ReviewDeck,
+  ReviewMediaFile,
   CrmActivity,
   CrmCompany,
   CrmContact,
@@ -48,6 +57,38 @@ export interface PersistenceAdapter {
   listCrmActivities(): Promise<CrmActivity[]>;
   saveCrmActivity(activity: CrmActivity): Promise<void>;
   deleteCrmActivity(id: string): Promise<void>;
+  listReviewCards(): Promise<ReviewCard[]>;
+  getReviewCard(id: string): Promise<ReviewCard | undefined>;
+  getReviewCardBySourceKey(sourceKey: string): Promise<ReviewCard | undefined>;
+  saveReviewCard(card: ReviewCard): Promise<void>;
+  listReviewDecks(): Promise<ReviewDeck[]>;
+  getReviewDeck(id: string): Promise<ReviewDeck | undefined>;
+  saveReviewDeck(deck: ReviewDeck): Promise<void>;
+  importReviewDeck(deck: ReviewDeck, cards: ReviewCard[], mediaFiles: ReviewMediaFile[]): Promise<void>;
+  deleteReviewDeck(id: string): Promise<ReviewMediaFile[]>;
+  listReviewMediaFiles(deckId?: string): Promise<ReviewMediaFile[]>;
+  recordReview(card: ReviewCard, log: ReviewLog): Promise<void>;
+  deleteReviewCard(id: string): Promise<void>;
+  listReviewLogs(limit?: number): Promise<ReviewLog[]>;
+  listAllReviewLogs(): Promise<ReviewLog[]>;
+  listHabits(): Promise<Habit[]>;
+  getHabit(id: string): Promise<Habit | undefined>;
+  saveHabit(habit: Habit): Promise<void>;
+  createHabitBundle(habit: Habit, tracking: HabitTrackingRevision, schedule: HabitScheduleRevision): Promise<void>;
+  saveHabitWithTrackingRevision(habit: Habit, revision: HabitTrackingRevision): Promise<void>;
+  saveHabitWithScheduleRevision(habit: Habit, revision: HabitScheduleRevision): Promise<void>;
+  deleteHabit(id: string): Promise<void>;
+  listHabitTrackingRevisions(habitId: string): Promise<HabitTrackingRevision[]>;
+  saveHabitTrackingRevision(revision: HabitTrackingRevision): Promise<void>;
+  listHabitScheduleRevisions(habitId: string): Promise<HabitScheduleRevision[]>;
+  saveHabitScheduleRevision(revision: HabitScheduleRevision): Promise<void>;
+  listHabitEntries(habitId: string, startDate?: string, endDate?: string): Promise<HabitEntry[]>;
+  getHabitEntry(id: string): Promise<HabitEntry | undefined>;
+  saveHabitEntry(entry: HabitEntry): Promise<void>;
+  deleteHabitEntry(id: string): Promise<void>;
+  listHabitExceptions(habitId: string): Promise<HabitException[]>;
+  saveHabitException(exception: HabitException): Promise<void>;
+  deleteHabitException(id: string): Promise<void>;
   listGlobalGoals(): Promise<GlobalGoal[]>;
   getGlobalGoal(id: string): Promise<GlobalGoal | undefined>;
   saveGlobalGoal(goal: GlobalGoal): Promise<void>;

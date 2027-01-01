@@ -17,3 +17,13 @@ test("compact responsive navigation keeps the glyph visible and hides only label
   assert.match(responsive, /\.tw-nav-item-content > \.tw-nav-label/);
   assert.ok(responsive.includes(".tw-sidebar .tw-nav-count"));
 });
+
+
+test("Achernus Browser is the final item in the Workspace navigation section", () => {
+  const navigation = app.match(/const NAV_ITEMS:[\s\S]*?= \[([\s\S]*?)\n\];/);
+  assert.ok(navigation, "navigation registry should exist");
+  const workspaceItems = [...navigation[1].matchAll(/\{ id: "([^"]+)", label: "[^"]+", glyph: "[^"]+", section: "WORKSPACE" \}/g)]
+    .map((match) => match[1]);
+  assert.equal(workspaceItems.at(-1), "pages");
+  assert.ok(workspaceItems.indexOf("pages") > workspaceItems.indexOf("boards"));
+});

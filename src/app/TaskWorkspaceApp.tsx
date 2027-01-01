@@ -43,13 +43,16 @@ import { NotesDashboardView } from "./NotesDashboardView";
 import { CrmView } from "./CrmView";
 import { CrmService } from "../domain/crm/CrmService";
 import { GlobalGoalsService } from "../domain/goals/GlobalGoalsService";
+import { HabitService } from "../domain/habits/HabitService";
 import { GlobalGoalsView } from "./GlobalGoalsView";
+import { HabitsView } from "./HabitsView";
 import { appearanceToCssVariables, type AppearanceSettings } from "../domain/appearance/appearance-settings.mjs";
 import type { WorkspaceSkinId } from "../domain/skins/skin-registry.mjs";
 import { getTaskCompletionSummary } from "../domain/tasks/task-completion-summary.mjs";
 import { WritingRhythmService } from "../domain/writing-rhythm/WritingRhythmService";
 import type { WritingRhythmData } from "../domain/writing-rhythm/writing-rhythm.mjs";
 import { QuickLauncher } from "./QuickLauncher";
+import { CommunityFeedback } from "./CommunityFeedback";
 import { WorkspaceTelemetryBar } from "./WorkspaceTelemetryBar";
 import { SanctuaryView } from "./SanctuaryView";
 import { EntropyGardenView } from "./EntropyGardenView";
@@ -57,8 +60,17 @@ import { WorkspaceSecurityView } from "./WorkspaceLock";
 import type { WorkspaceLockService } from "../domain/security/workspace-lock.mjs";
 import type { WorkspaceTelemetrySettings } from "../domain/overview/workspace-telemetry.mjs";
 import type { AstronomyLocation } from "../domain/overview/astronomy-clock.mjs";
+import { ObjectGraphView } from "./ObjectGraphView";
+import type { ObjectGraphService } from "../domain/object-graph/ObjectGraphService";
+import type { VaultGraphService } from "../domain/object-graph/VaultGraphService";
+import type { ObjectGraphSettings } from "../domain/object-graph/object-graph-settings.mjs";
+import type { ObjectGraphAnalyticsHistory } from "../domain/object-graph/object-graph-history.mjs";
+import type { ObjectGraphNode } from "../domain/object-graph/object-graph.mjs";
+import { ReviewView } from "./ReviewView";
+import type { ReviewService } from "../domain/review/ReviewService";
+import type { AnkiImportService } from "../domain/review/AnkiImportService";
 
-type ModuleId = "overview" | "sanctuary" | "inbox" | "tasks" | "gantt" | "entropy-garden" | "projects" | "goals" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security";
+type ModuleId = "overview" | "sanctuary" | "inbox" | "tasks" | "gantt" | "pages" | "entropy-garden" | "projects" | "goals" | "habits" | "crm" | "notes" | "notes-dashboard" | "calendar" | "boards" | "time" | "analytics" | "studio" | "activity" | "health" | "appearance" | "security" | "object-graph" | "review";
 
 const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: string }> = [
   { id: "overview", label: "Overview", glyph: "◫", section: "WORKSPACE" },
@@ -69,11 +81,15 @@ const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: st
   { id: "entropy-garden", label: "Entropy Garden", glyph: "✳", section: "WORKSPACE" },
   { id: "projects", label: "Projects", glyph: "▦", section: "WORKSPACE" },
   { id: "goals", label: "Global Goals", glyph: "◎", section: "WORKSPACE" },
+  { id: "habits", label: "Habits", glyph: "◉", section: "WORKSPACE" },
+  { id: "review", label: "Review", glyph: "↻", section: "WORKSPACE" },
   { id: "crm", label: "CRM", glyph: "◈", section: "WORKSPACE" },
   { id: "notes", label: "General Notes", glyph: "▤", section: "WORKSPACE" },
   { id: "notes-dashboard", label: "Notes Dashboard", glyph: "◩", section: "TOOLS" },
+  { id: "object-graph", label: "Qubit Graph", glyph: "⌘", section: "TOOLS" },
   { id: "calendar", label: "Calendar & Scheduler", glyph: "▣", section: "WORKSPACE" },
   { id: "boards", label: "Boards", glyph: "▤", section: "WORKSPACE" },
+  { id: "pages", label: "Achernus Browser", glyph: "▣", section: "WORKSPACE" },
   { id: "time", label: "Time Tracking", glyph: "◷", section: "TOOLS" },
   { id: "analytics", label: "Analytics", glyph: "⌁", section: "TOOLS" },
   { id: "studio", label: "Workspace Studio", glyph: "⚙", section: "SYSTEM" },
@@ -83,10 +99,11 @@ const NAV_ITEMS: Array<{ id: ModuleId; label: string; glyph: string; section: st
   { id: "security", label: "Security & Access", glyph: "⛨", section: "SYSTEM" }
 ];
 
-interface Props { app: App; taskService: TaskService; projectService: ProjectService; projectWorkspaceService: ProjectWorkspaceService; notesService: VaultNotesService; boardService: BoardService; timeTrackingService: TimeTrackingService; dashboardService: DashboardService; activityHistoryService: ActivityHistoryService; dataHealthService: DataHealthService; crmService: CrmService; globalGoalsService: GlobalGoalsService; writingRhythmService: WritingRhythmService; onOpenWritingFile: (path: string) => void; appearanceSettings: AppearanceSettings; workspaceSkin: WorkspaceSkinId; onSaveWorkspaceSkin: (skinId: WorkspaceSkinId) => Promise<void>; onSaveAppearanceSettings: (settings: AppearanceSettings) => Promise<void>; telemetrySettings: WorkspaceTelemetrySettings; onSaveTelemetrySettings: (settings: WorkspaceTelemetrySettings) => Promise<void>; astronomyLocation: AstronomyLocation | null; onSaveAstronomyLocation: (location: AstronomyLocation | null) => Promise<void>; workspaceLockService: WorkspaceLockService; brandLogoUrl: string; sanctuaryBackgroundUrl: string; emeraldCitadelPanoramaUrl: string; emeraldCitadelFrameUrl: string; emeraldCitadelPillarUrl: string; emeraldCitadelLanternUrl: string; initialCustomBackgroundUrl: string | null; onCustomBackgroundPreviewChange: (url: string | null) => void; onUploadAppearanceBackground: (file: File) => Promise<{ path: string; url: string }>; onDeleteAppearanceBackground: (path: string) => Promise<void>; }
+interface Props { app: App; taskService: TaskService; projectService: ProjectService; projectWorkspaceService: ProjectWorkspaceService; notesService: VaultNotesService; boardService: BoardService; timeTrackingService: TimeTrackingService; dashboardService: DashboardService; activityHistoryService: ActivityHistoryService; dataHealthService: DataHealthService; crmService: CrmService; globalGoalsService: GlobalGoalsService; habitService: HabitService; reviewService: ReviewService; ankiImportService: AnkiImportService; writingRhythmService: WritingRhythmService; onOpenWritingFile: (path: string) => void; appearanceSettings: AppearanceSettings; workspaceSkin: WorkspaceSkinId; onSaveWorkspaceSkin: (skinId: WorkspaceSkinId) => Promise<void>; onSaveAppearanceSettings: (settings: AppearanceSettings) => Promise<void>; telemetrySettings: WorkspaceTelemetrySettings; onSaveTelemetrySettings: (settings: WorkspaceTelemetrySettings) => Promise<void>; astronomyLocation: AstronomyLocation | null; onSaveAstronomyLocation: (location: AstronomyLocation | null) => Promise<void>; workspaceLockService: WorkspaceLockService; brandLogoUrl: string; sanctuaryBackgroundUrl: string; emeraldCitadelPanoramaUrl: string; emeraldCitadelFrameUrl: string; emeraldCitadelPillarUrl: string; emeraldCitadelLanternUrl: string; initialCustomBackgroundUrl: string | null; onCustomBackgroundPreviewChange: (url: string | null) => void; onUploadAppearanceBackground: (file: File) => Promise<{ path: string; url: string }>; onDeleteAppearanceBackground: (path: string) => Promise<void>; objectGraphService: ObjectGraphService; vaultGraphService: VaultGraphService; objectGraphSettings: ObjectGraphSettings; onSaveObjectGraphSettings: (settings: ObjectGraphSettings) => Promise<void>; graphAnalyticsHistory: ObjectGraphAnalyticsHistory; onSaveGraphAnalyticsHistory: (history: ObjectGraphAnalyticsHistory) => Promise<void>; }
 
-export function TaskWorkspaceApp({ app, taskService, projectService, projectWorkspaceService, notesService, boardService, timeTrackingService, dashboardService, activityHistoryService, dataHealthService, crmService, globalGoalsService, writingRhythmService, onOpenWritingFile, appearanceSettings: initialAppearanceSettings, workspaceSkin: initialWorkspaceSkin, onSaveWorkspaceSkin, onSaveAppearanceSettings, telemetrySettings: initialTelemetrySettings, onSaveTelemetrySettings, astronomyLocation: initialAstronomyLocation, onSaveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, initialCustomBackgroundUrl, onCustomBackgroundPreviewChange, onUploadAppearanceBackground, onDeleteAppearanceBackground }: Props) {
+export function TaskWorkspaceApp({ app, taskService, projectService, projectWorkspaceService, notesService, boardService, timeTrackingService, dashboardService, activityHistoryService, dataHealthService, crmService, globalGoalsService, habitService, reviewService, ankiImportService, writingRhythmService, onOpenWritingFile, appearanceSettings: initialAppearanceSettings, workspaceSkin: initialWorkspaceSkin, onSaveWorkspaceSkin, onSaveAppearanceSettings, telemetrySettings: initialTelemetrySettings, onSaveTelemetrySettings, astronomyLocation: initialAstronomyLocation, onSaveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, initialCustomBackgroundUrl, onCustomBackgroundPreviewChange, onUploadAppearanceBackground, onDeleteAppearanceBackground, objectGraphService, vaultGraphService, objectGraphSettings: initialObjectGraphSettings, onSaveObjectGraphSettings, graphAnalyticsHistory, onSaveGraphAnalyticsHistory }: Props) {
   const [activeModule, setActiveModule] = useState<ModuleId>("overview");
+  const [objectGraphSettings, setObjectGraphSettings] = useState<ObjectGraphSettings>(initialObjectGraphSettings);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notes, setNotes] = useState<Awaited<ReturnType<VaultNotesService["listAllNotes"]>>>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -108,6 +125,12 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   };
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [graphFocusGoalId, setGraphFocusGoalId] = useState<string | null>(null);
+  const [graphFocusHabitId, setGraphFocusHabitId] = useState<string | null>(null);
+  const [graphFocusBoardId, setGraphFocusBoardId] = useState<string | null>(null);
+  const [graphFocusProjectGoalId, setGraphFocusProjectGoalId] = useState<string | null>(null);
+  const [graphFocusMilestoneId, setGraphFocusMilestoneId] = useState<string | null>(null);
+  const [graphFocusCrmObject, setGraphFocusCrmObject] = useState<{ type: "contact" | "company" | "deal" | "activity"; id: string } | null>(null);
   const [projectInitialTab, setProjectInitialTab] = useState<"overview" | "tasks" | "goals" | "milestones" | "crm" | "fields" | "metrics" | "team" | "notes">("tasks");
   const [projectInitialCrmAction, setProjectInitialCrmAction] = useState<"contact" | "company" | "activity" | null>(null);
   const [search, setSearch] = useState("");
@@ -155,6 +178,11 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   const updateTelemetrySettings = (next: WorkspaceTelemetrySettings) => {
     setTelemetrySettings(next);
     void onSaveTelemetrySettings(next).catch((cause) => setError(cause instanceof Error ? cause.message : "Telemetry preferences could not be saved."));
+  };
+
+  const persistObjectGraphSettings = async (next: ObjectGraphSettings): Promise<void> => {
+    await onSaveObjectGraphSettings(next);
+    setObjectGraphSettings(next);
   };
 
   const refreshWorkspace = async () => {
@@ -314,6 +342,38 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
   };
   const selectTask = (id: string) => { setSelectedTaskId(id); };
   const selectProject = (id: string) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab("tasks"); setProjectInitialCrmAction(null); };
+  const openGraphNode = (node: ObjectGraphNode) => {
+    setSearch(""); setSelectedTaskId(null); setSelectedProjectId(null);
+    if (node.type === "task") {
+      if (!tasks.some((task) => task.id === node.recordId)) { setError("This task is no longer available. Refresh Qubit Graph and try again."); return; }
+      setActiveModule("tasks"); setSelectedTaskId(node.recordId); return;
+    }
+    if (node.type === "project") {
+      if (!projects.some((project) => project.id === node.recordId)) { setError("This project is no longer available. Refresh Qubit Graph and try again."); return; }
+      setProjectInitialTab("tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSelectedProjectId(node.recordId); return;
+    }
+    if (node.type === "goal") { setGraphFocusGoalId(node.recordId); setActiveModule("goals"); return; }
+    if (node.type === "habit") { setGraphFocusHabitId(node.recordId); setActiveModule("habits"); return; }
+    if (node.type === "board") { setGraphFocusBoardId(node.recordId); setActiveModule("boards"); return; }
+    if (node.type === "crm-contact" || node.type === "crm-company" || node.type === "crm-deal" || node.type === "crm-activity") {
+      const type = node.type === "crm-contact" ? "contact" : node.type === "crm-company" ? "company" : node.type === "crm-deal" ? "deal" : "activity";
+      setGraphFocusCrmObject({ type, id: node.recordId });
+      setActiveModule("crm");
+      return;
+    }
+    if (node.type === "project-goal" || node.type === "milestone") {
+      const projectId = node.contextId;
+      if (!projectId || !projects.some((project) => project.id === projectId)) { setError("The parent project for this object is no longer available."); return; }
+      setProjectInitialTab(node.type === "project-goal" ? "goals" : "milestones");
+      setProjectInitialCrmAction(null);
+      setSelectedProjectId(projectId);
+      if (node.type === "project-goal") setGraphFocusProjectGoalId(node.recordId);
+      else setGraphFocusMilestoneId(node.recordId);
+      setActiveModule("projects");
+      return;
+    }
+    if (node.type === "note" && node.source === "vault") onOpenWritingFile(node.recordId);
+  };
   const openProjectCrmAction = (id: string, action: "contact" | "company" | "activity") => {
     setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab("crm"); setProjectInitialCrmAction(action); setActiveModule("projects"); setSearch("");
   };
@@ -516,7 +576,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             </div>
           ))}
         </div>
-        <div className="tw-sidebar-footer"><span className="tw-live-dot" />{!sidebarCompact && <span>LOCAL DATABASE</span>}{!sidebarCompact && <span className="tw-sidebar-version">v1.8.2</span>}</div>
+        <div className="tw-sidebar-footer"><span className="tw-live-dot" />{!sidebarCompact && <span>LOCAL DATABASE</span>}{!sidebarCompact && <span className="tw-sidebar-version">v2.0.0</span>}</div>
       </aside>
 
       <main className="tw-main">
@@ -575,6 +635,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
               {topbarMenu === "more" && <div className="tw-topbar-popover tw-more-popover">
                 <div className="tw-topbar-popover-heading">WORKSPACE</div>
                 <button type="button" onClick={() => { setTopbarMenu(null); setShowQuickLauncher(true); }}><span>⌘</span><strong>Quick Launcher</strong><kbd>⇧K</kbd></button>
+                <button type="button" onClick={() => navigateFromTopbar("pages")}><span>▣</span><strong>Achernus Browser</strong></button>
                 <button type="button" onClick={() => navigateFromTopbar("studio")}><span>⚙</span><strong>Workspace Studio</strong></button>
                 <button type="button" onClick={() => navigateFromTopbar("activity")}><span>◷</span><strong>Activity History</strong></button>
                 <button type="button" onClick={() => navigateFromTopbar("health")}><span>⌁</span><strong>Data Health</strong></button>
@@ -582,6 +643,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
                 <button type="button" onClick={() => { setTopbarMenu(null); setSidebarCompact((value) => !value); }}><span>☰</span><strong>{sidebarCompact ? "Expand sidebar" : "Collapse sidebar"}</strong></button>
               </div>}
             </div>
+            <CommunityFeedback />
           </div>
         </header>
 
@@ -608,22 +670,26 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             )}
             {(activeModule === "tasks" || activeModule === "inbox") && <TaskManagerView title={activeModule === "inbox" ? "Inbox" : "Tasks"} subtitle={activeModule === "inbox" ? "Capture tasks before organizing them." : "Manage and organize all your tasks in one place."} tasks={filteredTasks} projects={projects} tags={tags} taskTagLinks={taskTagLinks} completedStatusIds={completedStatusIds} statuses={statuses} priorities={priorities} projectWorkspaceService={projectWorkspaceService} taskService={taskService} loading={loading} onToggle={(task) => { void toggleTask(task); }} onSelect={selectTask} onCreate={() => openTaskComposer()} onRefresh={refreshWorkspace} />}
             {activeModule === "projects" && !selectedProject && <ProjectManager projects={filteredProjects} tasks={tasks} completedStatusIds={completedStatusIds} loading={loading} onSelect={selectProject} onCreate={() => setShowProjectComposer(true)} />}
-            {activeModule === "projects" && selectedProject && <ProjectDashboard project={selectedProject} notesService={notesService} tasks={tasks} statuses={statuses} priorities={priorities} projectService={projectService} projectWorkspaceService={projectWorkspaceService} taskService={taskService} initialTab={projectInitialTab} initialCrmAction={projectInitialCrmAction ?? undefined} onInitialActionHandled={() => setProjectInitialCrmAction(null)} onBack={() => { setSelectedProjectId(null); setSelectedTaskId(null); }} onRefresh={refreshWorkspace} onSelectTask={selectTask} onDelete={() => void deleteSelectedProject()} />}
-            {activeModule === "goals" && <GlobalGoalsView service={globalGoalsService} projectWorkspaceService={projectWorkspaceService} projects={projects} tasks={tasks} statuses={statuses} onSelectProject={(id, tab) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab(tab ?? "tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} onSelectTask={selectTask} />}
-            {activeModule === "calendar" && <CalendarView tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} onCreateTask={(date) => openTaskComposer(null, date)} onScheduleTask={scheduleTaskOnDate} />}
+            {activeModule === "projects" && selectedProject && <ProjectDashboard project={selectedProject} notesService={notesService} tasks={tasks} statuses={statuses} priorities={priorities} projectService={projectService} projectWorkspaceService={projectWorkspaceService} taskService={taskService} initialTab={projectInitialTab} initialCrmAction={projectInitialCrmAction ?? undefined} onInitialActionHandled={() => setProjectInitialCrmAction(null)} initialProjectGoalId={graphFocusProjectGoalId} initialMilestoneId={graphFocusMilestoneId} onInitialObjectHandled={() => { setGraphFocusProjectGoalId(null); setGraphFocusMilestoneId(null); }} onBack={() => { setSelectedProjectId(null); setSelectedTaskId(null); }} onRefresh={refreshWorkspace} onSelectTask={selectTask} onDelete={() => void deleteSelectedProject()} />}
+            {activeModule === "goals" && <GlobalGoalsView service={globalGoalsService} projectWorkspaceService={projectWorkspaceService} projects={projects} tasks={tasks} statuses={statuses} onSelectProject={(id, tab) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab(tab ?? "tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} onSelectTask={selectTask} initialGoalId={graphFocusGoalId} onInitialGoalHandled={() => setGraphFocusGoalId(null)} />}
+            {activeModule === "habits" && <HabitsView service={habitService} initialHabitId={graphFocusHabitId} onInitialHabitHandled={() => setGraphFocusHabitId(null)} />}
+            {activeModule === "review" && <ReviewView service={reviewService} ankiImportService={ankiImportService} notes={notes} projects={projects} onOpenNote={onOpenWritingFile} />}
+            {activeModule === "calendar" && <CalendarView tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} onCreateTask={(date) => openTaskComposer(null, date)} onScheduleTask={scheduleTaskOnDate} onCreateTimedTask={async (title, startAt, dueAt) => { await taskService.createTask({ title, status: "todo", projectId: null, startAt, dueAt }); await refreshWorkspace(); }} onUpdateTimedTask={async (taskId, patch) => { await taskService.updateTask(taskId, patch); await refreshWorkspace(); }} />}
             {activeModule === "gantt" && <GanttView tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} onCreateTask={() => openTaskComposer()} onUpdateTask={async (id, patch) => { await taskService.updateTask(id, patch); await refreshWorkspace(); }} /> }
             {activeModule === "time" && <TimeManagementView tasks={tasks} projects={projects} entries={timeEntries} statuses={statuses} priorities={priorities} timeTrackingService={timeTrackingService} search={search} onSelectTask={selectTask} workspaceSkin={workspaceSkin} />}
             {activeModule === "analytics" && <AnalyticsView tasks={tasks} projects={projects} entries={timeEntries} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} />}
-            {activeModule === "studio" && <WorkspaceStudio dashboardService={dashboardService} tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={selectTask} />}
+            {activeModule === "pages" && <WorkspaceStudio browserMode dashboardService={dashboardService} crmService={crmService} projectWorkspaceService={projectWorkspaceService} tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={selectTask} onNavigateToOverview={() => { setSelectedTaskId(null); setSelectedProjectId(null); setActiveModule("overview"); setSearch(""); }} onNavigateToCrm={() => { setSelectedTaskId(null); setActiveModule("crm"); setSearch(""); }} />}
+            {activeModule === "studio" && <WorkspaceStudio dashboardService={dashboardService} crmService={crmService} projectWorkspaceService={projectWorkspaceService} tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={selectTask} onNavigateToCrm={() => { setSelectedTaskId(null); setActiveModule("crm"); setSearch(""); }} />}
             {activeModule === "security" && <WorkspaceSecurityView lockService={workspaceLockService} />}
             {activeModule === "activity" && <ActivityHistoryView service={activityHistoryService} />}
             {activeModule === "health" && <DataHealthView service={dataHealthService} />}
-            {activeModule === "crm" && <CrmView service={crmService} projects={projects.filter((project) => project.archivedAt === null)} tasks={tasks} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} />}
+            {activeModule === "object-graph" && <ObjectGraphView service={objectGraphService} vaultService={vaultGraphService} settings={objectGraphSettings} onChangeSettings={persistObjectGraphSettings} onOpenNode={openGraphNode} graphAnalyticsHistory={graphAnalyticsHistory} onSaveGraphAnalyticsHistory={onSaveGraphAnalyticsHistory} />}
+            {activeModule === "crm" && <CrmView service={crmService} projects={projects.filter((project) => project.archivedAt === null)} tasks={tasks} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} initialObject={graphFocusCrmObject} onInitialObjectHandled={() => setGraphFocusCrmObject(null)} />}
             {activeModule === "notes" && <GeneralNotesView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "notes-dashboard" && <NotesDashboardView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "appearance" && <AppearanceView value={appearanceDraft} savedValue={savedAppearanceSettings} activeSkin={workspaceSkin} onSelectSkin={saveWorkspaceSkin} backgroundImageUrl={customBackgroundUrl} savedBackgroundImageUrl={savedCustomBackgroundUrl} onBackgroundPreviewChange={updateCustomBackgroundPreview} onUploadBackground={onUploadAppearanceBackground} onDeleteBackground={onDeleteAppearanceBackground} onChange={setAppearanceDraft} onSave={saveAppearance} />}
-            {activeModule === "boards" && <BoardManager boards={boards} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null)} statuses={statuses} priorities={priorities} tags={tags} taskTagLinks={taskTagLinks} search={search} boardService={boardService} taskService={taskService} onSelectTask={selectTask} onCreateBoard={() => { setNewBoardName(""); setShowBoardComposer(true); }} onRefresh={refreshWorkspace} />}
-            {!( ["overview", "sanctuary", "tasks", "inbox", "gantt", "entropy-garden", "projects", "goals", "crm", "calendar", "boards", "time", "analytics", "studio", "activity", "health", "appearance", "security", "notes", "notes-dashboard"] as ModuleId[]).includes(activeModule) && <ModulePlaceholder module={currentItem.label} />}
+            {activeModule === "boards" && <BoardManager boards={boards} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null)} statuses={statuses} priorities={priorities} tags={tags} taskTagLinks={taskTagLinks} search={search} boardService={boardService} taskService={taskService} initialBoardId={graphFocusBoardId} onInitialBoardHandled={() => setGraphFocusBoardId(null)} onSelectTask={selectTask} onCreateBoard={() => { setNewBoardName(""); setShowBoardComposer(true); }} onRefresh={refreshWorkspace} />}
+            {!( ["overview", "sanctuary", "tasks", "pages", "inbox", "gantt", "entropy-garden", "projects", "goals", "habits", "review", "crm", "calendar", "boards", "time", "analytics", "studio", "activity", "health", "appearance", "security", "notes", "notes-dashboard", "object-graph"] as ModuleId[]).includes(activeModule) && <ModulePlaceholder module={currentItem.label} />}
           </section>
 
           {selectedTask && <TaskEditor task={selectedTask} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null || project.id === selectedTask.projectId)} taskService={taskService} onClose={() => setSelectedTaskId(null)} onSaved={refreshWorkspace} onDelete={() => void deleteSelectedTask()} onSelectTask={selectTask} />}
@@ -1111,12 +1177,13 @@ function ProjectEditor({ project, tasks, statuses, projectService, onClose, onSa
   </aside>;
 }
 
-function BoardManager({ boards, tasks, projects, statuses, priorities, tags, taskTagLinks, search, boardService, taskService, onSelectTask, onCreateBoard, onRefresh }: {
+function BoardManager({ boards, tasks, projects, statuses, priorities, tags, taskTagLinks, search, boardService, taskService, initialBoardId, onInitialBoardHandled, onSelectTask, onCreateBoard, onRefresh }: {
   boards: Board[]; tasks: Task[]; projects: Project[]; statuses: TaskStatusDefinition[]; priorities: PriorityDefinition[];
   tags: Tag[]; taskTagLinks: TaskTag[]; search: string; boardService: BoardService; taskService: TaskService;
+  initialBoardId?: string | null; onInitialBoardHandled?: () => void;
   onSelectTask: (id: string) => void; onCreateBoard: () => void; onRefresh: () => Promise<void>;
 }) {
-  const [selectedBoardId, setSelectedBoardId] = useState(boards[0]?.id ?? "");
+  const [selectedBoardId, setSelectedBoardId] = useState(initialBoardId ?? boards[0]?.id ?? "");
   const [newStatusName, setNewStatusName] = useState("");
   const [newColumnStatusId, setNewColumnStatusId] = useState("");
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
@@ -1125,9 +1192,13 @@ function BoardManager({ boards, tasks, projects, statuses, priorities, tags, tas
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (initialBoardId) {
+      if (boards.some((board) => board.id === initialBoardId)) { setSelectedBoardId(initialBoardId); onInitialBoardHandled?.(); }
+      else if (boards.length > 0) onInitialBoardHandled?.();
+    }
     if (!boards.length) { setSelectedBoardId(""); return; }
-    if (!boards.some((board) => board.id === selectedBoardId)) setSelectedBoardId(boards[0].id);
-  }, [boards, selectedBoardId]);
+    if (!boards.some((board) => board.id === selectedBoardId) && !initialBoardId) setSelectedBoardId(boards[0].id);
+  }, [boards, initialBoardId, onInitialBoardHandled, selectedBoardId]);
 
   const board = boards.find((item) => item.id === selectedBoardId) ?? boards[0] ?? null;
   const orderedColumns = board ? board.columns.slice().sort((a, b) => a.order - b.order) : [];

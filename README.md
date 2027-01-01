@@ -1,6 +1,6 @@
 # Achernus
 
-![Achernus: Next-generation workspace for Obsidian](docs/000.png)
+![Achernus Dashboard](screenshots/000.png)
 
 [![Latest Release](https://img.shields.io/github/v/release/usser33/Achernus?display_name=tag&style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
 [![Downloads](https://img.shields.io/github/downloads/usser33/Achernus/total?style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
@@ -12,93 +12,109 @@
 
 ## Screenshots
 
-![Achernus Dashboard](docs/111.png)
+![Achernus Dashboard](screenshots/111.png)
 
-![Achernus Dashboard](docs/222.png)
+![Achernus Dashboard](screenshots/222.png)
 
-![Achernus Dashboard](docs/333.png)
+![Achernus Dashboard](screenshots/333.png)
 
-![Achernus Dashboard](docs/444.png)
+![Achernus Dashboard](screenshots/444.png)
 
-![Achernus Dashboard](docs/555.png)
+![Achernus Dashboard](screenshots/555.png)
 
-![Achernus Dashboard](docs/666.png)
+![Achernus Dashboard](screenshots/666.png)
 
-![Achernus Dashboard](docs/777.png)
+![Achernus Dashboard](screenshots/777.png)
 
-![Achernus Dashboard](docs/888.png)
+![Achernus Dashboard](screenshots/888.png)
 
-![Achernus Dashboard](docs/999.png)
+![Achernus Dashboard](screenshots/999.png)
 
-![Achernus Dashboard](docs/1000.png)
+![Achernus Dashboard](screenshots/1000.png)
 
-![Achernus Dashboard](docs/1111.png)
+![Achernus Dashboard](screenshots/1111.png)
 
-![Achernus Dashboard](docs/1222.png)
+![Achernus Dashboard](screenshots/1222.png)
 
-![Achernus Dashboard](docs/1333.png)
+![Achernus Dashboard](screenshots/1333.png)
 
-![Achernus Dashboard](docs/1444.png)
+![Achernus Dashboard](screenshots/1444.png)
 
-![Achernus Dashboard](docs/1555.png)
+![Achernus Dashboard](screenshots/1555.png)
 
-![Achernus Dashboard](docs/1666.png)
+![Achernus Dashboard](screenshots/1666.png)
 
-![Achernus Dashboard](docs/1777.png)
+![Achernus Dashboard](screenshots/1777.png)
 
-![Achernus Dashboard](docs/1888.png)
+![Achernus Dashboard](screenshots/1888.png)
 
-![Achernus Dashboard](docs/1999.png)
+![Achernus Dashboard](screenshots/1999.png)
 
-![Achernus Dashboard](docs/2000.png)
+![Achernus Dashboard](screenshots/2000.png)
 
-![Achernus Dashboard](docs/2111.png)
+![Achernus Dashboard](screenshots/2111.png)
 
-![Achernus Dashboard](docs/2222.png)
+![Achernus Dashboard](screenshots/2222.png)
 
-![Achernus Dashboard](docs/2333.png)
+![Achernus Dashboard](screenshots/2333.png)
 
-![Achernus Dashboard](docs/2444.png)
+![Achernus Dashboard](screenshots/2444.png)
 
-![Achernus Dashboard](docs/2555.png)
+![Achernus Dashboard](screenshots/2555.png)
 
-![Achernus Dashboard](docs/2666.png)
+![Achernus Dashboard](screenshots/2666.png)
 
-![Achernus Dashboard](docs/2777.png)
+![Achernus Dashboard](screenshots/2777.png)
 
-![Achernus Dashboard](docs/2888.png)
+![Achernus Dashboard](screenshots/2888.png)
 
-![Achernus Dashboard](docs/2999.png)
+![Achernus Dashboard](screenshots/2999.png)
 
-![Achernus Dashboard](docs/3000.png)
+![Achernus Dashboard](screenshots/3000.png)
 
-![Achernus Dashboard](docs/3111.png)
+![Achernus Dashboard](screenshots/3111.png)
 
-![Achernus Dashboard](docs/3222.png)
+![Achernus Dashboard](screenshots/3222.png)
 
-![Achernus Dashboard](docs/3333.png)
+![Achernus Dashboard](screenshots/3333.png)
 
-![Achernus Dashboard](docs/3444.png)
+![Achernus Dashboard](screenshots/3444.png)
 
-![Achernus Dashboard](docs/3555.png)
+![Achernus Dashboard](screenshots/3555.png)
 
-![Achernus Dashboard](docs/3666.png)
+![Achernus Dashboard](screenshots/3666.png)
 
-![Achernus Dashboard](docs/3777.png)
+![Achernus Dashboard](screenshots/3777.png)
 
-![Achernus Dashboard](docs/3888.png)
+![Achernus Dashboard](screenshots/3888.png)
 
-![Achernus Dashboard](docs/3999.png)
+![Achernus Dashboard](screenshots/3999.png)
 
-![Achernus Dashboard](docs/4000.png)
+![Achernus Dashboard](screenshots/4000.png)
 
-![Achernus Dashboard](docs/4111.png)
+![Achernus Dashboard](screenshots/4111.png)
 
-![Achernus Dashboard](docs/4222.png)
+![Achernus Dashboard](screenshots/4222.png)
 
-![Achernus Dashboard](docs/4333.png)
+![Achernus Dashboard](screenshots/4333.png)
 
-![Achernus Dashboard](docs/4444.png)
+![Achernus Dashboard](screenshots/4444.png)
+
+![Achernus Dashboard](screenshots/4555.png)
+
+![Achernus Dashboard](screenshots/4666.png)
+
+![Achernus Dashboard](screenshots/4777.png)
+
+![Achernus Dashboard](screenshots/4888.png)
+
+![Achernus Dashboard](screenshots/4999.png)
+
+![Achernus Dashboard](screenshots/5000.png)
+
+![Achernus Dashboard](screenshots/5111.png)
+
+
 
 Achernus combines task and project management, knowledge workflows, CRM, time tracking, dashboards, and analytics while keeping its workspace records in your local Obsidian installation.
 
@@ -107,6 +123,63 @@ Achernus combines task and project management, knowledge workflows, CRM, time tr
 > Achernus' source code is publicly available for inspection and transparency. Public visibility does not grant a general license to modify, redistribute, republish, or incorporate Achernus code into another product. The applicable terms are set out in the [Achernus Restricted-Use License (ARUL)](LICENSE.md) for versions expressly released under it. Earlier versions distributed under the MIT License remain governed by the MIT permissions already granted for those versions.
 >
 > GitHub's own platform terms govern viewing and forking functionality on GitHub. Those platform permissions should not be described as a general right to redistribute or commercially exploit Achernus outside GitHub.
+
+### Custom Pages, Workspace Navigation, and Browser
+
+- **Custom Pages:** build personal workspace pages from reusable blocks and native Achernus widgets.
+- **Workspace Navigator:** move between entity-centered workspaces and reusable layouts, including templates for companies, teams, and people.
+- **Visual Workspace Builder:** compose pages on canvas, edit content in place, arrange nested columns, and reuse templates.
+- **Achernus Browser:** an integrated browser workspace with tabs, a page library, history, search, media controls, and configurable Zen-inspired settings. Browser controls are part of Achernus; they do not restyle the websites displayed inside it.
+
+### Habits and Daily Timeline
+
+- **Habits:** create and manage recurring routines, review completion history, and inspect habit activity through dedicated overview and analytics views.
+- **Daily Timeline:** explore the day as a visual timeline, with distinct day and night regions and controls for navigating and organizing daily activity.
+- Habit records can participate in the wider workspace model, allowing routines to be explored alongside tasks, projects, goals, and other connected entities.
+
+### Qubit Graph and Object Graph
+
+Qubit Graph provides an optional, interactive view of relationships across the workspace. Its graph model includes:
+
+- Tasks and projects.
+- Global goals, project goals, and milestones.
+- Habits and boards.
+- CRM contacts, companies, opportunities/deals, and activities.
+
+Graph exploration and analysis include:
+
+- **Classic and Cluster layouts**, with an option to switch between the original graph presentation and clustered relationship groups.
+- Canvas zoom, pan, centering, and navigation.
+- Advanced relationship filters and progressive exploration of nearby nodes.
+- Relationship pathfinding between connected entities.
+- **Graph Intelligence** for structural analysis, plus dependency and impact analysis.
+- Scenario simulation for exploring potential changes before applying them to the workspace.
+- Integrated visual analytics, graph statistics, and an analytics dashboard.
+- Local aggregate snapshot history for comparing graph-level metrics over time. Snapshots contain aggregate measurements rather than task names, note contents, or other personal text.
+
+### Review and Spaced Repetition
+
+- **Review:** a local-first learning area for building decks and reviewing cards with scheduled repetition.
+- Import shared **Anki** decks and organize cards in a deck-aware library.
+- Scheduling powered by **FSRS-6**, replacing the previous SM-2 scheduling approach.
+- Recall analytics, a **Skill Radar**, and review insights to help inspect retention and learning progress.
+
+### Workspace Studio and Native Widgets
+
+- Compose personal dashboards with native Achernus widgets.
+- Place live widgets inside nested columns and arrange them through the visual workspace editor.
+- Reuse page and workspace templates instead of rebuilding common layouts.
+- Keep widget content connected to workspace records rather than creating a separate copy of task or project data.
+
+### Community Feedback and Consistent Themes
+
+- **Community Feedback:** send structured feedback from inside Achernus using a prepared email draft. The form does not silently upload or auto-send messages to a remote service.
+- New workspace modules follow the active Achernus appearance system, including **Achernus**, **Black AMOLED**, **White AMOLED**, and **Emerald Citadel**.
+- Emerald Citadel uses restrained dark-green surfaces in these newer modules; it does not add bronze ornamentation or extra Citadel detailing to every new tab.
+
+### Longer-term directions
+
+Deeper Intelligence and agent workflows, together with the Orbital Workspace 3D concept, remain broader development directions. Their mention here does not imply that they are part of this 2.0.0 package.
 
 ## Features
 
@@ -157,7 +230,7 @@ Project workspaces also support project colors and cover images, plus progress a
 - Calendar month, week, and day views for scheduled tasks.
 - Navigate date ranges and filter by project, status, and priority.
 - Drag tasks from the unscheduled list onto calendar dates to schedule them.
-- Create tasks directly on a selected date and edit existing tasks from calendar entries.
+- Create tasks directly on a selected date and ' existing tasks from calendar entries.
 - A Gantt timeline with day, week, and month scales; date-aware task bars; task groups; and an unscheduled-task area. Drag tasks onto the timeline, move existing bars, or resize their start and due dates directly on the chart.
 
 ### 6. Global Goals and milestones
@@ -321,4 +394,4 @@ Third-party code and inspiration are documented in [THIRD_PARTY_NOTICES.md](./TH
 
 ## Development status
 
-Current source version: **1.8.6**. Achernus is actively developed, and future releases may add features, refine interfaces, or change compatibility. Back up your vault and Achernus workspace before installing development builds or upgrading between pre-release packages.
+Prepared source version: **2.0.0** (release candidate). The GitHub Release has not been published. Complete the final CI run, add the final screenshots under `docs/`, and test the production build in Obsidian before tagging the stable release. Back up your vault and Achernus workspace before installing a development build or upgrading.

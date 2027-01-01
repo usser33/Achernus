@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
 import type { PriorityDefinition, Project, Task, TaskStatusDefinition } from "../core/models/entities";
 import { shiftCalendarCursor, taskHourOnDay, taskOccursOnDay, taskTimestampOnDay } from "../domain/tasks/scheduling.mjs";
+import { DailyTimelineView } from "./DailyTimelineView";
 
-type CalendarMode = "month" | "week" | "day";
+type CalendarMode = "month" | "week" | "day" | "timeline";
 
 interface CalendarViewProps {
   tasks: Task[];
@@ -13,11 +14,13 @@ interface CalendarViewProps {
   onSelectTask: (taskId: string) => void;
   onCreateTask: (date: string) => void;
   onScheduleTask: (taskId: string, date: Date, hour?: number, allDay?: boolean) => Promise<void>;
+  onCreateTimedTask: (title: string, startAt: number, dueAt: number) => Promise<void>;
+  onUpdateTimedTask: (taskId: string, patch: Pick<Task, "startAt" | "dueAt">) => Promise<void>;
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function CalendarView({ tasks, projects, statuses, priorities, search, onSelectTask, onCreateTask, onScheduleTask }: CalendarViewProps) {
+export function CalendarView({ tasks, projects, statuses, priorities, search, onSelectTask, onCreateTask, onScheduleTask, onCreateTimedTask, onUpdateTimedTask }: CalendarViewProps) {
   const [mode, setMode] = useState<CalendarMode>("month");
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
   const [projectFilter, setProjectFilter] = useState("all");
@@ -46,7 +49,7 @@ export function CalendarView({ tasks, projects, statuses, priorities, search, on
   const scheduledTasks = filteredTasks.filter((task) => task.startAt !== null || task.dueAt !== null);
   const unscheduledTasks = filteredTasks.filter((task) => task.startAt === null && task.dueAt === null);
   const days = useMemo(() => {
-    if (mode === "day") return [cursor];
+    if (mode === "day" || mode === "timeline") return [cursor];
     if (mode === "week") return Array.from({ length: 7 }, (_, index) => addDays(startOfWeek(cursor), index));
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
     const start = startOfWeek(first);
@@ -60,7 +63,7 @@ export function CalendarView({ tasks, projects, statuses, priorities, search, on
       : formatLongDate(cursor);
 
   const changeRange = (direction: -1 | 1) => {
-    setCursor(shiftCalendarCursor(cursor, mode, direction));
+    setCursor(shiftCalendarCursor(cursor, mode === "timeline" ? "day" : mode, direction));
   };
 
   const tasksForDay = (day: Date) => scheduledTasks.filter((task) => taskOccursOnDay(task, day)).sort((a, b) => {
@@ -98,7 +101,7 @@ export function CalendarView({ tasks, projects, statuses, priorities, search, on
       </div>
       <div className="tw-calendar-controls">
         <div className="tw-calendar-view-switch" role="group" aria-label="Calendar view">
-          {(["month", "week", "day"] as CalendarMode[]).map((value) => <button key={value} className={mode === value ? "is-active" : ""} onClick={() => setMode(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}
+          {(["month", "week", "day", "timeline"] as CalendarMode[]).map((value) => <button key={value} className={mode === value ? "is-active" : ""} onClick={() => setMode(value)}>{value === "timeline" ? "Daily Timeline" : value[0].toUpperCase() + value.slice(1)}</button>)}
         </div>
         <select className="tw-field-input" aria-label="Filter by project" value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)}>
           <option value="all">All projects</option><option value="unassigned">No project</option>
@@ -137,7 +140,7 @@ export function CalendarView({ tasks, projects, statuses, priorities, search, on
           </div>;
         })}
       </div>
-    </div> : mode === "day" ? <DayTimeline day={cursor} tasks={tasksForDay(cursor)} statuses={statuses} priorities={priorities} projects={projects} onSelectTask={onSelectTask} onCreateTask={onCreateTask} onDropTask={(event, day, hour, allDay) => { void handleDrop(event, day, hour, allDay); }} setDraggingTaskId={setDraggingTaskId} setDropDateKey={setDropDateKey} dropDateKey={dropDateKey} /> : <div className="tw-calendar-time-grid is-week-view">
+    </div> : mode === "timeline" ? <DailyTimelineView tasks={filteredTasks} projects={projects} statuses={statuses} onSelectTask={onSelectTask} onCreateTask={onCreateTimedTask} onUpdateTask={onUpdateTimedTask} /> : mode === "day" ? <DayTimeline day={cursor} tasks={tasksForDay(cursor)} statuses={statuses} priorities={priorities} projects={projects} onSelectTask={onSelectTask} onCreateTask={onCreateTask} onDropTask={(event, day, hour, allDay) => { void handleDrop(event, day, hour, allDay); }} setDraggingTaskId={setDraggingTaskId} setDropDateKey={setDropDateKey} dropDateKey={dropDateKey} /> : <div className="tw-calendar-time-grid is-week-view">
       {days.map((day) => {
         const dayTasks = tasksForDay(day);
         const key = dateKey(day);

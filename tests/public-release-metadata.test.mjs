@@ -7,13 +7,14 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(await readFile(resolve(root, "manifest.json"), "utf8"));
 const packageJson = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
+const packageLock = JSON.parse(await readFile(resolve(root, "package-lock.json"), "utf8"));
 const readme = await readFile(resolve(root, "README.md"), "utf8");
 
 test("public manifest identifies Achernus and its author", () => {
   assert.equal(manifest.name, "Achernus");
   assert.equal(manifest.author, "usser33");
   assert.equal(manifest.id, "task-workspace");
-  assert.equal(manifest.version, "1.8.6");
+  assert.equal(manifest.version, "2.0.0");
 });
 
 test("public manifest contains all required Obsidian plugin fields", () => {
@@ -31,8 +32,17 @@ test("public manifest contains all required Obsidian plugin fields", () => {
 test("package metadata matches the Obsidian manifest", () => {
   assert.equal(packageJson.name, manifest.id);
   assert.equal(packageJson.version, manifest.version);
+  assert.equal(packageLock.version, manifest.version);
+  assert.equal(packageLock.packages[""]?.version, manifest.version);
   assert.equal(packageJson.description, manifest.description);
   assert.equal(packageJson.author, manifest.author);
+});
+
+test("public README identifies the 2.0.0 release candidate and its major integrations", () => {
+  assert.match(readme, /Achernus 2\.0 — The Integrated Workspace Environment/);
+  assert.match(readme, /FSRS-6/);
+  assert.match(readme, /Qubit Graph/);
+  assert.match(readme, /GitHub Release is not published yet/);
 });
 
 test("public README documents the Workspace Lock security boundary", () => {
@@ -47,11 +57,10 @@ test("public README opens with the Achernus identity and documents the workspace
   const introduction = normalizedReadme.split(/^##\s+/m, 1)[0];
   assert.match(normalizedReadme, /^# Achernus(?:\r?\n|$)/);
 
-  const coverMatch = introduction.match(/!\[[^\]]*Achernus[^\]]*\]\(docs\/000\.png\)/);
   const taglineMatch = introduction.match(/\*\*Next-generation\*\*/);
-  assert.ok(coverMatch, "README introduction must include docs/000.png with Achernus alt text");
   assert.ok(taglineMatch, "README introduction must include the **Next-generation** tagline");
-  assert.ok(coverMatch.index < taglineMatch.index, "README cover should appear before the tagline");
+  assert.match(readme, /Achernus 2\.0 screenshot gallery will be added manually/);
+  assert.doesNotMatch(readme, /!\[[^\]]*\]\(docs\/[^)]+\.(?:png|jpe?g|webp|gif)\)/i, "The source package should not contain stale screenshot references before the 2.0 gallery is added.");
 
   for (const feature of [
     "Inbox", "Task Manager", "Projects", "Boards", "Calendar & Scheduler", "Gantt",

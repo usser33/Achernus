@@ -17,12 +17,19 @@ import { getInitialWorkspaceSkin, normalizeWorkspaceSkin, type WorkspaceSkinId }
 import { VaultNotesService } from "./domain/notes/VaultNotesService";
 import { CrmService } from "./domain/crm/CrmService";
 import { GlobalGoalsService } from "./domain/goals/GlobalGoalsService";
+import { HabitService } from "./domain/habits/HabitService";
+import { ReviewService } from "./domain/review/ReviewService";
+import { AnkiImportService } from "./domain/review/AnkiImportService";
 import { WritingRhythmService } from "./domain/writing-rhythm/WritingRhythmService";
 import { normalizeWorkspaceTelemetrySettings } from "./domain/overview/workspace-telemetry-settings.mjs";
 import type { WorkspaceTelemetrySettings } from "./domain/overview/workspace-telemetry.mjs";
 import { normalizeWorkspaceLockSettings, WorkspaceLockService } from "./domain/security/workspace-lock.mjs";
 import { parsePomodoroEntryNote } from "./domain/time-tracking/pomodoro.mjs";
 import { normalizeAstronomyLocation, type AstronomyLocation } from "./domain/overview/astronomy-clock.mjs";
+import { ObjectGraphService } from "./domain/object-graph/ObjectGraphService";
+import { normalizeObjectGraphSettings, type ObjectGraphSettings } from "./domain/object-graph/object-graph-settings.mjs";
+import { normalizeObjectGraphAnalyticsHistory, type ObjectGraphAnalyticsHistory } from "./domain/object-graph/object-graph-history.mjs";
+import { VaultGraphService } from "./domain/object-graph/VaultGraphService";
 import brandLogoUrl from "../assets/black-flash-logo.png";
 import sanctuaryBackgroundUrl from "../assets/sanctuary-background.webp";
 import emeraldCitadelPanoramaUrl from "../assets/skins/emerald-citadel/fortress-panorama.webp";
@@ -58,6 +65,8 @@ export default class TaskWorkspacePlugin extends Plugin {
     let workspaceSkin = getInitialWorkspaceSkin(savedPluginData?.workspaceSkin, isFirstInstall);
     let workspaceTelemetrySettings = normalizeWorkspaceTelemetrySettings(savedPluginData?.workspaceTelemetrySettings);
     let astronomyLocation = normalizeAstronomyLocation(savedPluginData?.astronomyLocation);
+    let objectGraphSettings = normalizeObjectGraphSettings(savedPluginData?.objectGraphSettings);
+    let graphAnalyticsHistory = normalizeObjectGraphAnalyticsHistory(savedPluginData?.graphAnalyticsHistory);
     const workspaceLockSettings = normalizeWorkspaceLockSettings(savedPluginData?.workspaceLockSettings);
     let pluginDataSaveQueue: Promise<void> = Promise.resolve();
     const savePluginDataPatch = (patch: Record<string, unknown>): Promise<void> => {
@@ -122,6 +131,16 @@ export default class TaskWorkspacePlugin extends Plugin {
       await savePluginDataPatch({ astronomyLocation: normalized });
       astronomyLocation = normalized;
     };
+    const saveObjectGraphSettings = async (settings: ObjectGraphSettings): Promise<void> => {
+      const normalized = normalizeObjectGraphSettings(settings);
+      await savePluginDataPatch({ objectGraphSettings: normalized });
+      objectGraphSettings = normalized;
+    };
+    const saveGraphAnalyticsHistory = async (history: ObjectGraphAnalyticsHistory): Promise<void> => {
+      const normalized = normalizeObjectGraphAnalyticsHistory(history);
+      await savePluginDataPatch({ graphAnalyticsHistory: normalized });
+      graphAnalyticsHistory = normalized;
+    };
     const workspaceLockService = new WorkspaceLockService(workspaceLockSettings, async (settings) => {
       await savePluginDataPatch({ workspaceLockSettings: settings });
     });
@@ -138,6 +157,8 @@ export default class TaskWorkspacePlugin extends Plugin {
     }
 
     this.persistence = persistence;
+    const objectGraphService = new ObjectGraphService(persistence);
+    const vaultGraphService = new VaultGraphService(this.app);
     const writingRhythmService = new WritingRhythmService(this.app, savedPluginData?.writingRhythm, async (writingRhythm) => {
       await savePluginDataPatch({ writingRhythm });
     });
@@ -161,6 +182,9 @@ export default class TaskWorkspacePlugin extends Plugin {
     const dataHealthService = new DataHealthService(persistence, vaultNotesService);
     const crmService = new CrmService(persistence, events, activityHistoryService);
     const globalGoalsService = new GlobalGoalsService(persistence, events, activityHistoryService);
+    const habitService = new HabitService(persistence, events, activityHistoryService);
+    const reviewService = new ReviewService(persistence, events);
+    const ankiImportService = new AnkiImportService(this.app, persistence, events);
     const boardService = new BoardService(persistence, events, activityHistoryService);
     await boardService.initialize(await taskService.listStatuses());
     const timeTrackingService = new TimeTrackingService(persistence, events, undefined, undefined, activityHistoryService);
@@ -188,7 +212,8 @@ export default class TaskWorkspacePlugin extends Plugin {
       () => this.taskService?.notifyWorkspaceRestored(),
       vaultNotesService,
       projectService,
-      projectWorkspaceService
+      projectWorkspaceService,
+      ankiImportService
     );
 
     this.addCommand({
@@ -213,7 +238,7 @@ export default class TaskWorkspacePlugin extends Plugin {
 
     this.registerView(
       VIEW_TYPE_TASK_WORKSPACE,
-      (leaf) => new TaskWorkspaceView(leaf, taskService, projectService, projectWorkspaceService, vaultNotesService, boardService, timeTrackingService, dashboardService, activityHistoryService, dataHealthService, crmService, globalGoalsService, writingRhythmService, appearanceSettings, workspaceSkin, saveWorkspaceSkin, saveAppearanceSettings, workspaceTelemetrySettings, saveWorkspaceTelemetrySettings, astronomyLocation, saveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, customBackgroundUrl, uploadAppearanceBackground, deleteAppearanceBackground)
+      (leaf) => new TaskWorkspaceView(leaf, taskService, projectService, projectWorkspaceService, vaultNotesService, boardService, timeTrackingService, dashboardService, activityHistoryService, dataHealthService, crmService, globalGoalsService, habitService, reviewService, ankiImportService, writingRhythmService, appearanceSettings, workspaceSkin, saveWorkspaceSkin, saveAppearanceSettings, workspaceTelemetrySettings, saveWorkspaceTelemetrySettings, astronomyLocation, saveAstronomyLocation, workspaceLockService, brandLogoUrl, sanctuaryBackgroundUrl, emeraldCitadelPanoramaUrl, emeraldCitadelFrameUrl, emeraldCitadelPillarUrl, emeraldCitadelLanternUrl, customBackgroundUrl, uploadAppearanceBackground, deleteAppearanceBackground, objectGraphService, vaultGraphService, objectGraphSettings, saveObjectGraphSettings, graphAnalyticsHistory, saveGraphAnalyticsHistory)
     );
 
     this.addRibbonIcon("castle", "Open Achernus", () => {
