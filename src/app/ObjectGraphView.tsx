@@ -34,6 +34,22 @@ const GRAPH_FILTERS: Array<{ value: ObjectGraphNodeType | "all"; label: string }
 
 const EMPTY_PROGRESS: VaultGraphProgress = { scannedFiles: 0, totalFiles: 0, indexedNodes: 0 };
 
+function canvasViewBoxPoint(svg: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } | null {
+  const matrix = svg.getScreenCTM();
+  if (!matrix) return null;
+  try {
+    const point = svg.createSVGPoint();
+    point.x = clientX;
+    point.y = clientY;
+    const local = point.matrixTransform(matrix.inverse());
+    return Number.isFinite(local.x) && Number.isFinite(local.y)
+      ? { x: local.x, y: local.y }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function ObjectGraphView({ service, vaultService, settings, onChangeSettings, onOpenNode }: Props) {
   const [nativeSnapshot, setNativeSnapshot] = useState<ObjectGraphSnapshot | null>(null);
   const [vaultSnapshot, setVaultSnapshot] = useState<ObjectGraphSnapshot | null>(null);
@@ -54,11 +70,9 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const [canvasDragging, setCanvasDragging] = useState(false);
   const canvasDragRef = useRef<{
     pointerId: number;
-    startClientX: number;
-    startClientY: number;
+    startCanvasX: number;
+    startCanvasY: number;
     startViewport: ObjectGraphViewport;
-    unitsPerPixelX: number;
-    unitsPerPixelY: number;
   } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -185,12 +199,8 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
 
   const handleCanvasWheel = (event: React.WheelEvent<SVGSVGElement>): void => {
     event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const anchor = {
-      x: (event.clientX - rect.left) * (1000 / rect.width),
-      y: (event.clientY - rect.top) * (800 / rect.height)
-    };
+    const anchor = canvasViewBoxPoint(event.currentTarget, event.clientX, event.clientY);
+    if (!anchor) return;
     zoomCanvas(Math.exp(-event.deltaY * 0.0015), anchor);
   };
 
@@ -198,15 +208,13 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
     if (event.button !== 0) return;
     const target = event.target as Element | null;
     if (target?.closest(".tw-object-graph-node")) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    const startPoint = canvasViewBoxPoint(event.currentTarget, event.clientX, event.clientY);
+    if (!startPoint) return;
     canvasDragRef.current = {
       pointerId: event.pointerId,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startViewport: viewport,
-      unitsPerPixelX: 1000 / rect.width,
-      unitsPerPixelY: 800 / rect.height
+      startCanvasX: startPoint.x,
+      startCanvasY: startPoint.y,
+      startViewport: viewport
     };
     event.currentTarget.setPointerCapture(event.pointerId);
     setCanvasDragging(true);
@@ -216,8 +224,10 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const handleCanvasPointerMove = (event: React.PointerEvent<SVGSVGElement>): void => {
     const drag = canvasDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const deltaX = (event.clientX - drag.startClientX) * drag.unitsPerPixelX;
-    const deltaY = (event.clientY - drag.startClientY) * drag.unitsPerPixelY;
+    const currentPoint = canvasViewBoxPoint(event.currentTarget, event.clientX, event.clientY);
+    if (!currentPoint) return;
+    const deltaX = currentPoint.x - drag.startCanvasX;
+    const deltaY = currentPoint.y - drag.startCanvasY;
     setViewport(panGraphViewport(drag.startViewport, deltaX, deltaY));
     event.preventDefault();
   };
