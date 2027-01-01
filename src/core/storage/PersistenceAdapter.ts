@@ -7,6 +7,8 @@ import type {
   HabitException,
   ReviewCard,
   ReviewLog,
+  ReviewDeck,
+  ReviewMediaFile,
   CrmActivity,
   CrmCompany,
   CrmContact,
@@ -57,7 +59,14 @@ export interface PersistenceAdapter {
   deleteCrmActivity(id: string): Promise<void>;
   listReviewCards(): Promise<ReviewCard[]>;
   getReviewCard(id: string): Promise<ReviewCard | undefined>;
+  getReviewCardBySourceKey(sourceKey: string): Promise<ReviewCard | undefined>;
   saveReviewCard(card: ReviewCard): Promise<void>;
+  listReviewDecks(): Promise<ReviewDeck[]>;
+  getReviewDeck(id: string): Promise<ReviewDeck | undefined>;
+  saveReviewDeck(deck: ReviewDeck): Promise<void>;
+  importReviewDeck(deck: ReviewDeck, cards: ReviewCard[], mediaFiles: ReviewMediaFile[]): Promise<void>;
+  deleteReviewDeck(id: string): Promise<ReviewMediaFile[]>;
+  listReviewMediaFiles(deckId?: string): Promise<ReviewMediaFile[]>;
   recordReview(card: ReviewCard, log: ReviewLog): Promise<void>;
   deleteReviewCard(id: string): Promise<void>;
   listReviewLogs(limit?: number): Promise<ReviewLog[]>;

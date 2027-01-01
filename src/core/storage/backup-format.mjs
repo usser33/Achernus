@@ -8,7 +8,7 @@ const COLLECTIONS = [
   'projectMetrics', 'projectTeamMembers', 'projectTaskTypes', 'projectNotes', 'taskSequences',
   'crmContacts', 'crmCompanies', 'crmDeals', 'crmActivities', 'globalGoals',
   'habits', 'habitTrackingRevisions', 'habitScheduleRevisions', 'habitEntries', 'habitExceptions',
-  'reviewCards', 'reviewLogs'
+  'reviewCards', 'reviewLogs', 'reviewDecks', 'reviewMediaFiles'
 ];
 
 const REQUIRED_FIELDS = {
@@ -46,7 +46,9 @@ const REQUIRED_FIELDS = {
   habitEntries: ['id', 'habitId', 'localDate', 'trackingRevisionId'],
   habitExceptions: ['id', 'habitId', 'startDate', 'endDate', 'kind'],
   reviewCards: ['id', 'title', 'prompt', 'answer', 'state'],
-  reviewLogs: ['id', 'cardId', 'rating', 'previousState', 'nextState']
+  reviewLogs: ['id', 'cardId', 'rating', 'previousState', 'nextState'],
+  reviewDecks: ['id', 'name', 'sourceFingerprint'],
+  reviewMediaFiles: ['id', 'deckId', 'originalName', 'vaultPath']
 };
 
 /** Parse and normalize a Achernus backup envelope without touching storage. */
@@ -66,7 +68,7 @@ export function parseBackup(raw, defaults = {}) {
   }
 
   const snapshot = parsed.snapshot;
-  if (!isRecord(snapshot) || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(snapshot.schemaVersion)
+  if (!isRecord(snapshot) || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(snapshot.schemaVersion)
     || typeof snapshot.exportedAt !== 'number' || !Number.isFinite(snapshot.exportedAt)) {
     throw new Error('The backup has an invalid or unsupported snapshot header.');
   }
@@ -80,7 +82,7 @@ export function parseBackup(raw, defaults = {}) {
         || (name.startsWith('crm') && snapshot.schemaVersion < 7)
         || (name === 'globalGoals' && snapshot.schemaVersion < 8)
         || (name.startsWith('habit') && snapshot.schemaVersion < 9)
-        || (name.startsWith('review') && snapshot.schemaVersion < 10);
+        || (name.startsWith('review') && snapshot.schemaVersion < (name === 'reviewCards' || name === 'reviewLogs' ? 10 : 11));
       if (!legacyOptional) throw new Error(`The backup is incomplete: "${name}" is missing or invalid.`);
     }
   }
@@ -114,9 +116,27 @@ export function parseBackup(raw, defaults = {}) {
     if (invalidCard || invalidLog) throw new Error('The backup contains an invalid Review record.');
   }
 
+  if (snapshot.schemaVersion >= 11) {
+    const invalidDeck = snapshot.reviewDecks.some((deck) =>
+      typeof deck.description !== 'string'
+      || typeof deck.sourcePackageName !== 'string'
+      || typeof deck.sourceFingerprint !== 'string'
+      || ![1, 2, 3].includes(deck.packageFormat)
+      || !['importedAt', 'updatedAt', 'noteCount', 'cardCount', 'mediaCount'].every((key) => Number.isFinite(deck[key]))
+      || !Array.isArray(deck.deckNames) || !Array.isArray(deck.noteTypes)
+    );
+    const invalidMedia = snapshot.reviewMediaFiles.some((media) =>
+      typeof media.originalName !== 'string' || typeof media.vaultPath !== 'string'
+      || typeof media.mimeType !== 'string'
+      || !Number.isFinite(media.sizeBytes) || media.sizeBytes < 0
+      || !Number.isFinite(media.createdAt)
+    );
+    if (invalidDeck || invalidMedia) throw new Error('The backup contains invalid imported Anki deck metadata.');
+  }
+
   return {
     ...snapshot,
-    schemaVersion: snapshot.schemaVersion >= 10 ? 10 : snapshot.schemaVersion === 9 ? 9 : 8,
+    schemaVersion: snapshot.schemaVersion >= 11 ? 11 : snapshot.schemaVersion >= 10 ? 10 : snapshot.schemaVersion === 9 ? 9 : 8,
     boards: arrayOrEmpty(snapshot.boards),
     statuses: arrayOrFallback(snapshot.statuses, defaults.statuses),
     priorities: arrayOrFallback(snapshot.priorities, defaults.priorities),
@@ -142,7 +162,9 @@ export function parseBackup(raw, defaults = {}) {
     habitEntries: arrayOrEmpty(snapshot.habitEntries),
     habitExceptions: arrayOrEmpty(snapshot.habitExceptions),
     reviewCards: arrayOrEmpty(snapshot.reviewCards),
-    reviewLogs: arrayOrEmpty(snapshot.reviewLogs)
+    reviewLogs: arrayOrEmpty(snapshot.reviewLogs),
+    reviewDecks: arrayOrEmpty(snapshot.reviewDecks),
+    reviewMediaFiles: arrayOrEmpty(snapshot.reviewMediaFiles)
   };
 }
 
