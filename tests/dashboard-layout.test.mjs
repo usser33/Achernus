@@ -52,12 +52,26 @@ test('widget reordering ignores unknown and duplicate identifiers', () => {
 test('columns widget configuration normalizes nested editorial blocks and keeps at least two columns', () => {
   const normalized = normalizeDashboardWidgetConfiguration('columns-block', {
     columnGap: 50,
-    columns: [{ id: 'left', blocks: [{ id: 'title', type: 'heading-block', title: 'Overview' }, { id: 'bad', type: 'person-overview' }] }]
+    columns: [{ id: 'left', blocks: [{ id: 'title', type: 'heading-block', title: 'Overview' }, { id: 'bad', type: 'columns-block' }] }]
   });
   assert.equal(normalized.columns.length, 2);
   assert.equal(normalized.columns[0].blocks.length, 1);
   assert.equal(normalized.columnGap, 32);
   assert.equal(normalizeWorkspaceColumns([]).length, 2);
+});
+
+test('nested columns retain supported live widget configuration but reject recursive column sections', () => {
+  const columns = normalizeWorkspaceColumns([
+    { id: 'left', blocks: [
+      { id: 'contacts', type: 'company-contacts', title: 'Priority contacts', configuration: { title: 'Priority contacts', limit: 10, span: 6, height: 'regular' } },
+      { id: 'recursive', type: 'columns-block', title: 'Do not nest this' }
+    ] },
+    { id: 'right', blocks: [] }
+  ]);
+  assert.equal(columns[0].blocks.length, 1);
+  assert.equal(columns[0].blocks[0].type, 'company-contacts');
+  assert.equal(columns[0].blocks[0].configuration.title, 'Priority contacts');
+  assert.equal(columns[0].blocks[0].configuration.limit, 10);
 });
 
 test('insertDashboardWidgetRow places a new block exactly after the selected section', () => {

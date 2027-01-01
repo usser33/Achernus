@@ -1,7 +1,7 @@
 import type { Dashboard, DashboardWidget, WorkspaceLayoutMode } from "../../core/models/entities";
 import { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
-import { insertDashboardWidgetRow, normalizeDashboardWidgetConfiguration, reorderDashboardWidgetRows } from "./dashboard-layout.mjs";
+import { insertDashboardWidgetRow, normalizeDashboardWidgetConfiguration, normalizeWorkspaceColumns, reorderDashboardWidgetRows } from "./dashboard-layout.mjs";
 import { ActivityHistoryService } from "../activity/ActivityHistoryService";
 import { getWorkspacePageTemplateWidgets, isWorkspaceWidgetAvailableForPage } from "./workspace-page-templates.mjs";
 
@@ -307,6 +307,70 @@ export class DashboardService {
       await this.reorderWidgets(dashboard.id, (await this.persistence.listDashboardWidgets(dashboard.id)).map((item) => item.id));
       return;
     }
+  }
+
+  /**
+   * Move an existing page widget into a column section without duplicating its source record.
+   * The parent is persisted first; the top-level source is removed only after that save succeeds.
+   */
+  async moveWidgetIntoColumn(sourceWidgetId: string, targetWidgetId: string, columnId: string): Promise<void> {
+    const dashboards = await this.persistence.listDashboards();
+    for (const dashboard of dashboards) {
+      const widgets = await this.persistence.listDashboardWidgets(dashboard.id);
+      const source = widgets.find((widget) => widget.id === sourceWidgetId);
+      if (!source) continue;
+      const target = widgets.find((widget) => widget.id === targetWidgetId);
+      if (!target || target.id === source.id) throw new Error("Choose a different column section for this widget.");
+      if (target.type !== "columns-block") throw new Error("Widgets can only be moved into a column section.");
+      if (source.type === "columns-block" || !isWorkspaceWidgetAvailableForPage(source.type as DashboardWidgetType, dashboard.pageKind ?? "general")) {
+        throw new Error("This widget cannot be nested in the current workspace.");
+      }
+      const columns = normalizeWorkspaceColumns(target.configuration.columns);
+      const columnIndex = columns.findIndex((column) => column.id === columnId);
+      if (columnIndex < 0) throw new Error("This destination column no longer exists.");
+      if (columns[columnIndex].blocks.some((block) => block.id === source.id)) throw new Error("This widget is already in that column.");
+      if (columns[columnIndex].blocks.length >= 12) throw new Error("A column can contain up to 12 nested blocks.");
+
+      const sourceConfiguration = normalizeDashboardWidgetConfiguration(source.type, source.configuration);
+      const nestedBlock = {
+        id: source.id,
+        type: source.type,
+        title: sourceConfiguration.title,
+        body: typeof sourceConfiguration.body === "string" ? sourceConfiguration.body : "",
+        tone: typeof sourceConfiguration.tone === "string" ? sourceConfiguration.tone : "info",
+        alignment: typeof sourceConfiguration.alignment === "string" ? sourceConfiguration.alignment : "left",
+        configuration: sourceConfiguration
+      };
+      const nextColumns = columns.map((column, index) => index === columnIndex
+        ? { ...column, blocks: [...column.blocks, nestedBlock] }
+        : column);
+      const updatedTarget = {
+        ...target,
+        configuration: normalizeDashboardWidgetConfiguration("columns-block", { ...target.configuration, columns: nextColumns })
+      };
+
+      await this.persistence.saveDashboardWidget(updatedTarget);
+      try {
+        await this.persistence.deleteDashboardWidget(source.id);
+      } catch (cause) {
+        await this.persistence.saveDashboardWidget(target);
+        throw cause;
+      }
+
+      await this.activity.record("dashboard", dashboard.id, "dashboard.widget-moved-into-column", {
+        widgetId: source.id, parentWidgetId: target.id, columnId, widgetType: source.type
+      });
+      const remaining = widgets.filter((widget) => widget.id !== source.id);
+      const reordered = reorderDashboardWidgetRows(remaining, remaining.slice().sort((a, b) => a.order - b.order).map((widget) => widget.id));
+      for (const row of reordered) {
+        const previous = remaining.find((widget) => widget.id === row.id);
+        if (previous?.order !== row.order) await this.persistence.saveDashboardWidget(row);
+      }
+      await this.touchDashboard(dashboard.id);
+      this.events.emit({ type: "dashboards.changed", dashboardId: dashboard.id });
+      return;
+    }
+    throw new Error("The widget to move no longer exists.");
   }
 
   async reorderWidgets(dashboardId: string, orderedIds: string[]): Promise<void> {

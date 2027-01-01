@@ -53,7 +53,7 @@ test("configuration retains safe styling options and clamps legacy layout values
 
 test("columns blocks keep two or three safe nested columns and discard unsupported child widgets", () => {
   const columns = normalizeWorkspaceColumns([
-    { id: "left", blocks: [{ id: "a", type: "heading-block", title: " Summary ", body: "Intro" }, { id: "b", type: "project-overview", title: "Unsafe" }] },
+    { id: "left", blocks: [{ id: "a", type: "heading-block", title: " Summary ", body: "Intro" }, { id: "b", type: "columns-block", title: "Nested columns are not allowed" }] },
     { id: "right", blocks: [{ id: "c", type: "callout-block", body: "Watch this", tone: "warning" }] },
     { id: "third", blocks: [] },
     { id: "ignored", blocks: [] }
@@ -100,9 +100,21 @@ test("Visual editing exposes insert-after controls and a nested columns block ed
   assert.match(css, /tw-workspace-columns-grid/);
 });
 
-test("nested column content is bounded to safe editorial block types", () => {
+test("nested columns can render native live widgets and receive existing cards by drag and drop", async () => {
+  const studio = await read("../src/app/WorkspaceStudio.tsx");
+  const service = await read("../src/domain/dashboards/DashboardService.ts");
+  const css = await read("../src/styles/workspace-studio.css");
+  assert.match(studio, /onMoveWidgetIntoColumn/);
+  assert.match(studio, /Drag an existing widget here/);
+  assert.match(studio, /NestedWorkspaceNativeWidgetCard/);
+  assert.match(service, /async moveWidgetIntoColumn/);
+  assert.match(service, /moveWidgetIntoColumn/);
+  assert.match(css, /is-drop-target/);
+});
+
+test("nested column content is bounded to safe editorial block types plus approved live widgets", () => {
   const columns = normalizeWorkspaceColumns([
-    { id: "one", blocks: [{ id: "h", type: "heading-block", title: " Heading ", body: "Intro", alignment: "center" }, { id: "bad", type: "company-overview" }] },
+    { id: "one", blocks: [{ id: "h", type: "heading-block", title: " Heading ", body: "Intro", alignment: "center" }, { id: "bad", type: "columns-block" }] },
     { id: "two", blocks: [{ id: "c", type: "callout-block", title: "Risk", body: "Review", tone: "critical" }] }
   ]);
   assert.equal(columns.length, 2);
@@ -110,6 +122,12 @@ test("nested column content is bounded to safe editorial block types", () => {
   assert.equal(columns[0].blocks[0].title, "Heading");
   assert.equal(columns[0].blocks[0].alignment, "center");
   assert.equal(columns[1].blocks[0].tone, "critical");
+  const native = normalizeWorkspaceColumns([
+    { id: "one", blocks: [{ id: "live", type: "team-capacity", title: "Capacity", configuration: { title: "Capacity", limit: 15 } }, { id: "recursive", type: "columns-block" }] },
+    { id: "two", blocks: [] }
+  ]);
+  assert.equal(native[0].blocks.length, 1);
+  assert.equal(native[0].blocks[0].configuration.limit, 15);
 });
 
 test("reusable template actions require confirmation before replacing page composition", async () => {
