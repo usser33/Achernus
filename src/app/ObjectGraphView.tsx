@@ -196,8 +196,11 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   const visibleLabelNodeIds = useMemo(() => getObjectGraphLabelNodeIds(visibleNodes, selectedNodeId), [visibleNodes, selectedNodeId]);
   const selectedNode = combinedSnapshot?.nodes.find((node) => node.id === selectedNodeId) ?? null;
   const selectedConnections = useMemo(
-    () => getObjectGraphConnections({ nodes: visibleNodes, edges: visibleEdges }, selectedNodeId),
-    [visibleNodes, visibleEdges, selectedNodeId]
+    () => getObjectGraphConnections(
+      combinedSnapshot ? { ...combinedSnapshot, nodes: visibleNodes, edges: visibleEdges } : null,
+      selectedNodeId
+    ),
+    [combinedSnapshot, visibleNodes, visibleEdges, selectedNodeId]
   );
   const visibleFolders = folderChoices.filter((folder) => folder.toLocaleLowerCase().includes(folderSearch.trim().toLocaleLowerCase()));
   const vaultScopeLabel = settings.vaultScope === "vault"
