@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildNativeObjectGraph, getObjectGraphConnections, getObjectGraphLabelNodeIds, layoutGraphNodes, getObjectGraphTypeLabel } from "../src/domain/object-graph/object-graph.mjs";
+import { buildNativeObjectGraph, getObjectGraphConnections, getObjectGraphLabelNodeIds, layoutClassicGraphNodes, layoutGraphNodes, getObjectGraphTypeLabel } from "../src/domain/object-graph/object-graph.mjs";
 import { DEFAULT_OBJECT_GRAPH_SETTINGS, normalizeObjectGraphSettings } from "../src/domain/object-graph/object-graph-settings.mjs";
 
 test("Qubit Graph settings default to disabled and normalize invalid values", () => {
   assert.equal(DEFAULT_OBJECT_GRAPH_SETTINGS.enabled, false);
-  assert.deepEqual(normalizeObjectGraphSettings(undefined), { enabled: false, includeArchived: false, visibleNodeLimit: 180, vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
-  assert.deepEqual(normalizeObjectGraphSettings({ enabled: true, includeArchived: true, visibleNodeLimit: 999 }), { enabled: true, includeArchived: true, visibleNodeLimit: 300, vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
+  assert.deepEqual(normalizeObjectGraphSettings(undefined), { enabled: false, includeArchived: false, appearance: "cluster", visibleNodeLimit: 180, vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
+  assert.deepEqual(normalizeObjectGraphSettings({ enabled: true, includeArchived: true, visibleNodeLimit: 999 }), { enabled: true, includeArchived: true, appearance: "cluster", visibleNodeLimit: 300, vaultEnabled: false, vaultScope: "none", vaultFolders: [] });
   assert.equal(normalizeObjectGraphSettings({ visibleNodeLimit: 2 }).visibleNodeLimit, 60);
+  assert.equal(normalizeObjectGraphSettings({ appearance: "classic" }).appearance, "classic");
+  assert.equal(normalizeObjectGraphSettings({ appearance: "invalid" }).appearance, "cluster");
   assert.equal(normalizeObjectGraphSettings({ enabled: false, vaultEnabled: true, vaultScope: "vault" }).vaultEnabled, false);
 });
 
@@ -130,11 +132,27 @@ test("layout is deterministic and labels cover native object types", () => {
   assert.equal(getObjectGraphTypeLabel("project"), "Projects");
 });
 
+test("Classic appearance reproduces the original pre-Cluster typed ring layout", () => {
+  const nodes = [
+    { id: "task", type: "task", title: "Task" },
+    { id: "project", type: "project", title: "Project" },
+    { id: "goal", type: "goal", title: "Goal" }
+  ];
+  const positions = layoutClassicGraphNodes(nodes, 1000, 800);
+  const byType = new Map(positions.map((point) => [point.node.type, point]));
+  assert.ok(Math.abs(byType.get("project").x - 500) < 1e-8);
+  assert.ok(Math.abs(byType.get("project").y - 315) < 1e-8);
+  assert.ok(Math.abs(byType.get("task").x - (500 + Math.cos(Math.PI / 6) * 390)) < 1e-8);
+  assert.ok(Math.abs(byType.get("task").y - (400 + Math.sin(Math.PI / 6) * 390)) < 1e-8);
+  assert.ok(positions.every((point) => !("clusterId" in point)));
+  assert.deepEqual(positions, layoutClassicGraphNodes(nodes, 1000, 800));
+});
+
 test("Vault scope requires a separate enable action and selected folders", () => {
   assert.deepEqual(normalizeObjectGraphSettings({
     enabled: true, vaultScope: "folders", vaultFolders: ["Projects", "Projects", "Notes"]
   }), {
-    enabled: true, includeArchived: false, visibleNodeLimit: 180,
+    enabled: true, includeArchived: false, appearance: "cluster", visibleNodeLimit: 180,
     vaultEnabled: false, vaultScope: "folders", vaultFolders: ["Projects", "Notes"]
   });
   assert.equal(normalizeObjectGraphSettings({

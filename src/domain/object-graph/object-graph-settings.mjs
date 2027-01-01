@@ -1,6 +1,7 @@
 export const DEFAULT_OBJECT_GRAPH_SETTINGS = Object.freeze({
   enabled: false,
   includeArchived: false,
+  appearance: "cluster",
   visibleNodeLimit: 180,
   vaultEnabled: false,
   vaultScope: "none",
@@ -25,6 +26,7 @@ export function normalizeObjectGraphSettings(value) {
   return {
     enabled: source.enabled === true,
     includeArchived: source.includeArchived === true,
+    appearance: source.appearance === "classic" ? "classic" : "cluster",
     visibleNodeLimit,
     vaultEnabled,
     vaultScope,
