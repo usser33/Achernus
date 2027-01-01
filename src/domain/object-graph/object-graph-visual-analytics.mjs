@@ -68,7 +68,7 @@ export function buildObjectGraphStructuralHeatmap(nodeMetrics, limit = 36) {
   const maximumRelationships = Math.max(1, ...metrics.map((item) => Math.max(0, finite(item.relationshipCount, 0))));
   const tiles = metrics.map((item) => {
     const degreeScore = Math.max(0, finite(item.degree, 0)) / maximumDegree;
-    const componentScore = Math.max(1, finite(item.componentSize, 1)) / maximumComponent;
+    const componentScore = finite(item.degree, 0) > 0 ? Math.max(1, finite(item.componentSize, 1)) / maximumComponent : 0;
     const relationshipScore = Math.max(0, finite(item.relationshipCount, 0)) / maximumRelationships;
     const score = Math.max(0, Math.min(1,
       degreeScore * 0.55 + componentScore * 0.2 + relationshipScore * 0.1 + (item.isArticulationPoint ? 0.15 : 0)
