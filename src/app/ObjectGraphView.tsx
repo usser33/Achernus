@@ -681,7 +681,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
             <div className="tw-object-graph-intelligence-list">
               {graphIntelligence.hubs.length ? graphIntelligence.hubs.map((metric) => (
                 <button key={metric.node.id} type="button" className="tw-object-graph-intelligence-item" onClick={() => setSelectedNodeId(metric.node.id)} title="Select object in the graph inspector">
-                  <span>{metric.node.title}</span><small>{metric.degree} links</small>
+                  <span>{metric.node.title}</span><small>{metric.degree} links · {metric.inDegree} in / {metric.outDegree} out</small>
                 </button>
               )) : <span className="tw-object-graph-intelligence-empty">No connected objects.</span>}
             </div>
@@ -691,7 +691,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
             <div className="tw-object-graph-intelligence-list">
               {graphIntelligence.articulationPoints.length ? graphIntelligence.articulationPoints.slice(0, 5).map((metric) => (
                 <button key={metric.node.id} type="button" className="tw-object-graph-intelligence-item" onClick={() => setSelectedNodeId(metric.node.id)} title="Select structural connector">
-                  <span>{metric.node.title}</span><small>bridge · {metric.degree}</small>
+                  <span>{metric.node.title}</span><small>cut vertex · {metric.degree} links</small>
                 </button>
               )) : <span className="tw-object-graph-intelligence-empty">No articulation points detected.</span>}
             </div>
@@ -711,7 +711,7 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
             <strong>Structural groups</strong>
             <div className="tw-object-graph-intelligence-groups">
               {graphIntelligence.components.slice(0, 5).map((component, index) => (
-                <div key={component.id} className="tw-object-graph-intelligence-group"><span>Group {index + 1}</span><strong>{component.size} objects</strong></div>
+                <div key={component.id} className="tw-object-graph-intelligence-group"><div><span>Group {index + 1}</span><small>{component.nodeTitles.slice(0, 3).join(" · ")}{component.size > 3 ? " · …" : ""}</small></div><strong>{component.size} objects</strong></div>
               ))}
               {!graphIntelligence.components.length && <span className="tw-object-graph-intelligence-empty">No objects in this projection.</span>}
               {graphIntelligence.componentCount > 5 && <span className="tw-object-graph-intelligence-empty">And {graphIntelligence.componentCount - 5} more groups.</span>}
