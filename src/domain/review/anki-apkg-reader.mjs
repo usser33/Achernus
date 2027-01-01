@@ -255,7 +255,7 @@ function parseModernModels(database) {
       fields,
       css: protoString(config, 3),
       templates,
-      kind: protoVarint(config, 1) === 1 ? "cloze" : protoVarint(config, 1) === 2 ? "image-occlusion" : "standard"
+      kind: protoVarint(config, 1) === 1 ? "cloze" : protoVarint(config, 9) === 6 ? "image-occlusion" : "standard"
     };
   });
   return { noteTypes, deckRows };
@@ -348,7 +348,7 @@ export async function readAnkiApkgData(bytes, filename = "shared-deck.apkg") {
     const decksById = new Map(metadata.deckRows.map((deck) => [String(deck.id), deck]));
     const notes = readRows(database, "SELECT id, guid, mid, mod, tags, flds FROM notes");
     const notesById = new Map(notes.map((note) => [String(note.id), note]));
-    const cardRows = readRows(database, "SELECT id, nid, did, ord FROM cards ORDER BY id");
+    const cardRows = readRows(database, "SELECT id, nid, did, ord, flags FROM cards ORDER BY id");
     const cards = [];
     for (const row of cardRows) {
       const note = notesById.get(String(row.nid));
@@ -369,6 +369,7 @@ export async function readAnkiApkgData(bytes, filename = "shared-deck.apkg") {
         noteTypeKind: noteType?.kind ?? "unknown",
         cardOrdinal: Number(row.ord) || 0,
         templateName: template.name,
+        cardFlag: Number(row.flags) || 0,
         frontTemplate: template.front,
         backTemplate: template.back,
         css: noteType?.css ?? "",
