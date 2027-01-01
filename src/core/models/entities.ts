@@ -527,7 +527,7 @@ export interface ReviewAnkiNoteType {
   fields: string[];
   css: string;
   templates: ReviewAnkiTemplate[];
-  kind: "standard" | "cloze" | "unknown";
+  kind: "standard" | "cloze" | "image-occlusion" | "unknown";
 }
 
 export interface ReviewAnkiCardSource {
