@@ -155,6 +155,26 @@ export function layoutGraphNodes(nodes, width = 1000, height = 640) {
   return positions;
 }
 
+/**
+ * Keep graph labels readable as categories become dense. Node circles remain visible;
+ * selected nodes always keep their label, and small categories keep every label.
+ */
+export function getObjectGraphLabelNodeIds(nodes, selectedNodeId = null) {
+  const safeNodes = list(nodes);
+  const counts = new Map();
+  for (const node of safeNodes) counts.set(node.type, (counts.get(node.type) ?? 0) + 1);
+  const seen = new Map();
+  const visibleIds = new Set();
+  for (const node of safeNodes) {
+    const index = seen.get(node.type) ?? 0;
+    seen.set(node.type, index + 1);
+    const count = counts.get(node.type) ?? 0;
+    const stride = count >= 40 ? 5 : count >= 28 ? 4 : count >= 18 ? 3 : count >= 10 ? 2 : 1;
+    if (index % stride === 0 || node.id === selectedNodeId) visibleIds.add(node.id);
+  }
+  return visibleIds;
+}
+
 /** Return stable, typed connections around one node for the inspector. */
 export function getObjectGraphConnections(snapshot, nodeId) {
   if (!snapshot || typeof nodeId !== "string" || !nodeId) return [];
