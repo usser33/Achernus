@@ -10,7 +10,15 @@ const FALLBACKS = {
   "heading-block": { title: "New section", span: 12, height: "compact", limit: 6, body: "Add a short introduction for this section." },
   "text-block": { title: "Text block", span: 6, height: "regular", limit: 6, body: "Start writing here..." },
   "callout-block": { title: "Key information", span: 6, height: "compact", limit: 6, body: "Add an important note, reminder or idea." },
-  "divider-block": { title: "Divider", span: 12, height: "compact", limit: 6 }
+  "divider-block": { title: "Divider", span: 12, height: "compact", limit: 6 },
+  "project-overview": { title: "Project overview", span: 12, height: "regular", limit: 6 },
+  "project-tasks": { title: "Project tasks", span: 12, height: "tall", limit: 6 },
+  "company-overview": { title: "Company profile", span: 12, height: "regular", limit: 6 },
+  "company-contacts": { title: "Contacts", span: 6, height: "regular", limit: 6 },
+  "company-deals": { title: "Opportunities", span: 6, height: "regular", limit: 6 },
+  "company-projects": { title: "Projects", span: 6, height: "regular", limit: 6 },
+  "company-activity": { title: "Recent activity", span: 6, height: "regular", limit: 6 },
+  "company-notes": { title: "Account notes", span: 12, height: "regular", limit: 6 }
 };
 
 const ALLOWED_SPANS = new Set([4, 6, 8, 12]);

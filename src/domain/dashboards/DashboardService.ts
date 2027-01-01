@@ -3,6 +3,7 @@ import { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
 import { normalizeDashboardWidgetConfiguration, reorderDashboardWidgetRows } from "./dashboard-layout.mjs";
 import { ActivityHistoryService } from "../activity/ActivityHistoryService";
+import { getWorkspacePageTemplateWidgets, isWorkspaceWidgetAvailableForPage } from "./workspace-page-templates.mjs";
 
 export interface WorkspacePageMetadata {
   pageKind: import("../../core/models/entities").WorkspacePageKind;
@@ -23,7 +24,15 @@ export type DashboardWidgetType =
   | "heading-block"
   | "text-block"
   | "callout-block"
-  | "divider-block";
+  | "divider-block"
+  | "project-overview"
+  | "project-tasks"
+  | "company-overview"
+  | "company-contacts"
+  | "company-deals"
+  | "company-projects"
+  | "company-activity"
+  | "company-notes";
 
 export interface WidgetDefinition {
   type: DashboardWidgetType;
@@ -46,7 +55,15 @@ export const WIDGET_CATALOG: WidgetDefinition[] = [
   { type: "heading-block", name: "Section heading", description: "Create a visual section heading with supporting text.", defaultTitle: "New section", defaultSpan: 12, defaultHeight: "compact" },
   { type: "text-block", name: "Text block", description: "Write notes, instructions or context directly on your page.", defaultTitle: "Text block", defaultSpan: 6, defaultHeight: "regular" },
   { type: "callout-block", name: "Callout", description: "Highlight an important note or principle.", defaultTitle: "Key information", defaultSpan: 6, defaultHeight: "compact" },
-  { type: "divider-block", name: "Divider", description: "Separate sections and organize page rhythm.", defaultTitle: "Divider", defaultSpan: 12, defaultHeight: "compact" }
+  { type: "divider-block", name: "Divider", description: "Separate sections and organize page rhythm.", defaultTitle: "Divider", defaultSpan: 12, defaultHeight: "compact" },
+  { type: "project-overview", name: "Project command panel", description: "A live summary of one linked project.", defaultTitle: "Project overview", defaultSpan: 12, defaultHeight: "regular" },
+  { type: "project-tasks", name: "Project tasks", description: "Tasks that belong to this project.", defaultTitle: "Project tasks", defaultSpan: 12, defaultHeight: "tall" },
+  { type: "company-overview", name: "Company profile", description: "Live CRM profile and account information.", defaultTitle: "Company profile", defaultSpan: 12, defaultHeight: "regular" },
+  { type: "company-contacts", name: "Company contacts", description: "Contacts linked to this CRM company.", defaultTitle: "Contacts", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "company-deals", name: "Company opportunities", description: "Deals linked to this CRM company.", defaultTitle: "Opportunities", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "company-projects", name: "Company projects", description: "Projects associated with this company.", defaultTitle: "Projects", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "company-activity", name: "Company activity", description: "CRM interactions linked to this company.", defaultTitle: "Recent activity", defaultSpan: 6, defaultHeight: "regular" },
+  { type: "company-notes", name: "Company notes", description: "The notes stored on the original CRM company record.", defaultTitle: "Account notes", defaultSpan: 12, defaultHeight: "regular" }
 ];
 
 export type WidgetSpan = 4 | 6 | 8 | 12;
@@ -104,7 +121,11 @@ export class DashboardService {
 
   /** Create a custom page, optionally bound to an existing native Achernus entity. */
   async createWorkspacePage(name: string, description: string, metadata: WorkspacePageMetadata): Promise<Dashboard> {
-    return this.createDashboard(name, description, metadata);
+    const page = await this.createDashboard(name, description, metadata);
+    for (const type of getWorkspacePageTemplateWidgets(metadata.pageKind)) {
+      await this.createWidget(page.id, type, false);
+    }
+    return page;
   }
 
   async updateDashboard(id: string, input: Partial<Pick<Dashboard, "name" | "description" | "pageKind" | "entityRef" | "icon" | "coverImage">>): Promise<Dashboard> {
@@ -168,6 +189,9 @@ export class DashboardService {
     if (!definition) throw new Error("This widget type is not available.");
     const dashboard = await this.persistence.getDashboard(dashboardId);
     if (!dashboard) throw new Error("The selected dashboard no longer exists.");
+    if (!isWorkspaceWidgetAvailableForPage(type, dashboard.pageKind ?? "general")) {
+      throw new Error("This block belongs to a different workspace page type.");
+    }
     const widgets = await this.persistence.listDashboardWidgets(dashboardId);
     const widget: DashboardWidget = {
       id: createId(), dashboardId, type,

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { requestUrl } from "obsidian";
-import type { Dashboard, DashboardWidget, PriorityDefinition, Project, Task, TaskStatusDefinition, TimeEntry } from "../core/models/entities";
+import type { CrmWorkspaceData, Dashboard, DashboardWidget, PriorityDefinition, Project, Task, TaskStatusDefinition, TimeEntry, WorkspaceEntityReference, WorkspacePageKind } from "../core/models/entities";
 import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../domain/dashboards/DashboardService";
 import { normalizeDashboardWidgetConfiguration } from "../domain/dashboards/dashboard-layout.mjs";
 import { normalizeAchernusWebUrl } from "../domain/dashboards/achernus-web-url.mjs";
@@ -21,6 +21,8 @@ import {
   type AchernusWebTabRecord
 } from "../domain/dashboards/achernus-web-session.mjs";
 import { getAchernusPageSlug, getAchernusWorkspaceAddressForPage, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
+import { getCompanyWorkspaceRecords, isWorkspaceWidgetAvailableForPage } from "../domain/dashboards/workspace-page-templates.mjs";
+import type { CrmService } from "../domain/crm/CrmService";
 
 type BrowserPanel = "settings" | "plugins" | "history" | "search" | null;
 
@@ -145,6 +147,7 @@ const BROWSER_PLUGIN_CONCEPTS = [
 
 interface Props {
   dashboardService: DashboardService;
+  crmService: CrmService;
   tasks: Task[];
   projects: Project[];
   statuses: TaskStatusDefinition[];
@@ -152,10 +155,11 @@ interface Props {
   timeEntries: TimeEntry[];
   onSelectTask: (id: string) => void;
   onNavigateToOverview?: () => void;
+  onNavigateToCrm?: () => void;
   browserMode?: boolean;
 }
 
-export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, priorities, timeEntries, onSelectTask, onNavigateToOverview, browserMode = false }: Props) {
+export function WorkspaceStudio({ dashboardService, crmService, tasks, projects, statuses, priorities, timeEntries, onSelectTask, onNavigateToOverview, onNavigateToCrm, browserMode = false }: Props) {
   const [dashboards, setDashboards] = useState<Dashboard[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [widgets, setWidgets] = useState<DashboardWidget[]>([]);
@@ -166,6 +170,10 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   const [showCreate, setShowCreate] = useState(false);
   const [newDashboardName, setNewDashboardName] = useState("");
   const [newDashboardDescription, setNewDashboardDescription] = useState("");
+  const [newPageKind, setNewPageKind] = useState<WorkspacePageKind>("general");
+  const [newPageEntityId, setNewPageEntityId] = useState("");
+  const [navigatorQuery, setNavigatorQuery] = useState("");
+  const [crmWorkspaceData, setCrmWorkspaceData] = useState<CrmWorkspaceData>({ contacts: [], companies: [], deals: [], activities: [] });
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [descriptionValue, setDescriptionValue] = useState("");
@@ -285,6 +293,21 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
   useEffect(() => {
     let active = true;
+    const refreshCrm = async () => {
+      try {
+        const data = await crmService.load();
+        if (active) setCrmWorkspaceData(data);
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load CRM workspace records.");
+      }
+    };
+    void refreshCrm();
+    const unsubscribe = crmService.subscribe(() => { void refreshCrm(); });
+    return () => { active = false; unsubscribe(); };
+  }, [crmService]);
+
+  useEffect(() => {
+    let active = true;
     const refresh = async () => {
       try {
         const rows = await dashboardService.listDashboards();
@@ -317,6 +340,38 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
   }, [dashboardService, selectedId]);
 
   const selectedDashboard = dashboards.find((item) => item.id === selectedId) ?? null;
+  const selectedPageCompany = selectedDashboard?.entityRef?.type === "crm-company"
+    ? crmWorkspaceData.companies.find((item) => item.id === selectedDashboard.entityRef?.id) ?? null
+    : null;
+  const selectedPageProject = selectedDashboard?.entityRef?.type === "project"
+    ? projects.find((item) => item.id === selectedDashboard.entityRef?.id) ?? null
+    : null;
+  const navigatorGroups = useMemo(() => {
+    const query = navigatorQuery.trim().toLocaleLowerCase();
+    const matches = (page: Dashboard) => !query || page.name.toLocaleLowerCase().includes(query) || page.description.toLocaleLowerCase().includes(query);
+    const groups = [
+      { id: "company", label: "COMPANY WORKSPACES", pages: dashboards.filter((page) => page.pageKind === "company" && matches(page)) },
+      { id: "project", label: "PROJECT WORKSPACES", pages: dashboards.filter((page) => page.pageKind === "project" && matches(page)) },
+      { id: "person", label: "PEOPLE", pages: dashboards.filter((page) => page.pageKind === "person" && matches(page)) },
+      { id: "team", label: "TEAM WORKSPACES", pages: dashboards.filter((page) => page.pageKind === "team" && matches(page)) },
+      { id: "general", label: "CUSTOM PAGES", pages: dashboards.filter((page) => (!page.pageKind || page.pageKind === "general") && matches(page)) }
+    ];
+    return groups.filter((group) => group.pages.length > 0);
+  }, [dashboards, navigatorQuery]);
+  const availableWidgetCatalog = useMemo(
+    () => WIDGET_CATALOG.filter((item) => isWorkspaceWidgetAvailableForPage(item.type, selectedDashboard?.pageKind ?? "general")),
+    [selectedDashboard?.pageKind]
+  );
+  const selectedCreateEntity = newPageKind === "company"
+    ? crmWorkspaceData.companies.find((item) => item.id === newPageEntityId) ?? null
+    : newPageKind === "project"
+      ? projects.find((item) => item.id === newPageEntityId) ?? null
+      : null;
+  const selectedCreateEntities = newPageKind === "company"
+    ? crmWorkspaceData.companies
+    : newPageKind === "project"
+      ? projects.filter((item) => item.archivedAt === null)
+      : [];
   const tabMenuPage = tabMenuTarget?.kind === "page" ? dashboards.find((item) => item.id === tabMenuTarget.id) ?? null : null;
   const tabMenuWeb = tabMenuTarget?.kind === "web" ? webTabs.find((item) => item.id === tabMenuTarget.id) ?? null : null;
   const tabMenuIsPinned = Boolean(tabMenuPage && pinnedIds.includes(tabMenuPage.id));
@@ -947,10 +1002,27 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
 
   const createDashboard = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!newDashboardName.trim()) return;
     try {
-      const dashboard = await dashboardService.createDashboard(newDashboardName, newDashboardDescription);
-      setNewDashboardName(""); setNewDashboardDescription(""); setShowCreate(false);
+      let dashboard: Dashboard;
+      if (browserMode) {
+        if (newPageKind !== "general" && !selectedCreateEntity) {
+          setError(newPageKind === "company" ? "Choose an existing CRM company for this workspace." : "Choose an existing project for this workspace.");
+          return;
+        }
+        const defaultName = selectedCreateEntity ? `${selectedCreateEntity.name} Workspace` : "";
+        const name = newDashboardName.trim() || defaultName;
+        if (!name) { setError("Give this workspace a name."); return; }
+        const entityRef: WorkspaceEntityReference | null = newPageKind === "company"
+          ? { type: "crm-company", id: selectedCreateEntity!.id }
+          : newPageKind === "project"
+            ? { type: "project", id: selectedCreateEntity!.id }
+            : null;
+        dashboard = await dashboardService.createWorkspacePage(name, newDashboardDescription, { pageKind: newPageKind, entityRef });
+      } else {
+        if (!newDashboardName.trim()) return;
+        dashboard = await dashboardService.createDashboard(newDashboardName, newDashboardDescription);
+      }
+      setNewDashboardName(""); setNewDashboardDescription(""); setNewPageKind("general"); setNewPageEntityId(""); setShowCreate(false);
       await loadDashboards(dashboard.id);
       navigateToDashboard(dashboard.id);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create dashboard."); }
@@ -1112,15 +1184,24 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             })}
           </div>
         </section>}
-        <button type="button" className="tw-browser-new-tab" onClick={() => { setShowSavedPages((value) => !value); setShowCreate(false); }} aria-expanded={showSavedPages}><span>＋</span> New Tab</button>
+        <button type="button" className="tw-browser-new-tab" onClick={() => { setShowSavedPages((value) => !value); setShowCreate(false); setNavigatorQuery(""); }} aria-expanded={showSavedPages}><span>＋</span> Workspace Navigator</button>
         {showSavedPages && <section className="tw-browser-page-library" aria-label="Saved pages">
-          <div className="tw-browser-library-heading">SAVED PAGES <span>{dashboards.length}</span></div>
-          {dashboards.map((dashboard) => <div key={dashboard.id} className="tw-browser-library-row">
-            <button type="button" className="tw-browser-library-open" onClick={() => { navigateToDashboard(dashboard.id); setShowSavedPages(false); }}><strong>{dashboard.name}</strong><small>{getAchernusPageSlug(dashboard.name)}</small></button>
-            <button type="button" className={pinnedIds.includes(dashboard.id) ? "tw-browser-library-pin is-pinned" : "tw-browser-library-pin"} onClick={() => togglePin(dashboard.id)} title={pinnedIds.includes(dashboard.id) ? "Unpin page" : "Pin page"} aria-label={pinnedIds.includes(dashboard.id) ? "Unpin " + dashboard.name : "Pin " + dashboard.name}>{pinnedIds.includes(dashboard.id) ? "★" : "☆"}</button>
-          </div>)}
-          {!dashboards.length && <p className="tw-browser-library-empty">No saved pages yet.</p>}
-          <button type="button" className="tw-browser-create-page" onClick={() => { setShowCreate(true); setShowSavedPages(false); setNewDashboardName(""); setNewDashboardDescription(""); setError(null); }}>＋ Create page</button>
+          <div className="tw-browser-library-heading">WORKSPACE NAVIGATOR <span>{dashboards.length}</span></div>
+          <label className="tw-browser-navigator-search"><span>⌕</span><input value={navigatorQuery} onChange={(event) => setNavigatorQuery(event.target.value)} placeholder="Find a workspace..." aria-label="Find a workspace"/></label>
+          <div className="tw-browser-navigator-groups">
+            {navigatorGroups.map((group) => <section key={group.id} className="tw-browser-navigator-group">
+              <div className="tw-browser-navigator-group-title">{group.label}<span>{group.pages.length}</span></div>
+              {group.pages.map((dashboard) => <div key={dashboard.id} className="tw-browser-library-row">
+                <button type="button" className="tw-browser-library-open" onClick={() => { navigateToDashboard(dashboard.id); setShowSavedPages(false); }}>
+                  <span className="tw-browser-page-type-icon">{dashboard.pageKind === "company" ? "◈" : dashboard.pageKind === "project" ? "▦" : dashboard.pageKind === "team" ? "♙" : dashboard.pageKind === "person" ? "◎" : "◇"}</span>
+                  <span><strong>{dashboard.name}</strong><small>{dashboard.pageKind ? dashboard.pageKind.toUpperCase() : "GENERAL"} · {getAchernusWorkspaceAddressForPage(dashboard).replace("achernus://workspace/", "")}</small></span>
+                </button>
+                <button type="button" className={pinnedIds.includes(dashboard.id) ? "tw-browser-library-pin is-pinned" : "tw-browser-library-pin"} onClick={() => togglePin(dashboard.id)} title={pinnedIds.includes(dashboard.id) ? "Unpin page" : "Pin page"} aria-label={pinnedIds.includes(dashboard.id) ? "Unpin " + dashboard.name : "Pin " + dashboard.name}>{pinnedIds.includes(dashboard.id) ? "★" : "☆"}</button>
+              </div>)}
+            </section>)}
+            {!navigatorGroups.length && <p className="tw-browser-library-empty">{dashboards.length ? "No workspace matches that search." : "No workspaces yet. Create your first one below."}</p>}
+          </div>
+          <button type="button" className="tw-browser-create-page" onClick={() => { setShowCreate(true); setShowSavedPages(false); setNewDashboardName(""); setNewDashboardDescription(""); setNewPageKind("general"); setNewPageEntityId(""); setError(null); }}>＋ Create workspace</button>
         </section>}
         <div className="tw-browser-tabs-heading"><span>TABS</span><small>{openTabs.length + webTabs.length || ""}</small></div>
         <nav className="tw-browser-tabs" aria-label="Open tabs">
@@ -1165,10 +1246,32 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
             </div>
           </div>
         )}
-        {showCreate && <form className="tw-browser-create-form" onSubmit={(event) => { void createDashboard(event); }}>
-          <input value={newDashboardName} onChange={(event) => setNewDashboardName(event.target.value)} placeholder="Page name..." maxLength={80} autoFocus aria-label="New page name"/>
-          <textarea value={newDashboardDescription} onChange={(event) => setNewDashboardDescription(event.target.value)} placeholder="Page description (optional)..." rows={2} maxLength={240} aria-label="New page description"/>
-          <div><button type="submit" disabled={!newDashboardName.trim()}>Create</button><button type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
+        {showCreate && <form className="tw-browser-create-form tw-browser-workspace-create" onSubmit={(event) => { void createDashboard(event); }}>
+          <div className="tw-browser-create-kicker">NEW ACHERNUS WORKSPACE</div>
+          <label>Workspace type<select value={newPageKind} onChange={(event) => { setNewPageKind(event.target.value as WorkspacePageKind); setNewPageEntityId(""); }} aria-label="Workspace type">
+            <option value="general">Custom page</option>
+            <option value="company">Company Workspace</option>
+            <option value="project">Project Workspace</option>
+          </select></label>
+          {newPageKind !== "general" && <label>Link to existing {newPageKind === "company" ? "company" : "project"}
+            <select value={newPageEntityId} onChange={(event) => {
+              setNewPageEntityId(event.target.value);
+              if (!newDashboardName.trim()) {
+                const candidate = selectedCreateEntities.find((item) => item.id === event.target.value);
+                if (candidate) setNewDashboardName(`${candidate.name} Workspace`);
+              }
+            }} aria-label={newPageKind === "company" ? "Select CRM company" : "Select project"} required>
+              <option value="">{newPageKind === "company" ? "Select a CRM company…" : "Select a project…"}</option>
+              {selectedCreateEntities.map((entity) => <option key={entity.id} value={entity.id}>{entity.name}</option>)}
+            </select>
+            {!selectedCreateEntities.length && <small className="tw-browser-create-hint">
+              {newPageKind === "company" ? "Create a company in CRM first." : "Create a project first."}
+              {newPageKind === "company" && onNavigateToCrm && <button type="button" onClick={onNavigateToCrm}>Open CRM</button>}
+            </small>}
+          </label>}
+          <label>Workspace name<input value={newDashboardName} onChange={(event) => setNewDashboardName(event.target.value)} placeholder={selectedCreateEntity ? `${selectedCreateEntity.name} Workspace` : "Workspace name..."} maxLength={80} autoFocus aria-label="New workspace name"/></label>
+          <label>Description<textarea value={newDashboardDescription} onChange={(event) => setNewDashboardDescription(event.target.value)} placeholder="Describe what this workspace is for..." rows={2} maxLength={240} aria-label="Workspace description"/></label>
+          <div className="tw-browser-create-actions"><button type="submit" disabled={newPageKind !== "general" && !selectedCreateEntity || newPageKind === "general" && !newDashboardName.trim()}>Create workspace</button><button type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
         </form>}
         <div className="tw-browser-utility-nav" aria-label="Browser tools">
           <button type="button" className={browserPanel === "history" ? "is-active" : ""} onClick={() => openBrowserPanel("history")} aria-current={browserPanel === "history" ? "page" : undefined}><span>◷</span> History <small>{webHistory.length}</small></button>
@@ -1236,7 +1339,7 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           </div>}
           {showCatalog && selectedDashboard && <section className="tw-studio-catalog tw-panel tw-browser-catalog">
             <div className="tw-panel-heading"><div><h2>Page block library</h2><p>Combine native Achernus widgets with freeform content blocks.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close block library">×</button></div>
-            <div className="tw-studio-catalog-grid">{WIDGET_CATALOG.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add block</em></button>)}</div>
+            <div className="tw-studio-catalog-grid">{availableWidgetCatalog.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add block</em></button>)}</div>
           </section>}
           {browserPanel === "search" && <section className="tw-browser-utility-view tw-browser-search-view">
             <header className="tw-browser-utility-heading">
@@ -1402,12 +1505,12 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
           </section>}
           {!browserPanel && !loading && selectedDashboard && <>
             <div className="tw-browser-document-heading">
-              <div><span className="tw-eyebrow">ACHERNUS WORKSPACE / CUSTOM PAGE</span><h1>{selectedDashboard.name}</h1><p>{selectedDashboard.description || "A personal environment assembled from native tools and flexible content blocks."}</p></div>
-              <span className="tw-browser-page-origin">LOCAL / {getAchernusPageSlug(selectedDashboard.name)}</span>
+              <div><span className="tw-eyebrow">ACHERNUS WORKSPACE / {selectedDashboard.pageKind ? selectedDashboard.pageKind.toUpperCase() : "CUSTOM PAGE"}</span><h1>{selectedDashboard.name}</h1><p>{selectedDashboard.description || (selectedPageCompany ? [selectedPageCompany.industry, selectedPageCompany.website].filter(Boolean).join(" · ") : selectedPageProject?.description || "A workspace assembled from native Achernus objects and flexible content blocks.")}</p></div>
+              <span className="tw-browser-page-origin">{getAchernusWorkspaceAddressForPage(selectedDashboard).replace("achernus://workspace/", "LOCAL / ")}</span>
             </div>
             {widgets.length === 0 ? <div className="tw-studio-empty tw-browser-empty"><div className="tw-studio-empty-mark">▦</div><h2>This page is empty</h2><p>Add native widgets, text blocks and callouts to shape this space around your workflow.</p><button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse page blocks</button></div> : <div className={"tw-studio-grid tw-browser-block-grid " + (editingLayout ? "is-editing" : "")}>
               {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <StudioWidgetCard key={widget.id} widget={widget} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
-                <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
+                <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
               </StudioWidgetCard>)}
             </div>}
             <div className="tw-browser-document-footer"><span><i/> INTERNAL PAGE ENVIRONMENT</span><span>Pages and blocks are stored in your local Achernus workspace.</span></div>
@@ -1446,11 +1549,11 @@ export function WorkspaceStudio({ dashboardService, tasks, projects, statuses, p
       {renaming && selectedDashboard && <form className="tw-studio-inline-form" onSubmit={(event) => { void saveRename(event); }}><label className="tw-field-label">Dashboard name<input className="tw-field-input" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={80} autoFocus /></label><button className="tw-primary-button" type="submit" disabled={!renameValue.trim()}>Save name</button><button type="button" className="tw-secondary-button" onClick={() => setRenaming(false)}>Cancel</button></form>}
       {confirmDelete && selectedDashboard && <div className="tw-studio-confirm"><span>Delete <strong>{selectedDashboard.name}</strong> and its widgets? Tasks and projects will not be affected.</span><button className="tw-danger-button" onClick={() => void deleteCurrent()}>Confirm delete</button><button className="tw-secondary-button" onClick={() => setConfirmDelete(false)}>Cancel</button></div>}
 
-      {showCatalog && <section className="tw-studio-catalog tw-panel"><div className="tw-panel-heading"><div><h2>Widget library</h2><p>Add reusable components to this dashboard.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close widget library">×</button></div><div className="tw-studio-catalog-grid">{WIDGET_CATALOG.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add widget</em></button>)}</div></section>}
+      {showCatalog && <section className="tw-studio-catalog tw-panel"><div className="tw-panel-heading"><div><h2>Widget library</h2><p>Add reusable components to this dashboard.</p></div><button className="tw-icon-button" onClick={() => setShowCatalog(false)} aria-label="Close widget library">×</button></div><div className="tw-studio-catalog-grid">{availableWidgetCatalog.map((definition) => <button type="button" className="tw-studio-catalog-item" key={definition.type} onClick={() => void addWidget(definition.type)}><span className="tw-studio-catalog-icon">{widgetGlyph(definition.type)}</span><strong>{definition.name}</strong><small>{definition.description}</small><em>＋ Add widget</em></button>)}</div></section>}
 
       {loading ? <div className="tw-empty-inline">Loading dashboards…</div> : !selectedDashboard ? <div className="tw-studio-empty"><h2>No dashboard available</h2><p>Create a dashboard to start building your workspace.</p><button className="tw-primary-button" onClick={() => setShowCreate(true)}>Create dashboard</button></div> : widgets.length === 0 ? <div className="tw-studio-empty"><div className="tw-studio-empty-mark">▦</div><h2>Your dashboard is empty</h2><p>Add widgets to turn this space into your personal operations center.</p><button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse widgets</button></div> : <div className={`tw-studio-grid ${editingLayout ? "is-editing" : ""}`}>
         {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <StudioWidgetCard key={widget.id} widget={widget} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
-          <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
+          <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)}/>
         </StudioWidgetCard>)}
       </div>}
       <div className="tw-studio-footer"><span><i className="tw-live-dot"/> LOCAL DASHBOARD STORAGE</span><span>Layouts and widget settings are saved automatically.</span></div>
@@ -1485,11 +1588,18 @@ function StudioWidgetCard({ widget, editing, children, onUpdate, onRemove, onMov
   </section>;
 }
 
-function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorities, timeEntries, onSelectTask, editing, onUpdate }: {
+function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorities, timeEntries, crmData, pageEntityRef, onSelectTask, editing, onUpdate }: {
   widget: DashboardWidget; tasks: Task[]; activeTasks: Task[]; projects: Project[]; statuses: TaskStatusDefinition[]; priorities: PriorityDefinition[]; timeEntries: TimeEntry[];
+  crmData: CrmWorkspaceData; pageEntityRef?: WorkspaceEntityReference | null;
   onSelectTask: (id: string) => void; editing: boolean; onUpdate: (patch: Record<string, unknown>) => void;
 }) {
   const config = normalizeDashboardWidgetConfiguration(widget.type, widget.configuration);
+  const companyId = pageEntityRef?.type === "crm-company" ? pageEntityRef.id : null;
+  const projectId = pageEntityRef?.type === "project" ? pageEntityRef.id : null;
+  const companyRecords = companyId ? getCompanyWorkspaceRecords(companyId, crmData, projects) : null;
+  const pageProject = projectId ? projects.find((item) => item.id === projectId) ?? null : null;
+  const projectTasks = pageProject ? tasks.filter((task) => task.projectId === pageProject.id && task.archivedAt === null) : [];
+  const projectActiveTasks = projectTasks.filter((task) => !statuses.some((status) => status.id === task.status && status.isCompleted) && task.status !== "cancelled");
   if (widget.type === "divider-block") return <div className="tw-browser-divider-block" aria-label="Section divider"><span /></div>;
   if (widget.type === "heading-block" || widget.type === "text-block" || widget.type === "callout-block") {
     return <EditablePageBlock widget={widget} body={String(config.body ?? "")} editing={editing} onUpdate={onUpdate} />;
@@ -1504,6 +1614,62 @@ function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorit
     return total + overlap / 60000;
   }, 0);
   const isCompleted = (task: Task) => statuses.some((status) => status.id === task.status && status.isCompleted);
+
+  if (widget.type === "project-overview") {
+    if (!pageProject) return <WidgetEmpty text="Link this page to an existing project to use the Project Command Panel." />;
+    const completed = projectTasks.filter((task) => statuses.some((status) => status.id === task.status && status.isCompleted)).length;
+    const progress = pageProject.progressMode === "manual" && pageProject.manualProgress !== null
+      ? pageProject.manualProgress
+      : projectTasks.length ? Math.round(completed / projectTasks.length * 100) : 0;
+    return <div className="tw-workspace-project-overview">
+      <div className="tw-workspace-entity-heading"><span>PROJECT COMMAND PANEL</span><strong>{pageProject.name}</strong><small>{pageProject.description || "Live execution status from the original Achernus project."}</small></div>
+      <div className="tw-workspace-entity-stats"><div><strong>{projectTasks.length}</strong><span>Tasks</span></div><div><strong>{completed}</strong><span>Completed</span></div><div><strong>{projectActiveTasks.length}</strong><span>Active</span></div></div>
+      <div className="tw-workspace-progress"><div><span>Delivery progress</span><strong>{progress}%</strong></div><i><b style={{ width: `${Math.max(0, Math.min(100, progress))}%`, background: pageProject.color ?? "var(--interactive-accent)" }}/></i></div>
+      <div className="tw-workspace-entity-meta"><span>{pageProject.status}</span><span>{pageProject.health.replace(/-/g, " ")}</span><span>{pageProject.priority} priority</span></div>
+    </div>;
+  }
+
+  if (widget.type === "project-tasks") {
+    if (!pageProject) return <WidgetEmpty text="Link this page to an existing project to display its tasks." />;
+    const rows = projectTasks.slice().sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity) || b.priority - a.priority).slice(0, config.limit);
+    return rows.length ? <div className="tw-workspace-linked-list">{rows.map((task) => <button key={task.id} type="button" onClick={() => onSelectTask(task.id)}><span className={statuses.some((status) => status.id === task.status && status.isCompleted) ? "is-complete" : ""}>{statuses.some((status) => status.id === task.status && status.isCompleted) ? "✓" : "○"}</span><strong>{task.title}</strong><small>{statuses.find((status) => status.id === task.status)?.label ?? task.status}</small></button>)}</div> : <WidgetEmpty text="No tasks are linked to this project yet." />;
+  }
+
+  if (widget.type.startsWith("company-")) {
+    const company = companyRecords?.company;
+    if (!company) return <WidgetEmpty text="This Company Workspace is linked to a company that is no longer available in CRM." />;
+    const contacts = companyRecords.contacts;
+    const deals = companyRecords.deals;
+    const linkedProjects = companyRecords.projects;
+    const activities = companyRecords.activities.slice().sort((a, b) => b.occurredAt - a.occurredAt).slice(0, config.limit);
+    if (widget.type === "company-overview") {
+      return <div className="tw-company-profile">
+        <div className="tw-company-profile-heading"><span>CRM ACCOUNT / {company.industry || "ORGANIZATION"}</span><strong>{company.name}</strong><small>{[company.website, company.size, company.owner ? `Owner: ${company.owner}` : ""].filter(Boolean).join(" · ") || "Company profile connected to the original CRM record."}</small></div>
+        <div className="tw-company-profile-stats"><div><strong>{contacts.length}</strong><span>Contacts</span></div><div><strong>{deals.length}</strong><span>Opportunities</span></div><div><strong>{linkedProjects.length}</strong><span>Projects</span></div><div><strong>{activities.length}</strong><span>Activities</span></div></div>
+        {company.tags.length > 0 && <div className="tw-company-tags">{company.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+      </div>;
+    }
+    if (widget.type === "company-contacts") {
+      return contacts.length ? <div className="tw-workspace-linked-list">{contacts.slice(0, config.limit).map((contact) => <div key={contact.id}><span className="tw-workspace-linked-avatar">{contact.name.slice(0,1).toUpperCase()}</span><span className="tw-workspace-linked-copy"><strong>{contact.name}</strong><small>{[contact.role, contact.email].filter(Boolean).join(" · ") || contact.lifecycleStage}</small></span><em>{contact.lifecycleStage}</em></div>)}</div> : <WidgetEmpty text="No contacts are linked to this company in CRM." />;
+    }
+    if (widget.type === "company-deals") {
+      return deals.length ? <div className="tw-workspace-linked-list">{deals.slice().sort((a,b) => b.updatedAt-a.updatedAt).slice(0, config.limit).map((deal) => <div key={deal.id}><span className="tw-workspace-deal-mark">◇</span><span className="tw-workspace-linked-copy"><strong>{deal.title}</strong><small>{deal.stage} · {deal.owner || "Unassigned"}</small></span><em>{new Intl.NumberFormat(undefined,{style:"currency",currency:deal.currency}).format(deal.value)}</em></div>)}</div> : <WidgetEmpty text="No opportunities are linked to this company." />;
+    }
+    if (widget.type === "company-projects") {
+      return linkedProjects.length ? <div className="tw-workspace-company-projects">{linkedProjects.slice(0, config.limit).map((project) => {
+        const rows = tasks.filter((task) => task.projectId === project.id && task.archivedAt === null);
+        const done = rows.filter((task) => statuses.some((status) => status.id === task.status && status.isCompleted)).length;
+        const progress = project.progressMode === "manual" && project.manualProgress !== null ? project.manualProgress : rows.length ? Math.round(done / rows.length * 100) : 0;
+        return <div key={project.id}><div><strong>{project.name}</strong><span>{progress}%</span></div><i><b style={{width:`${Math.max(0,Math.min(100,progress))}%`,background:project.color ?? "var(--interactive-accent)"}}/></i><small>{project.status} · {done}/{rows.length} tasks</small></div>;
+      })}</div> : <WidgetEmpty text="No projects are associated with this company." />;
+    }
+    if (widget.type === "company-activity") {
+      return activities.length ? <div className="tw-workspace-linked-list">{activities.map((activity) => <div key={activity.id}><span className="tw-workspace-activity-mark">{activity.type === "meeting" ? "◷" : activity.type === "call" ? "⌕" : activity.type === "email" ? "✉" : "·"}</span><span className="tw-workspace-linked-copy"><strong>{activity.title}</strong><small>{activity.type} · {activity.description || formatShortDate(activity.occurredAt)}</small></span><em>{formatRelative(activity.occurredAt)}</em></div>)}</div> : <WidgetEmpty text="No CRM activity has been logged for this company." />;
+    }
+    if (widget.type === "company-notes") {
+      return <div className="tw-company-notes">{company.notes?.trim() ? company.notes.split("\n").map((line,index) => <p key={index}>{line || "\u00a0"}</p>) : <WidgetEmpty text="No account notes are saved on this CRM company yet." />}</div>;
+    }
+  }
 
   if (widget.type === "focus-list") {
     const rows = activeTasks.slice().sort((a, b) => (a.dueAt ?? Number.MAX_SAFE_INTEGER) - (b.dueAt ?? Number.MAX_SAFE_INTEGER) || b.priority - a.priority || b.updatedAt - a.updatedAt).slice(0, config.limit);
@@ -1520,7 +1686,8 @@ function WidgetContent({ widget, tasks, activeTasks, projects, statuses, priorit
 
   if (widget.type === "upcoming") {
     const edge = new Date(todayStart); edge.setDate(edge.getDate() + 8);
-    const rows = tasks.filter((task) => task.archivedAt === null && !isCompleted(task) && task.dueAt !== null && task.dueAt < edge.getTime()).sort((a, b) => a.dueAt! - b.dueAt!).slice(0, config.limit);
+    const upcomingSource = pageProject ? projectTasks : tasks;
+    const rows = upcomingSource.filter((task) => task.archivedAt === null && !isCompleted(task) && task.dueAt !== null && task.dueAt < edge.getTime()).sort((a, b) => a.dueAt! - b.dueAt!).slice(0, config.limit);
     return rows.length ? <div className="tw-studio-task-list">{rows.map((task) => <button key={task.id} onClick={() => onSelectTask(task.id)}><span className={`tw-studio-date-chip ${task.dueAt! < todayStart.getTime() ? "is-overdue" : ""}`}>{formatDay(task.dueAt!)}</span><span><strong>{task.issueKey && <small className="tw-task-issue-key">{task.issueKey}</small>}{task.title}</strong><small>{task.projectId ? projects.find((project) => project.id === task.projectId)?.name ?? "Project" : "Personal task"}</small></span><time>{task.dueAt! < todayStart.getTime() ? "Overdue" : formatShortDate(task.dueAt!)}</time></button>)}</div> : <WidgetEmpty text="Nothing scheduled for the next seven days."/>;
   }
 
@@ -1587,7 +1754,10 @@ function widgetGlyph(type: DashboardWidgetType): string {
   return ({
     "focus-list": "✓", "task-summary": "▦", upcoming: "◷", "project-progress": "▤",
     "time-summary": "◴", "recent-updates": "↻", "priority-breakdown": "◇", "completion-trend": "⌁",
-    "heading-block": "T", "text-block": "¶", "callout-block": "✧", "divider-block": "—"
+    "heading-block": "T", "text-block": "¶", "callout-block": "✧", "divider-block": "—",
+    "project-overview": "▦", "project-tasks": "✓", "company-overview": "◈",
+    "company-contacts": "♙", "company-deals": "◇", "company-projects": "▤",
+    "company-activity": "◷", "company-notes": "¶"
   } as Record<DashboardWidgetType, string>)[type];
 }
 function formatBrowserVisit(timestamp: number): string { return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(timestamp)); }
