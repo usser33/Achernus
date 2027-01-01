@@ -38,3 +38,25 @@ test("Qubit Graph offers a persistent Classic and Cluster layout switch", () => 
   assert.match(css, /\.tw-object-graph-layout-option\.is-active/);
   assert.match(css, /\.tw-object-graph-workspace\.is-classic/);
 });
+
+
+test("Qubit Graph pans, zooms, fits and recenters both layout modes", () => {
+  assert.match(view, /onWheel=\{handleCanvasWheel\}/);
+  assert.match(view, /onPointerDown=\{handleCanvasPointerDown\}/);
+  assert.match(view, /onPointerMove=\{handleCanvasPointerMove\}/);
+  assert.match(view, /onPointerUp=\{finishCanvasPan\}/);
+  assert.match(view, /setPointerCapture\(event\.pointerId\)/);
+  assert.match(view, /releasePointerCapture\(event\.pointerId\)/);
+  assert.match(view, /target\?\.closest\("\.tw-object-graph-node"\)/);
+  assert.match(view, /fitGraphViewport\(positions\)/);
+  assert.match(view, /centerGraphViewport\(positions\)/);
+  assert.match(view, /translate\(\$\{viewport\.x\} \$\{viewport\.y\}\) scale\(\$\{viewport\.scale\}\)/);
+  assert.match(view, /Canvas navigation/);
+  assert.match(view, />Fit<\/button>/);
+  assert.match(view, />Center<\/button>/);
+  assert.match(graph, /export function fitGraphViewport/);
+  assert.match(graph, /export function zoomGraphViewportAtPoint/);
+  assert.match(graph, /export function panGraphViewport/);
+  assert.match(css, /\.tw-object-graph-viewport-controls/);
+  assert.match(css, /touch-action: none/);
+});
