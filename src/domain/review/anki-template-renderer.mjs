@@ -99,8 +99,8 @@ export function renderClozeField(value, cardOrdinal = 0, reveal = false) {
     output += source.slice(cursor, item.start);
     const isActive = item.ordinals.includes(active);
     if (!isActive) output += item.hidden;
-    else if (reveal) output += '<span class="cloze" data-cloze-ordinal="' + active + '">' + item.hidden + "</span>";
-    else output += '<span class="cloze cloze-hidden" data-cloze-ordinal="' + active + '">[' + (item.hint || "...") + "]</span>";
+    else if (reveal) output += '<span class="cloze" data-cloze-ordinal="' + active + '" data-cloze-text="' + escapeAnkiHtml(stripAnkiHtml(item.hidden)) + '">' + item.hidden + "</span>";
+    else output += '<span class="cloze cloze-hidden" data-cloze-ordinal="' + active + '" data-cloze-text="' + escapeAnkiHtml(stripAnkiHtml(item.hidden)) + '">[' + (item.hint || "...") + "]</span>";
     cursor = item.end;
   }
   return output + source.slice(cursor);
@@ -115,7 +115,11 @@ function furigana(value, mode) {
 }
 
 function makeTtsButton(text, language, mode = "", voices = "", speed = 1) {
-  const plain = stripAnkiHtml(text);
+  const speechSource = mode === "cloze-only" ? String(text ?? "").match(/data-cloze-text="([^"]*)"/gi) ?? [] : [];
+  const clozeText = speechSource.map((item) => item.match(/data-cloze-text="([^"]*)"/i)?.[1] ?? "")
+    .map((item) => item.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"))
+    .join(", ");
+  const plain = mode === "cloze-only" ? stripAnkiHtml(clozeText) : stripAnkiHtml(text);
   if (!plain) return "";
   const label = mode === "cloze-only" ? "Speak cloze" : "Speak";
   return '<button type="button" class="anki-tts-button" data-anki-tts-text="' +
