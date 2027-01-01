@@ -12,6 +12,7 @@ import { BACKUP_FORMAT, BACKUP_FORMAT_VERSION, parseBackup } from "./backup-form
 import type { VaultNotesService, VaultNoteBackupDocument } from "../../domain/notes/VaultNotesService";
 import type { ProjectService } from "../../domain/projects/ProjectService";
 import type { ProjectWorkspaceService } from "../../domain/projects/ProjectWorkspaceService";
+import type { AnkiImportService, ReviewMediaBackupDocument } from "../../domain/review/AnkiImportService";
 
 const BACKUP_FOLDER = "Achernus Backups";
 const LEGACY_BACKUP_FOLDERS = ["Task Workspace Backups"];
@@ -22,6 +23,7 @@ interface BackupEnvelope {
   exportedAt: number;
   snapshot: WorkspaceSnapshot;
   vaultNotes?: VaultNoteBackupDocument[];
+  reviewMedia?: ReviewMediaBackupDocument[];
 }
 
 /** Creates and restores portable backups without coupling the domain to a storage engine. */
@@ -32,17 +34,20 @@ export class BackupManager {
     private readonly onRestored: () => void,
     private readonly notesService?: VaultNotesService,
     private readonly projectService?: ProjectService,
-    private readonly projectWorkspaceService?: ProjectWorkspaceService
+    private readonly projectWorkspaceService?: ProjectWorkspaceService,
+    private readonly ankiImportService?: AnkiImportService
   ) {}
 
   async exportBackup(): Promise<void> {
     try {
-      const [snapshot, vaultNotes] = await Promise.all([
+      const [snapshot, vaultNotes, reviewMedia] = await Promise.all([
         this.persistence.exportSnapshot(),
-        this.notesService?.exportDocuments() ?? Promise.resolve([])
+        this.notesService?.exportDocuments() ?? Promise.resolve([]),
+        this.ankiImportService?.exportMediaForBackup() ?? Promise.resolve([])
       ]);
-      const path = await this.writeBackup("backup", snapshot, vaultNotes);
-      new Notice(`Achernus backup created: ${path} · ${vaultNotes.length} Markdown notes included`, 7000);
+      const path = await this.writeBackup("backup", snapshot, vaultNotes, reviewMedia);
+      const mediaCount = reviewMedia.length;
+      new Notice(`Achernus backup created: ${path} · ${vaultNotes.length} Markdown notes · ${mediaCount} Anki media files included`, 9000);
     } catch (error) {
       console.error("Achernus: backup export failed", error);
       new Notice("Could not create the Achernus backup. Check the developer console.", 6000);
@@ -71,8 +76,9 @@ export class BackupManager {
       const snapshot = parseBackup(raw, { statuses: DEFAULT_STATUSES, priorities: DEFAULT_PRIORITIES });
       const parsedEnvelope = JSON.parse(raw) as Record<string, unknown>;
       const vaultNotes = Array.isArray(parsedEnvelope.vaultNotes) ? parsedEnvelope.vaultNotes as VaultNoteBackupDocument[] : [];
+      const reviewMedia = Array.isArray(parsedEnvelope.reviewMedia) ? parsedEnvelope.reviewMedia as ReviewMediaBackupDocument[] : [];
       new RestoreConfirmationModal(this.app, file.basename, async () => {
-        await this.restoreSnapshot(snapshot, file.path, vaultNotes);
+        await this.restoreSnapshot(snapshot, file.path, vaultNotes, reviewMedia);
       }).open();
     } catch (error) {
       console.error("Achernus: backup validation failed", error);
@@ -80,16 +86,20 @@ export class BackupManager {
     }
   }
 
-  private async restoreSnapshot(snapshot: WorkspaceSnapshot, sourcePath: string, vaultNotes: VaultNoteBackupDocument[]): Promise<void> {
+  private async restoreSnapshot(snapshot: WorkspaceSnapshot, sourcePath: string, vaultNotes: VaultNoteBackupDocument[], reviewMedia: ReviewMediaBackupDocument[]): Promise<void> {
     try {
       // Always preserve the current database and Markdown documents before a destructive restore.
-      const [safetySnapshot, safetyNotes] = await Promise.all([
+      const [safetySnapshot, safetyNotes, safetyMedia] = await Promise.all([
         this.persistence.exportSnapshot(),
-        this.notesService?.exportDocuments() ?? Promise.resolve([])
+        this.notesService?.exportDocuments() ?? Promise.resolve([]),
+        this.ankiImportService?.exportMediaForBackup() ?? Promise.resolve([])
       ]);
-      const safetyPath = await this.writeBackup("before-restore", safetySnapshot, safetyNotes);
+      const safetyPath = await this.writeBackup("before-restore", safetySnapshot, safetyNotes, safetyMedia);
       await this.persistence.importSnapshot(snapshot);
       const noteResult = this.notesService ? await this.notesService.restoreDocuments(vaultNotes) : { restored: 0, skipped: vaultNotes.length };
+      const mediaResult = this.ankiImportService
+        ? await this.ankiImportService.restoreMediaFromBackup(reviewMedia)
+        : { restored: 0, skipped: reviewMedia.length };
       let legacyNotesMigrated = 0;
       if (this.notesService && this.projectService && this.projectWorkspaceService) {
         const migration = await this.notesService.migrateLegacyNotes(this.projectService, this.projectWorkspaceService, { overwriteExisting: true });
@@ -97,14 +107,14 @@ export class BackupManager {
       }
       this.onRestored();
       const restoredNoteCount = noteResult.restored + legacyNotesMigrated;
-      new Notice(`Workspace restored from ${sourcePath}. ${restoredNoteCount} Markdown notes restored or migrated; files not in the backup were kept. Safety backup: ${safetyPath}`, 10000);
+      new Notice(`Workspace restored from ${sourcePath}. ${restoredNoteCount} Markdown notes and ${mediaResult.restored} Anki media files restored; files not in the backup were kept. Safety backup: ${safetyPath}`, 11000);
     } catch (error) {
       console.error("Achernus: backup restore failed", error);
       new Notice("Restore failed. The current database was not intentionally cleared outside the import transaction. Check the developer console.", 8000);
     }
   }
 
-  private async writeBackup(prefix: string, snapshot: WorkspaceSnapshot, vaultNotes: VaultNoteBackupDocument[] = []): Promise<string> {
+  private async writeBackup(prefix: string, snapshot: WorkspaceSnapshot, vaultNotes: VaultNoteBackupDocument[] = [], reviewMedia: ReviewMediaBackupDocument[] = []): Promise<string> {
     await this.ensureBackupFolder();
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const path = `${BACKUP_FOLDER}/${prefix}-${timestamp}.json`;
@@ -113,7 +123,8 @@ export class BackupManager {
       formatVersion: BACKUP_FORMAT_VERSION,
       exportedAt: Date.now(),
       snapshot,
-      vaultNotes
+      vaultNotes,
+      reviewMedia
     };
 
     await this.app.vault.create(path, JSON.stringify(envelope, null, 2));
