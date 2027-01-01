@@ -28,6 +28,9 @@ interface Props {
   initialTab?: "overview" | "tasks" | "goals" | "milestones" | "crm" | "fields" | "metrics" | "team" | "notes";
   initialCrmAction?: "contact" | "company" | "activity";
   onInitialActionHandled?: () => void;
+  initialProjectGoalId?: string | null;
+  initialMilestoneId?: string | null;
+  onInitialObjectHandled?: () => void;
 }
 
 type TabId = "overview" | "tasks" | "goals" | "milestones" | "crm" | "fields" | "metrics" | "team" | "notes";
@@ -46,7 +49,7 @@ const TABS: Array<{ id: TabId; label: string }> = [
 ];
 
 export function ProjectDashboard(props: Props) {
-  const { project, tasks, statuses, priorities, projectService, projectWorkspaceService, notesService, taskService, onBack, onRefresh, onSelectTask, onDelete, initialTab = "tasks", initialCrmAction, onInitialActionHandled } = props;
+  const { project, tasks, statuses, priorities, projectService, projectWorkspaceService, notesService, taskService, onBack, onRefresh, onSelectTask, onDelete, initialTab = "tasks", initialCrmAction, onInitialActionHandled, initialProjectGoalId, initialMilestoneId, onInitialObjectHandled } = props;
   const [data, setData] = useState<ProjectWorkspaceData>(emptyData());
   const [notes, setNotes] = useState<VaultNote[]>([]);
   const [loadingData, setLoadingData] = useState(true);
@@ -124,6 +127,21 @@ export function ProjectDashboard(props: Props) {
     if (initialCrmAction) onInitialActionHandled?.();
     return () => { active = false; };
   }, [project.id, projectWorkspaceService, notesService, initialTab, initialCrmAction]);
+
+  useEffect(() => {
+    if (loadingData) return;
+    if (initialProjectGoalId) {
+      const target = data.goals.find((goal) => goal.id === initialProjectGoalId);
+      if (target) { setActiveTab("goals"); setEditingGoal(target); }
+      else setLoadError("The selected project goal is no longer available.");
+      onInitialObjectHandled?.();
+    } else if (initialMilestoneId) {
+      const target = data.milestones.find((milestone) => milestone.id === initialMilestoneId);
+      if (target) { setActiveTab("milestones"); setEditingMilestone(target); }
+      else setLoadError("The selected milestone is no longer available.");
+      onInitialObjectHandled?.();
+    }
+  }, [data.goals, data.milestones, initialProjectGoalId, initialMilestoneId, loadingData, onInitialObjectHandled]);
 
   useEffect(() => {
     let active = true;
