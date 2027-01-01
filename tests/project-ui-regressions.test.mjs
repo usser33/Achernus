@@ -100,3 +100,32 @@ test('project Fields, Metrics and Team tabs provide actionable operational dashb
     assert.ok(css.includes(selector), 'Missing premium project module style: ' + selector);
   }
 });
+
+
+test('project Overview renders the command center with live execution, risk, roadmap and ownership signals', async () => {
+  const [dashboard, css] = await Promise.all([
+    read('../src/app/ProjectDashboard.tsx'),
+    read('../src/styles/project-dashboard.css')
+  ]);
+  const start = dashboard.indexOf('function ProjectOverviewTab(');
+  const end = dashboard.indexOf('\nfunction ', start + 20);
+  const overview = dashboard.slice(start, end);
+
+  assert.ok(overview.includes('tw-pd-command-overview'));
+  assert.ok(overview.includes('PROJECT INTELLIGENCE'));
+  assert.ok(overview.includes('Overall project progress'));
+  assert.ok(overview.includes('Delivery pulse'));
+  assert.ok(overview.includes('Delivery intelligence'));
+  assert.ok(overview.includes('Roadmap & checkpoints'));
+  assert.ok(overview.includes('Latest work'));
+  assert.ok(overview.includes('Goals & outcomes'));
+  assert.ok(overview.includes('Team pulse'));
+  assert.ok(overview.includes('CRM follow-ups'));
+  assert.ok(overview.includes('Recent notes'));
+  assert.ok(overview.includes('onSelectTask(task.id)'));
+  assert.ok(overview.includes('onSelectTab(signalDestination(signal.id))'));
+  assert.ok(css.includes('.tw-pd-command-hero {'));
+  assert.ok(css.includes('.tw-pd-command-grid {'));
+  assert.ok(css.includes('.tw-pd-command-ring-fill {'));
+  assert.ok(css.includes('@media (max-width:600px)'));
+});
