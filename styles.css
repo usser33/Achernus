@@ -2576,30 +2576,6 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
   cursor: pointer;
 }
 .tw-browser-sidebar-toggle:hover { color: #fff; background: #202020; }
-.tw-browser-quick-apps {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 8px;
-  padding: 1px 0 10px;
-}
-.tw-browser-quick-apps button {
-  width: 100%;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  color: #e9e9e9;
-  background: #202020;
-  border: 0;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background .12s ease;
-}
-.tw-browser-quick-apps button:hover { background: #303030; }
-.tw-browser-quick-apps button > span { display:grid; place-items:center; font-size:20px; font-weight:800; line-height:1; }
-.tw-browser-quick-apps .is-mail > span { color:#f36b61; font-family:Arial,sans-serif; }
-.tw-browser-quick-apps .is-x > span { color:#f4f4f4; font-size:19px; }
-.tw-browser-quick-apps .is-youtube > span { color:#ff173d; font-size:17px; }
 .tw-browser-rail-brand {
   min-height: 43px;
   flex: 0 0 43px;
@@ -2740,8 +2716,6 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-browser-embed-stage { background:#050505; }
 .tw-browser-shell.is-sidebar-collapsed { grid-template-columns:54px minmax(0,1fr); }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-rail { padding-left:5px; padding-right:5px; }
-.tw-browser-shell.is-sidebar-collapsed .tw-browser-quick-apps { grid-template-columns:1fr; gap:5px; }
-.tw-browser-shell.is-sidebar-collapsed .tw-browser-quick-apps button { height:38px; }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-rail-brand > div,
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-pin-area,
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-new-tab,
@@ -2760,8 +2734,6 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 }
 @media (max-width:480px) {
   .tw-browser-shell { grid-template-columns:54px minmax(0,1fr); }
-  .tw-browser-quick-apps { grid-template-columns:1fr; }
-  .tw-browser-quick-apps button { height:38px; }
   .tw-browser-rail-brand > div,.tw-browser-pin-area,.tw-browser-new-tab,.tw-browser-tab-copy,.tw-browser-tab-close { display:none; }
 }
 
@@ -2991,7 +2963,6 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar-tools { grid-column:3; }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-address { grid-column:4; }
 .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar-actions { grid-column:5; }
-.tw-browser-quick-apps { padding-top:0; }
 @media (max-width:1000px) {
   .tw-browser-toolbar { grid-template-columns:200px 78px 50px minmax(0,1fr) 110px; }
   .tw-browser-shell.is-sidebar-collapsed .tw-browser-toolbar { grid-template-columns:54px 78px 50px minmax(0,1fr) 110px; }
@@ -3778,12 +3749,10 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
   background:var(--tw-surface-deep) !important;
   border-bottom-color:var(--tw-border) !important;
 }
-.tw-browser-shell .tw-browser-quick-apps button,
 .tw-browser-shell .tw-browser-pins button {
   color:var(--tw-text);
   background:var(--tw-surface-raised);
 }
-.tw-browser-shell .tw-browser-quick-apps button:hover,
 .tw-browser-shell .tw-browser-pins button:hover {
   color:var(--tw-text);
   background:var(--tw-surface-hover);
