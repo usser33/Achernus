@@ -122,6 +122,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
       setPendingImportFile(null);
       setImportPreview(null);
       setSelectedLibraryDeck(summary.deck.id + "::" + summary.deck.name);
+      setLibraryVisibleColumns(null);
+      setSelectedLibraryCards([]);
       await refresh();
       setTab("library");
     } catch (cause) {
@@ -164,7 +166,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
 
   const bulkDeleteLibraryCards = async () => {
     if (!selectedLibraryCards.length) return;
-    if (!window.confirm("Delete " + selectedLibraryCards.length + " selected cards and their review history?")) return;
+    if (!window.confirm("Delete " + selectedLibraryCards.length + " selected cards?")) return;
     try {
       await service.deleteCards(selectedLibraryCards);
       setSelectedLibraryCards([]);
@@ -460,7 +462,7 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
         </section>}
 
         <div className="tw-review-library-filterbar">
-          <label className="tw-review-library-filter"><span>DECK VIEW</span><select value={selectedLibraryDeck} onChange={(event) => { setSelectedLibraryDeck(event.target.value); setSelectedLibraryCards([]); }}>
+          <label className="tw-review-library-filter"><span>DECK VIEW</span><select value={selectedLibraryDeck} onChange={(event) => { setSelectedLibraryDeck(event.target.value); setSelectedLibraryCards([]); setLibraryVisibleColumns(null); }}>
             <option value="all">All decks · {cards.length}</option>
             {hasNativeLibraryCards && <option value="native">Achernus cards · {cards.filter((card) => !card.anki && !card.sourceDeckId).length}</option>}
             {libraryDeckOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
