@@ -46,3 +46,24 @@ test('project list cards explicitly override Obsidian host button sizing and app
   assert.match(rule, /border-radius:\s*11px/);
   assert.match(css, /\.tw-root\s+\.tw-project-grid\s*>\s*button\.tw-project-card:hover/);
 });
+
+
+test('project goal cards render a prominent accessible semicircular progress arc', async () => {
+  const [dashboard, css] = await Promise.all([
+    read('../src/app/ProjectDashboard.tsx'),
+    read('../src/styles/project-dashboard.css')
+  ]);
+
+  assert.match(dashboard, /tw-project-record-grid tw-project-goal-grid/);
+  assert.match(dashboard, /className="tw-goal-progress-visual" role="progressbar"/);
+  assert.match(dashboard, /aria-valuenow=\{progress\}/);
+  assert.match(dashboard, /aria-valuetext=\{progress \+ "% — " \+ progressLabel\}/);
+  assert.match(dashboard, /d="M 14 78 A 66 66 0 0 1 146 78" pathLength=\{100\}/);
+  assert.match(dashboard, /strokeDasharray: progress \+ " 100"/);
+  assert.match(dashboard, /className="tw-goal-progress-value"[^>]*>\{progress\}%/);
+  assert.doesNotMatch(dashboard, /className="tw-goal-progress-line"/);
+  assert.match(css, /\.tw-project-goal-grid \{[^}]*minmax\(280px,1fr\)/);
+  assert.match(css, /\.tw-goal-progress-visual \{/);
+  assert.match(css, /\.tw-goal-progress-fill \{/);
+  assert.match(css, /\.tw-goal-progress-value \{/);
+});
