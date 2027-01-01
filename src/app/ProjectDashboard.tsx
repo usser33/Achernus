@@ -104,6 +104,13 @@ export function ProjectDashboard(props: Props) {
   const [noteSearch, setNoteSearch] = useState("");
   const [noteCategoryFilter, setNoteCategoryFilter] = useState("all");
   const [loggingMetric, setLoggingMetric] = useState<ProjectMetric | null>(null);
+  const [fieldSearch, setFieldSearch] = useState("");
+  const [fieldTypeFilter, setFieldTypeFilter] = useState("all");
+  const [showFieldCreate, setShowFieldCreate] = useState(false);
+  const [metricSearch, setMetricSearch] = useState("");
+  const [showMetricCreate, setShowMetricCreate] = useState(false);
+  const [teamSearch, setTeamSearch] = useState("");
+  const [showTeamCreate, setShowTeamCreate] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -203,6 +210,47 @@ export function ProjectDashboard(props: Props) {
   const crmFollowUpRows = [...data.crmRecords].filter((record) => record.nextFollowUpAt != null).sort((a, b) => (a.nextFollowUpAt ?? Infinity) - (b.nextFollowUpAt ?? Infinity));
   const crmActivityRows = data.crmActivities.filter((activity) => (crmActivityTypeFilter === "all" || activity.type === crmActivityTypeFilter) && (!crmActivitySearch.trim() || `${activity.title} ${activity.description}`.toLowerCase().includes(crmActivitySearch.trim().toLowerCase()))).sort((a, b) => b.occurredAt - a.occurredAt);
   const noteRows = [...notes].filter((note) => (noteCategoryFilter === "all" || note.category === noteCategoryFilter) && (!noteSearch.trim() || `${note.title} ${note.content} ${note.tags.join(" ")}`.toLowerCase().includes(noteSearch.trim().toLowerCase()))).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt - a.updatedAt);
+  const projectFieldRows = data.fields
+    .map((field) => ({ field, value: project.customFields?.[field.key], populated: !isProjectFieldValueEmpty(field.type, project.customFields?.[field.key]) }))
+    .sort((a, b) => a.field.order - b.field.order || a.field.name.localeCompare(b.field.name));
+  const filteredProjectFieldRows = projectFieldRows.filter(({ field }) =>
+    (fieldTypeFilter === "all" || field.type === fieldTypeFilter) &&
+    (!fieldSearch.trim() || `${field.name} ${field.type} ${field.description ?? ""}`.toLowerCase().includes(fieldSearch.trim().toLowerCase()))
+  );
+  const populatedFieldCount = projectFieldRows.filter((item) => item.populated).length;
+  const requiredFieldCount = projectFieldRows.filter((item) => Boolean(item.field.required)).length;
+  const requiredFieldCompletion = requiredFieldCount ? Math.round(projectFieldRows.filter((item) => item.field.required && item.populated).length / requiredFieldCount * 100) : 100;
+
+  const metricRows = data.metrics.map((metric) => {
+    const progress = getMetricProgress(metric);
+    const trend = getMetricTrend(metric.history ?? []);
+    const history = trend.points.slice(-8);
+    const max = Math.max(1, ...history.map((point) => Math.abs(point.value)));
+    return { metric, progress, trend, history, max };
+  });
+  const filteredMetricRows = metricRows.filter(({ metric }) => !metricSearch.trim() || `${metric.name} ${metric.description} ${metric.unit}`.toLowerCase().includes(metricSearch.trim().toLowerCase()));
+  const targetMetricRows = metricRows.filter((item) => item.progress !== null);
+  const averageMetricProgress = targetMetricRows.length ? Math.round(targetMetricRows.reduce((sum, item) => sum + (item.progress ?? 0), 0) / targetMetricRows.length) : null;
+  const metricReadingCount = metricRows.reduce((sum, item) => sum + item.history.length, 0);
+  const metricMovementCount = metricRows.filter((item) => item.trend.direction !== "neutral").length;
+
+  const teamMemberRows = data.teamMembers.map((member) => {
+    const workload = getMemberWorkload(member, projectTasks, statuses);
+    const assignedTasks = projectTasks.filter((task) => (task.assigneeIds ?? []).includes(member.id));
+    const activeTasks = assignedTasks.filter((task) => !completedStatusIds.has(task.status) && task.status !== "cancelled");
+    return { member, workload, assignedTasks, activeTasks };
+  });
+  const filteredTeamMemberRows = teamMemberRows.filter(({ member }) => !teamSearch.trim() || `${member.name} ${member.role} ${member.email}`.toLowerCase().includes(teamSearch.trim().toLowerCase()));
+  const knownTeamMemberIds = new Set(data.teamMembers.map((member) => member.id));
+  const unassignedTeamTasks = projectTasks.filter((task) => !(task.assigneeIds ?? []).some((id) => knownTeamMemberIds.has(id)));
+  const assignedProjectTaskCount = projectTasks.length - unassignedTeamTasks.length;
+  const activeTeamAssignments = teamMemberRows.reduce((sum, item) => sum + item.workload.activeCount, 0);
+  const teamLeadsCount = data.teamMembers.filter((member) => member.isLead).length;
+  const capacityMembers = teamMemberRows.filter((item) => item.workload.capacityMinutes !== null);
+  const totalTeamCapacityMinutes = capacityMembers.reduce((sum, item) => sum + (item.workload.capacityMinutes ?? 0), 0);
+  const totalTeamScheduledMinutes = capacityMembers.reduce((sum, item) => sum + item.workload.weeklyEstimatedMinutes, 0);
+  const teamCapacityPercent = totalTeamCapacityMinutes > 0 ? Math.round(totalTeamScheduledMinutes / totalTeamCapacityMinutes * 100) : null;
+
   const daysRemaining = project.dueAt === null ? null : getCalendarDayDifference(project.dueAt, Date.now());
 
   const filteredProjectTasks = useMemo(() => {
@@ -435,7 +483,8 @@ export function ProjectDashboard(props: Props) {
       return;
     }
     const field: ProjectFieldDefinition = { id: createId(), projectId: project.id, key, name, type, order: data.fields.length, createdAt: Date.now(), description: String(form.get("description") ?? ""), required: form.get("required") === "on", options };
-    await persistData({ ...data, fields: [...data.fields, field] });
+    const formElement = event.currentTarget;
+    if (await persistData({ ...data, fields: [...data.fields, field] })) { formElement.reset(); setShowFieldCreate(false); }
   };
 
   const addMetric = async (event: FormEvent<HTMLFormElement>) => {
@@ -445,7 +494,8 @@ export function ProjectDashboard(props: Props) {
     const targetValue = toNullableNumber(form.get("target"));
     if (form.get("target") !== null && String(form.get("target")).trim() !== "" && targetValue === null) { setLoadError("Metric target must be a finite number."); return; }
     const metric: ProjectMetric = { id: createId(), projectId: project.id, name, value: initialValue, unit: String(form.get("unit") ?? ""), description: String(form.get("description") ?? ""), targetValue, history: [{ id: createId(), value: initialValue, recordedAt: now, note: "Initial value" }], createdAt: now, updatedAt: now };
-    await persistData({ ...data, metrics: [...data.metrics, metric] });
+    const formElement = event.currentTarget;
+    if (await persistData({ ...data, metrics: [...data.metrics, metric] })) { formElement.reset(); setShowMetricCreate(false); }
   };
 
   const saveMetricHistory = async (event: FormEvent<HTMLFormElement>) => {
@@ -463,7 +513,8 @@ export function ProjectDashboard(props: Props) {
     const capacity = parseOptionalNonNegativeNumber(form.get("capacity"), "Weekly capacity");
     if (!capacity.ok) { setLoadError(capacity.error); return; }
     const member: ProjectTeamMember = { id: createId(), projectId: project.id, name, role: String(form.get("role") ?? "Member"), email: String(form.get("email") ?? ""), color: chooseAvatarColor(name), isLead: data.teamMembers.length === 0 || form.get("isLead") === "on" || !data.teamMembers.some((item) => item.isLead), weeklyCapacityHours: capacity.value ?? undefined, createdAt: Date.now() };
-    await persistData({ ...data, teamMembers: [...data.teamMembers.map((item) => member.isLead ? { ...item, isLead: false } : item), member] });
+    const formElement = event.currentTarget;
+    if (await persistData({ ...data, teamMembers: [...data.teamMembers.map((item) => member.isLead ? { ...item, isLead: false } : item), member] })) { formElement.reset(); setShowTeamCreate(false); }
   };
 
   const addNote = async (event: FormEvent<HTMLFormElement>) => {
@@ -836,7 +887,7 @@ export function ProjectDashboard(props: Props) {
         {activeTab === "goals" && <div className="tw-project-generic-tab">
           <div className="tw-project-tab-heading"><div><h2>Goals & OKRs</h2><p>Define measurable outcomes, assign owners and connect the work that drives them.</p></div><button className="tw-primary-button" onClick={() => setShowGoalCreate(true)}>＋ Add goal</button></div>
           <div className="tw-pd-section-toolbar"><input value={goalSearch} onChange={(event) => setGoalSearch(event.target.value)} placeholder="Search goals…"/><select value={goalStatusFilter} onChange={(event) => setGoalStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="on-hold">On hold</option><option value="completed">Completed</option></select><span>{goalRows.length} of {data.goals.length} goals</span></div>
-          {goalRows.length ? <div className="tw-project-record-grid">{goalRows.map((goal) => <GoalCard key={goal.id} goal={goal} owner={data.teamMembers.find((member) => member.id === goal.ownerMemberId)} linkedTasks={projectTasks.filter((task) => (goal.linkedTaskIds ?? []).includes(task.id))} statuses={statuses} onSelectTask={onSelectTask} onToggle={() => void toggleGoal(goal)} onEdit={() => setEditingGoal(goal)} onDelete={() => void persistData({ ...data, goals: data.goals.filter((item) => item.id !== goal.id) })} />)}</div> : <ProjectEmptyState title={data.goals.length ? "No matching goals" : "No goals defined"} description="Create measurable outcomes, assign an owner and link supporting tasks." action="Add goal" onAction={() => setShowGoalCreate(true)} />}
+          {goalRows.length ? <div className="tw-project-record-grid tw-project-goal-grid">{goalRows.map((goal) => <GoalCard key={goal.id} goal={goal} owner={data.teamMembers.find((member) => member.id === goal.ownerMemberId)} linkedTasks={projectTasks.filter((task) => (goal.linkedTaskIds ?? []).includes(task.id))} statuses={statuses} onSelectTask={onSelectTask} onToggle={() => void toggleGoal(goal)} onEdit={() => setEditingGoal(goal)} onDelete={() => void persistData({ ...data, goals: data.goals.filter((item) => item.id !== goal.id) })} />)}</div> : <ProjectEmptyState title={data.goals.length ? "No matching goals" : "No goals defined"} description="Create measurable outcomes, assign an owner and link supporting tasks." action="Add goal" onAction={() => setShowGoalCreate(true)} />}
         </div>}
         {activeTab === "milestones" && <div className="tw-project-generic-tab tw-milestones-workspace">
           <div className="tw-project-tab-heading"><div><h2>Milestones & Delivery Plan</h2><p>Plan important checkpoints, track delivery progress and manage dependencies across the project.</p></div><div className="tw-project-tab-actions"><div className="tw-view-switch"><button className={milestoneView === "timeline" ? "is-active" : ""} onClick={() => setMilestoneView("timeline")}>Timeline</button><button className={milestoneView === "list" ? "is-active" : ""} onClick={() => setMilestoneView("list")}>List</button></div><button className="tw-primary-button" onClick={() => setShowMilestoneCreate(true)}>＋ Add milestone</button></div></div>
@@ -863,19 +914,101 @@ export function ProjectDashboard(props: Props) {
             <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Contacts</h2><p>{crmRows.filter((record) => record.type === "contact").length} shown · {contacts.length} total</p></div><button className="tw-text-button" onClick={() => { setCrmCreateDefaultType("contact"); setShowCrmCreate(true); }}>＋ Add</button></div>{crmRows.filter((record) => record.type === "contact").length ? crmRows.filter((record) => record.type === "contact").map((record) => <CrmRecordRow key={record.id} record={record} linkedCompanyName={record.companyId ? data.crmRecords.find((item) => item.id === record.companyId)?.name ?? record.companyName : record.companyName} ownerName={data.teamMembers.find((member) => member.id === record.ownerMemberId)?.name ?? ""} onEdit={() => setEditingCrmRecord(record)} onDelete={() => void deleteCrmRecord(record)} />) : <div className="tw-muted-small">No contacts match this view.</div>}</div></div>
           <div className="tw-panel tw-crm-activity-panel"><div className="tw-panel-heading"><div><h2>CRM Activity</h2><p>{crmActivityRows.length} visible · {data.crmActivities.length} logged interactions</p></div><div className="tw-project-tab-actions"><input className="tw-small-search" value={crmActivitySearch} onChange={(event) => setCrmActivitySearch(event.target.value)} placeholder="Search activity…"/><select value={crmActivityTypeFilter} onChange={(event) => setCrmActivityTypeFilter(event.target.value)}><option value="all">All activity</option><option value="call">Calls</option><option value="meeting">Meetings</option><option value="email">Emails</option><option value="note">Notes</option><option value="task">Tasks</option></select></div></div>{crmActivityRows.length ? crmActivityRows.map((activity) => <div className="tw-crm-activity-row" key={activity.id}><span className="tw-crm-activity-icon">{activityGlyph(activity.type)}</span><div><strong>{activity.title}</strong><p>{activity.description || activity.type}</p><small>{formatDateTime(activity.occurredAt)}{activity.recordId ? ` · ${data.crmRecords.find((item) => item.id === activity.recordId)?.name ?? "Linked record"}` : " · Unlinked activity"}</small></div><button className="tw-record-edit" onClick={() => setEditingCrmActivity(activity)}>Edit</button><button className="tw-remove-record" onClick={() => void persistData({ ...data, crmActivities: data.crmActivities.filter((item) => item.id !== activity.id) })}>×</button></div>) : <div className="tw-muted-small">No CRM activities match this filter. Log a call, meeting, email or note.</div>}</div>
         </div>}
-        {activeTab === "fields" && <div className="tw-project-generic-tab">
-          <div className="tw-project-tab-heading"><div><h2>Project Fields</h2><p>Define structured custom properties for this project.</p></div><form className="tw-inline-field-form tw-project-field-create" onSubmit={(event) => { void addField(event); }}><input name="name" placeholder="New field name" aria-label="New field name" required/><select name="type" aria-label="Field type"><option value="text">Text</option><option value="number">Number</option><option value="currency">Currency</option><option value="date">Date</option><option value="checkbox">Checkbox</option><option value="url">URL</option><option value="email">Email</option><option value="phone">Phone</option><option value="select">Select</option><option value="multi-select">Multi-select</option><option value="rating">Rating</option></select><input name="options" placeholder="Options (comma separated)" aria-label="Field options"/><input name="description" placeholder="Field description" aria-label="Field description"/><label className="tw-subtask-toggle"><input name="required" type="checkbox"/> Required</label><button className="tw-primary-button" type="submit">＋ Add field</button></form></div>
-          {data.fields.length ? <div className="tw-project-fields-list">{data.fields.map((field) => <div className="tw-project-field-row" key={field.id}><label>{field.name}<small>{field.type}{field.required ? " · Required" : ""}</small>{field.description && <small>{field.description}</small>}</label><ProjectCustomField field={field} value={project.customFields?.[field.key]} onChange={(value) => void updateProjectField(field, value)}/><button className="tw-record-edit" onClick={() => setEditingField(field)}>Edit</button><button className="tw-remove-record" onClick={() => void deleteProjectField(field)} aria-label={`Remove ${field.name}`}>×</button></div>)}</div> : <ProjectEmptyState title="No custom fields" description="Add project-specific properties such as budget, client, URL, health rating or select options." action="Add a field above" onAction={() => document.querySelector<HTMLInputElement>(".tw-inline-field-form input")?.focus()} />}
+        {activeTab === "fields" && <div className="tw-project-generic-tab tw-project-module-page tw-project-fields-page">
+          <div className="tw-project-module-heading">
+            <div><span className="tw-project-module-kicker">PROJECT DATA MODEL</span><h2>Fields & Properties</h2><p>Build a structured profile for this project and keep important information editable in one place.</p></div>
+            <button type="button" className="tw-primary-button" onClick={() => setShowFieldCreate((value) => !value)} aria-expanded={showFieldCreate}>{showFieldCreate ? "Close composer" : "＋ New property"}</button>
+          </div>
+          <div className="tw-project-insight-grid tw-project-fields-summary">
+            <div className="tw-project-insight-card"><span>PROPERTIES</span><strong>{data.fields.length}</strong><small>Defined for this project</small></div>
+            <div className="tw-project-insight-card"><span>POPULATED</span><strong>{populatedFieldCount}<i> / {data.fields.length}</i></strong><small>Properties with a saved value</small></div>
+            <div className="tw-project-insight-card"><span>REQUIRED</span><strong>{requiredFieldCount}</strong><small>Required project details</small></div>
+            <div className="tw-project-insight-card"><span>REQUIRED COVERAGE</span><strong>{requiredFieldCompletion}%</strong><small>{requiredFieldCount ? "Required values completed" : "No required properties"}</small><div className="tw-project-insight-track"><span style={{ width: `${requiredFieldCompletion}%` }}/></div></div>
+          </div>
+          {showFieldCreate && <section className="tw-project-composer">
+            <div className="tw-project-composer-heading"><div><strong>Create a property</strong><small>Choose a field type and define how the project information should be stored.</small></div><button type="button" className="tw-record-edit" onClick={() => setShowFieldCreate(false)} aria-label="Close property composer">×</button></div>
+            <form className="tw-inline-field-form tw-project-field-create" onSubmit={(event) => { void addField(event); }}>
+              <input name="name" placeholder="Property name" aria-label="Property name" required/>
+              <select name="type" aria-label="Property type"><option value="text">Text</option><option value="number">Number</option><option value="currency">Currency</option><option value="date">Date</option><option value="checkbox">Checkbox</option><option value="url">URL</option><option value="email">Email</option><option value="phone">Phone</option><option value="select">Select</option><option value="multi-select">Multi-select</option><option value="rating">Rating</option></select>
+              <input name="options" placeholder="Options for select fields" aria-label="Field options"/>
+              <input name="description" placeholder="Short description (optional)" aria-label="Field description"/>
+              <label className="tw-subtask-toggle"><input name="required" type="checkbox"/> Required</label>
+              <button className="tw-primary-button" type="submit" disabled={busy}>Create property</button>
+            </form>
+          </section>}
+          <div className="tw-project-module-toolbar">
+            <label className="tw-project-module-search"><span>⌕</span><input value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} placeholder="Search properties…" aria-label="Search project properties"/></label>
+            <select value={fieldTypeFilter} onChange={(event) => setFieldTypeFilter(event.target.value)} aria-label="Filter properties by type"><option value="all">All types</option>{Array.from(new Set(data.fields.map((field) => field.type))).sort().map((type) => <option key={type} value={type}>{type}</option>)}</select>
+            <span className="tw-project-module-result-count">{filteredProjectFieldRows.length} of {data.fields.length} properties</span>
+          </div>
+          {filteredProjectFieldRows.length ? <div className="tw-project-fields-list">{filteredProjectFieldRows.map(({ field, value, populated }) => <article className="tw-project-field-row" key={field.id}>
+            <div className="tw-project-field-identity">
+              <span className="tw-project-field-icon">{field.type === "date" ? "◷" : field.type === "checkbox" ? "☑" : ["number","currency","rating"].includes(field.type) ? "∑" : ["url","email","phone"].includes(field.type) ? "↗" : ["select","multi-select"].includes(field.type) ? "▤" : "T"}</span>
+              <div><strong>{field.name}</strong><span className="tw-project-field-meta">{field.type}{field.required ? " · Required" : " · Optional"}</span>{field.description && <small>{field.description}</small>}</div>
+            </div>
+            <div className="tw-project-field-value"><ProjectCustomField field={field} value={value} onChange={(nextValue) => void updateProjectField(field, nextValue)}/><small className={populated ? "is-populated" : ""}>{populated ? "Value saved" : "Awaiting value"}</small></div>
+            <div className="tw-project-field-actions"><button type="button" className="tw-record-edit" onClick={() => setEditingField(field)}>Edit definition</button><button type="button" className="tw-remove-record" onClick={() => void deleteProjectField(field)} aria-label={`Remove ${field.name}`}>×</button></div>
+          </article>)}</div> : data.fields.length ? <ProjectEmptyState title="No matching properties" description="Try another name or field type. Clear the filters to see every property." action="Clear filters" onAction={() => { setFieldSearch(""); setFieldTypeFilter("all"); }}/> : <ProjectEmptyState title="No project properties yet" description="Add structured details such as budget, client, contract date, health rating or reference links." action="Create first property" onAction={() => setShowFieldCreate(true)}/>}
         </div>}
-        {activeTab === "metrics" && <div className="tw-project-generic-tab">
-          <div className="tw-project-tab-heading"><div><h2>Project Metrics</h2><p>Track KPIs over time, set targets and record historical values.</p></div></div>
-          <form className="tw-project-create-inline tw-project-metric-create" onSubmit={(event) => { void addMetric(event); }}><input name="name" placeholder="Metric name" required/><input name="value" type="number" step="any" placeholder="Current value" required/><input name="target" type="number" step="any" placeholder="Target (optional)"/><input name="unit" placeholder="Unit (%, $, users)"/><input name="description" placeholder="What does this measure?"/><button className="tw-primary-button" type="submit">＋ Add metric</button></form>
-          {data.metrics.length ? <div className="tw-project-metric-cards">{data.metrics.map((metric) => { const progress = getMetricProgress(metric); const trend = getMetricTrend(metric.history ?? []); const history = trend.points.slice(-8); const max = Math.max(1, ...history.map((point) => Math.abs(point.value))); return <div className="tw-project-metric-card" key={metric.id}><div className="tw-project-metric-card-head"><span>{metric.name}</span><span className={`tw-metric-trend is-${trend.direction}`}>{trend.percent === null ? "—" : `${trend.direction === "up" ? "+" : ""}${trend.percent}%`}</span></div><strong>{metric.value.toLocaleString()}{metric.unit ? ` ${metric.unit}` : ""}</strong>{metric.description && <p>{metric.description}</p>}{progress !== null && <div className="tw-metric-target"><div><span>Target progress</span><b>{progress}%</b></div><div className="tw-progress-track"><span style={{ width: `${progress}%` }}/></div></div>}{history.length > 1 && <div className="tw-metric-sparkline" aria-label="Metric history">{history.map((point) => <span key={point.id} title={`${point.value} · ${formatDate(point.recordedAt)}`} style={{ height: `${Math.max(10, Math.abs(point.value) / max * 100)}%` }}/>)}</div>}<small>{history.length} recorded values · Updated {formatDate(metric.updatedAt)}</small><div className="tw-project-metric-actions"><button className="tw-secondary-button" onClick={() => setLoggingMetric(metric)}>＋ Log value</button><button className="tw-record-edit" onClick={() => setEditingMetric(metric)}>Edit</button><button className="tw-remove-record" onClick={() => void persistData({ ...data, metrics: data.metrics.filter((item) => item.id !== metric.id) })}>Remove</button></div></div>; })}</div> : <ProjectEmptyState title="No metrics yet" description="Add KPIs with targets and record new measurements over time." action="Use the form above" onAction={() => document.querySelector<HTMLInputElement>(".tw-project-create-inline input")?.focus()} />}
+        {activeTab === "metrics" && <div className="tw-project-generic-tab tw-project-module-page tw-project-metrics-page">
+          <div className="tw-project-module-heading">
+            <div><span className="tw-project-module-kicker">PERFORMANCE INTELLIGENCE</span><h2>Metrics & KPIs</h2><p>Measure outcomes over time, compare current values with targets and retain a history of every update.</p></div>
+            <button type="button" className="tw-primary-button" onClick={() => setShowMetricCreate((value) => !value)} aria-expanded={showMetricCreate}>{showMetricCreate ? "Close composer" : "＋ Add metric"}</button>
+          </div>
+          <div className="tw-project-insight-grid tw-project-metrics-summary">
+            <div className="tw-project-insight-card"><span>TRACKED METRICS</span><strong>{data.metrics.length}</strong><small>Project KPIs</small></div>
+            <div className="tw-project-insight-card"><span>TARGETS SET</span><strong>{targetMetricRows.length}</strong><small>Metrics with measurable targets</small></div>
+            <div className="tw-project-insight-card"><span>AVERAGE TARGET PROGRESS</span><strong>{averageMetricProgress === null ? "—" : `${averageMetricProgress}%`}</strong><small>{averageMetricProgress === null ? "No target-based metrics" : "Average across metrics with targets"}</small><div className="tw-project-insight-track"><span style={{ width: `${averageMetricProgress ?? 0}%` }}/></div></div>
+            <div className="tw-project-insight-card"><span>RECORDED VALUES</span><strong>{metricReadingCount}</strong><small>{metricMovementCount} metrics have historical movement</small></div>
+          </div>
+          {showMetricCreate && <section className="tw-project-composer">
+            <div className="tw-project-composer-heading"><div><strong>Add a project KPI</strong><small>Start with a baseline value. You can log new measurements as the project evolves.</small></div><button type="button" className="tw-record-edit" onClick={() => setShowMetricCreate(false)} aria-label="Close metric composer">×</button></div>
+            <form className="tw-project-create-inline tw-project-metric-create" onSubmit={(event) => { void addMetric(event); }}>
+              <input name="name" placeholder="Metric name" aria-label="Metric name" required/><input name="value" type="number" step="any" placeholder="Current value" aria-label="Current value" required/><input name="target" type="number" step="any" placeholder="Target (optional)" aria-label="Target"/><input name="unit" placeholder="Unit (%, $, users)" aria-label="Unit"/><input name="description" placeholder="What does this measure?" aria-label="Metric description"/><button className="tw-primary-button" type="submit" disabled={busy}>Create KPI</button>
+            </form>
+          </section>}
+          <div className="tw-project-module-toolbar">
+            <label className="tw-project-module-search"><span>⌕</span><input value={metricSearch} onChange={(event) => setMetricSearch(event.target.value)} placeholder="Search metrics…" aria-label="Search project metrics"/></label>
+            <span className="tw-project-module-result-count">{filteredMetricRows.length} of {data.metrics.length} metrics</span>
+          </div>
+          {filteredMetricRows.length ? <div className="tw-project-metric-cards">{filteredMetricRows.map(({ metric, progress, trend, history, max }) => <article className="tw-project-metric-card" key={metric.id}>
+            <div className="tw-project-metric-card-head"><div><span className="tw-project-module-kicker">PROJECT KPI</span><strong>{metric.name}</strong></div><span className={`tw-metric-trend is-${trend.direction}`}>{trend.percent === null ? (trend.direction === "neutral" ? "Stable" : trend.direction === "up" ? "Rising" : "Falling") : `${trend.direction === "up" ? "+" : ""}${trend.percent}%`}</span></div>
+            <div className="tw-project-metric-current"><strong>{metric.value.toLocaleString()}{metric.unit ? ` ${metric.unit}` : ""}</strong><span>Current value</span></div>
+            {metric.description && <p>{metric.description}</p>}
+            {progress !== null && <div className="tw-metric-target"><div><span>Target attainment</span><b>{progress}%</b></div><div className="tw-progress-track"><span style={{ width: `${progress}%` }}/></div><small>{metric.value.toLocaleString()}{metric.unit ? ` ${metric.unit}` : ""} of {metric.targetValue?.toLocaleString()}{metric.unit ? ` ${metric.unit}` : ""}</small></div>}
+            {history.length > 1 && <div className="tw-metric-sparkline" aria-label={`${metric.name} history trend`}>{history.map((point) => <span key={point.id} title={`${point.value} · ${formatDate(point.recordedAt)}`} style={{ height: `${Math.max(12, Math.abs(point.value) / max * 100)}%` }}/>)}</div>}
+            <div className="tw-project-metric-history-meta"><span>{history.length} readings</span><span>Updated {formatDate(metric.updatedAt)}</span></div>
+            <div className="tw-project-metric-actions"><button type="button" className="tw-secondary-button" onClick={() => setLoggingMetric(metric)}>＋ Log value</button><button type="button" className="tw-record-edit" onClick={() => setEditingMetric(metric)}>Edit</button><button type="button" className="tw-remove-record" onClick={() => void persistData({ ...data, metrics: data.metrics.filter((item) => item.id !== metric.id) })} aria-label={`Remove metric ${metric.name}`}>×</button></div>
+          </article>)}</div> : data.metrics.length ? <ProjectEmptyState title="No matching metrics" description="Try a different metric name." action="Clear search" onAction={() => setMetricSearch("")}/> : <ProjectEmptyState title="No project metrics yet" description="Create your first KPI to track a measurable outcome and build a timeline of progress." action="Add first metric" onAction={() => setShowMetricCreate(true)}/>}
         </div>}
-        {activeTab === "team" && <div className="tw-project-generic-tab">
-          <div className="tw-project-tab-heading"><div><h2>Project Team</h2><p>People involved in delivery, ownership and workload planning.</p></div></div>
-          <form className="tw-project-create-inline tw-project-team-create" onSubmit={(event) => { void addTeamMember(event); }}><input name="name" placeholder="Full name" required/><input name="role" placeholder="Role"/><input name="email" type="email" placeholder="Email (optional)"/><input name="capacity" type="number" min="0" step="0.5" placeholder="Weekly capacity (hours)"/><label className="tw-subtask-toggle"><input name="isLead" type="checkbox"/> Project lead</label><button className="tw-primary-button" type="submit">＋ Add member</button></form>
-          {data.teamMembers.length ? <div className="tw-team-grid">{data.teamMembers.map((member) => { const workload = getMemberWorkload(member, projectTasks, statuses); return <div className="tw-team-card tw-team-card-detailed" key={member.id}><div className="tw-team-card-main"><span className="tw-team-avatar" style={{ background: member.color }}>{initials(member.name)}</span><div><strong>{member.name}</strong><p>{member.role || "Team member"}{member.isLead ? " · Lead" : ""}</p>{member.email && <small>{member.email}</small>}</div><button className="tw-record-edit" onClick={() => setEditingTeamMember(member)}>Edit</button><button className="tw-remove-record" onClick={() => void removeTeamMember(member)} title="Remove member and unassign their project tasks">×</button></div><div className="tw-team-workload-stats"><span><b>{workload.assignedCount}</b> assigned</span><span><b>{workload.activeCount}</b> active</span><span><b>{workload.completedCount}</b> complete</span><span><b>{formatMinutes(workload.actualMinutes)}</b> tracked</span></div>{workload.capacityMinutes !== null && workload.capacityPercent !== null && <div className="tw-team-capacity"><div><span>Estimated workload</span><b>{workload.capacityPercent}% of weekly capacity</b></div><div className="tw-progress-track"><span style={{ width: `${Math.min(100, Math.max(0, workload.capacityPercent))}%`, background: workload.capacityPercent > 100 ? "#e47782" : undefined }}/></div><small>{formatMinutes(workload.weeklyEstimatedMinutes)} scheduled this week / {member.weeklyCapacityHours}h capacity</small></div>}</div>; })}</div> : <ProjectEmptyState title="No team members" description="Add the people responsible for this project." action="Use the form above" onAction={() => document.querySelector<HTMLInputElement>(".tw-project-create-inline input")?.focus()} />}
+        {activeTab === "team" && <div className="tw-project-generic-tab tw-project-module-page tw-project-team-page">
+          <div className="tw-project-module-heading">
+            <div><span className="tw-project-module-kicker">DELIVERY & OWNERSHIP</span><h2>Project Team</h2><p>Understand who owns the work, how much is in progress and where assignments are still missing.</p></div>
+            <button type="button" className="tw-primary-button" onClick={() => setShowTeamCreate((value) => !value)} aria-expanded={showTeamCreate}>{showTeamCreate ? "Close composer" : "＋ Add member"}</button>
+          </div>
+          <div className="tw-project-insight-grid tw-project-team-summary">
+            <div className="tw-project-insight-card"><span>TEAM MEMBERS</span><strong>{data.teamMembers.length}</strong><small>{teamLeadsCount} project lead{teamLeadsCount === 1 ? "" : "s"}</small></div>
+            <div className="tw-project-insight-card"><span>OWNED TASKS</span><strong>{assignedProjectTaskCount}</strong><small>Of {projectTasks.length} active project tasks</small></div>
+            <div className="tw-project-insight-card"><span>ACTIVE ASSIGNMENTS</span><strong>{activeTeamAssignments}</strong><small>Active task-to-member links</small></div>
+            <div className="tw-project-insight-card"><span>WEEKLY CAPACITY</span><strong>{teamCapacityPercent === null ? "—" : `${teamCapacityPercent}%`}</strong><small>{capacityMembers.length ? `${capacityMembers.length} members with capacity set` : "Set weekly capacity on members"}</small><div className="tw-project-insight-track"><span style={{ width: `${Math.min(100, Math.max(0, teamCapacityPercent ?? 0))}%` }}/></div></div>
+          </div>
+          {showTeamCreate && <section className="tw-project-composer">
+            <div className="tw-project-composer-heading"><div><strong>Add a project member</strong><small>Set a role and optional weekly capacity to make workload planning more useful.</small></div><button type="button" className="tw-record-edit" onClick={() => setShowTeamCreate(false)} aria-label="Close team composer">×</button></div>
+            <form className="tw-project-create-inline tw-project-team-create" onSubmit={(event) => { void addTeamMember(event); }}>
+              <input name="name" placeholder="Full name" aria-label="Full name" required/><input name="role" placeholder="Role" aria-label="Role"/><input name="email" type="email" placeholder="Email (optional)" aria-label="Email"/><input name="capacity" type="number" min="0" step="0.5" placeholder="Weekly capacity (hours)" aria-label="Weekly capacity"/><label className="tw-subtask-toggle"><input name="isLead" type="checkbox"/> Project lead</label><button className="tw-primary-button" type="submit" disabled={busy}>Add member</button>
+            </form>
+          </section>}
+          <div className="tw-project-module-toolbar">
+            <label className="tw-project-module-search"><span>⌕</span><input value={teamSearch} onChange={(event) => setTeamSearch(event.target.value)} placeholder="Search team members…" aria-label="Search team members"/></label>
+            <span className="tw-project-module-result-count">{filteredTeamMemberRows.length} of {data.teamMembers.length} members</span>
+          </div>
+          {filteredTeamMemberRows.length ? <div className="tw-team-grid">{filteredTeamMemberRows.map(({ member, workload, activeTasks }) => <article className="tw-team-card tw-team-card-detailed" key={member.id}>
+            <div className="tw-team-card-main"><span className="tw-team-avatar" style={{ background: member.color }}>{initials(member.name)}</span><div className="tw-team-member-identity"><strong>{member.name}</strong><p>{member.role || "Team member"}</p>{member.email && <small>{member.email}</small>}</div><div className="tw-team-member-badges">{member.isLead && <span className="is-lead">PROJECT LEAD</span>}<span>{workload.capacityMinutes === null ? "CAPACITY NOT SET" : `${workload.capacityPercent}% LOAD`}</span></div><div className="tw-team-member-actions"><button type="button" className="tw-record-edit" onClick={() => setEditingTeamMember(member)}>Edit</button><button type="button" className="tw-remove-record" onClick={() => void removeTeamMember(member)} title="Remove member and unassign their project tasks" aria-label={`Remove ${member.name}`}>×</button></div></div>
+            <div className="tw-team-workload-stats"><div><strong>{workload.assignedCount}</strong><span>Assigned</span></div><div><strong>{workload.activeCount}</strong><span>Active</span></div><div><strong>{workload.completedCount}</strong><span>Complete</span></div><div><strong>{formatMinutes(workload.actualMinutes)}</strong><span>Tracked</span></div></div>
+            <div className="tw-team-capacity"><div className="tw-team-capacity-head"><span>Estimated this week</span><b>{workload.capacityPercent === null ? "No capacity limit" : `${workload.capacityPercent}% of capacity`}</b></div>{workload.capacityMinutes !== null && <div className="tw-progress-track"><span style={{ width: `${Math.min(100, Math.max(0, workload.capacityPercent ?? 0))}%`, background: (workload.capacityPercent ?? 0) > 100 ? "var(--tw-red, #e47782)" : undefined }}/></div>}<small>{formatMinutes(workload.weeklyEstimatedMinutes)} scheduled{member.weeklyCapacityHours ? ` / ${member.weeklyCapacityHours}h capacity` : " · Add a weekly capacity in Edit"}</small></div>
+            <div className="tw-team-assigned-tasks"><div className="tw-team-assigned-heading"><strong>Current work</strong><span>{activeTasks.length} active</span></div>{activeTasks.length ? activeTasks.slice(0, 3).map((task) => <button type="button" key={task.id} onClick={() => onSelectTask(task.id)}><span>{task.issueKey ?? "TASK"}</span>{task.title}</button>) : <small>No active tasks assigned.</small>}</div>
+          </article>)}</div> : data.teamMembers.length ? <ProjectEmptyState title="No matching team members" description="Try another name, role or email." action="Clear search" onAction={() => setTeamSearch("")}/> : <ProjectEmptyState title="No project team yet" description="Add people to track ownership, workload, capacity and task execution." action="Add first member" onAction={() => setShowTeamCreate(true)}/>}
+          {unassignedTeamTasks.length > 0 && <section className="tw-project-unassigned-panel"><div><strong>Unassigned work</strong><span>{unassignedTeamTasks.length} task{unassignedTeamTasks.length === 1 ? "" : "s"} without a project team owner</span></div><div className="tw-project-unassigned-list">{unassignedTeamTasks.slice(0, 5).map((task) => <button type="button" key={task.id} onClick={() => onSelectTask(task.id)}><span>{task.issueKey ?? "TASK"}</span>{task.title}</button>)}</div></section>}
         </div>}
         {activeTab === "notes" && <div className="tw-project-generic-tab">
           <div className="tw-project-tab-heading"><div><h2>Project Notes</h2><p>Keep project-specific context, decisions and meeting summaries close to the work.</p></div></div>
@@ -920,39 +1053,185 @@ function ProjectOverviewTab({ project, tasks, data, notes, taskProgress, overall
   onSelectTask: (id: string) => void; onSelectTab: (tab: TabId) => void; onQuickAction: (action: "task" | "goal" | "milestone" | "crm" | "activity" | "note") => void;
 }) {
   const now = Date.now();
-  const upcoming = data.milestones.filter((item) => getMilestoneTiming(item, now) === "upcoming" || getMilestoneTiming(item, now) === "due-today").sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity)).slice(0, 4);
-  const overdueMilestones = data.milestones.filter((item) => getMilestoneTiming(item, now) === "overdue").length;
-  const recentTasks = [...tasks].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
   const taskHealth = getProjectTaskHealth(tasks, statuses, now);
   const statusBreakdown = getTaskStatusBreakdown(tasks, statuses);
-  const activeGoals = data.goals.filter((goal) => goal.status === "active");
+  const delivery = getProjectDeliverySignals({ project, tasks, statuses, milestones: data.milestones, goals: data.goals, members: data.teamMembers, now });
+  const completedGoals = data.goals.filter((goal) => goal.status === "completed").length;
+  const activeGoals = data.goals.filter((goal) => goal.status === "active").sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity));
+  const visibleGoals = activeGoals.slice(0, 3);
+  const visibleMilestones = [...data.milestones]
+    .filter((item) => item.status !== "completed" && item.status !== "cancelled")
+    .sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity))
+    .slice(0, 4);
+  const overdueMilestones = data.milestones.filter((item) => getMilestoneTiming(item, now) === "overdue").length;
+  const recentTasks = [...tasks].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
   const latestActivities = [...data.crmActivities].sort((a, b) => b.occurredAt - a.occurredAt).slice(0, 4);
   const recentNotes = [...notes].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt - a.updatedAt).slice(0, 3);
-  const daysRemaining = project.dueAt === null ? null : getCalendarDayDifference(project.dueAt, Date.now());
-  const delivery = getProjectDeliverySignals({ project, tasks, statuses, milestones: data.milestones, goals: data.goals, members: data.teamMembers, now });
-  const workloadRows = data.teamMembers.map((member) => ({ member, workload: getMemberWorkload(member, tasks, statuses, now) })).filter((row) => row.workload.capacityMinutes !== null).sort((a, b) => (b.workload.capacityPercent ?? 0) - (a.workload.capacityPercent ?? 0));
-  const followUps = [...data.crmRecords].filter((record) => record.nextFollowUpAt != null).sort((a, b) => (a.nextFollowUpAt ?? Infinity) - (b.nextFollowUpAt ?? Infinity)).slice(0, 4);
-  return <div className="tw-pd-overview-v2">
-    <div className="tw-pd-overview-main">
-      <div className="tw-panel">
-        <div className="tw-panel-heading"><div><h2>Project overview</h2><p>{project.description || "A centralized view of this project's work and outcomes."}</p></div><span className="tw-project-status">{titleCase(project.status)}</span></div>
-        <div className="tw-pd-progress-double"><div><span>Task completion</span><strong>{taskProgress}%</strong><div className="tw-progress-track"><span style={{ width: `${taskProgress}%` }}/></div></div><div><span>Overall progress</span><strong>{overallProgress}%</strong><div className="tw-progress-track"><span style={{ width: `${overallProgress}%` }}/></div></div></div>
-        <div className="tw-pd-quick-stats"><span><b>{tasks.length}</b> tasks</span><span><b>{data.goals.length}</b> goals</span><span><b>{data.milestones.length}</b> milestones</span><span><b>{data.teamMembers.length}</b> team members</span></div>
-        <div className="tw-pd-status-breakdown"><div className="tw-panel-heading"><div><h3>Task status overview</h3><p>{taskHealth.active} active · {taskHealth.completed} completed · {taskHealth.overdue} overdue</p></div><button className="tw-text-button" onClick={() => onSelectTab("tasks")}>Manage tasks</button></div>{statusBreakdown.length ? <><div className="tw-pd-status-stack">{statusBreakdown.map((item) => <span key={item.id} title={`${item.label}: ${item.count}`} style={{ width: `${item.percent}%`, background: item.color }}/>)}</div><div className="tw-pd-status-legend">{statusBreakdown.map((item) => <span key={item.id}><i style={{ background: item.color }}/>{item.label} <b>{item.count}</b></span>)}</div></> : <div className="tw-muted-small">Create project tasks to see their distribution.</div>}</div>
+  const workloadRows = data.teamMembers.map((member) => ({ member, workload: getMemberWorkload(member, tasks, statuses, now) }))
+    .sort((a, b) => (b.workload.capacityPercent ?? -1) - (a.workload.capacityPercent ?? -1)).slice(0, 4);
+  const followUps = [...data.crmRecords].filter((record) => record.nextFollowUpAt != null)
+    .sort((a, b) => (a.nextFollowUpAt ?? Infinity) - (b.nextFollowUpAt ?? Infinity)).slice(0, 4);
+  const crmPipeline = getCrmPipelineSummary(data.crmRecords, now);
+  const daysRemaining = project.dueAt === null ? null : getCalendarDayDifference(project.dueAt, now);
+  const signalDestination = (id: string): TabId => id.includes("milestone") || id === "project-deadline" ? "milestones" : id === "at-risk-goals" ? "goals" : "tasks";
+  const projectPriority = titleCase(project.priority);
+  const healthLabel = titleCase(project.health.replace(/-/g, " "));
+  const timelineLabel = daysRemaining === null ? "No deadline set" : daysRemaining < 0 ? `${Math.abs(daysRemaining)} days overdue` : daysRemaining === 0 ? "Due today" : `${daysRemaining} days remaining`;
+  const healthTone = delivery.signals.some((item) => item.tone === "danger") ? "danger" : delivery.signals.some((item) => item.tone === "warning") ? "warning" : "clear";
+
+  return <div className="tw-pd-overview tw-pd-overview-v2 tw-pd-command-overview">
+    <section className="tw-pd-command-hero">
+      <div className="tw-pd-command-hero-copy">
+        <span className="tw-pd-command-eyebrow">ACHERNUS <i/> PROJECT INTELLIGENCE</span>
+        <h2>Project command center</h2>
+        <p>{project.description || "One operational picture of progress, delivery risks and the work that moves this project forward."}</p>
+        <div className="tw-pd-command-tags">
+          <span className={`is-health-${project.health}`}><i/>{healthLabel}</span>
+          <span>STATUS · {titleCase(project.status)}</span>
+          <span>PRIORITY · {projectPriority}</span>
+          <span className={`is-deadline ${daysRemaining !== null && daysRemaining < 0 ? "is-overdue" : ""}`}>{timelineLabel}</span>
+        </div>
       </div>
-      <div className="tw-panel tw-pd-delivery-signals"><div className="tw-panel-heading"><div><h2>Delivery signals</h2><p>Operational risks and actions that may affect delivery.</p></div><span className={`tw-pd-risk-count ${delivery.signals.some((item) => item.tone === "danger") ? "is-danger" : delivery.signals.some((item) => item.tone === "warning") ? "is-warning" : "is-clear"}`}>{delivery.signals[0]?.id === "all-clear" ? "Clear" : `${delivery.signals.length} signal(s)`}</span></div>{delivery.signals.map((signal) => <div className={`tw-pd-signal-row is-${signal.tone}`} key={signal.id}><span className="tw-pd-signal-icon">{signal.tone === "danger" ? "!" : signal.tone === "warning" ? "↗" : "✓"}</span><div><strong>{signal.title}</strong><small>{signal.detail}</small></div>{signal.id.includes("milestone") ? <button className="tw-text-button" onClick={() => onSelectTab("milestones")}>Review</button> : signal.id === "at-risk-goals" ? <button className="tw-text-button" onClick={() => onSelectTab("goals")}>Review</button> : signal.id === "unassigned-tasks" || signal.id === "overdue-tasks" ? <button className="tw-text-button" onClick={() => onSelectTab("tasks")}>Review</button> : null}</div>)}</div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Upcoming milestones</h2><p>Next project checkpoints · {overdueMilestones} overdue</p></div><button className="tw-text-button" onClick={() => onSelectTab("milestones")}>View all</button></div>{upcoming.length ? upcoming.map((item) => <div className="tw-pd-overview-row" key={item.id}><span className="tw-pd-small-dot"/><div><strong>{item.title}</strong><small>{item.dueAt ? formatDate(item.dueAt) : "No target date"}</small></div><span className="tw-pd-mini-state">{getMilestoneTiming(item, now) === "due-today" ? "Due today" : "Upcoming"}</span></div>) : <div className="tw-muted-small">No upcoming milestones.</div>}</div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Recent task activity</h2><p>Latest updated tasks in this project</p></div><button className="tw-text-button" onClick={() => onSelectTab("tasks")}>All tasks</button></div>{recentTasks.length ? recentTasks.map((task) => <button className="tw-pd-recent-task" key={task.id} onClick={() => onSelectTask(task.id)}><span>{task.issueKey && <small className="tw-task-issue-key">{task.issueKey}</small>}{task.title}</span><small>{statuses.find((item) => item.id === task.status)?.label ?? task.status}</small></button>) : <div className="tw-muted-small">No project tasks yet.</div>}</div>
+      <div className="tw-pd-command-ring-wrap" role="progressbar" aria-label="Overall project progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overallProgress}>
+        <svg className="tw-pd-command-ring" viewBox="0 0 116 116" aria-hidden="true">
+          <circle className="tw-pd-command-ring-track" cx="58" cy="58" r="46" pathLength={100}/>
+          <circle className="tw-pd-command-ring-fill" cx="58" cy="58" r="46" pathLength={100} style={{ strokeDasharray: `${overallProgress} 100` }}/>
+        </svg>
+        <div className="tw-pd-command-ring-copy"><strong>{overallProgress}%</strong><span>OVERALL</span></div>
+      </div>
+    </section>
+
+    <div className="tw-pd-command-kpis">
+      <div className="tw-pd-command-kpi"><span className="is-violet">▦</span><small>WORK ITEMS</small><strong>{tasks.length}</strong><em>{taskHealth.active} active</em></div>
+      <div className="tw-pd-command-kpi"><span className="is-green">✓</span><small>COMPLETED</small><strong>{taskHealth.completed}</strong><em>{taskProgress}% task completion</em></div>
+      <div className="tw-pd-command-kpi"><span className={taskHealth.overdue ? "is-red" : "is-blue"}>◷</span><small>OVERDUE</small><strong>{taskHealth.overdue + overdueMilestones}</strong><em>{taskHealth.overdue} tasks · {overdueMilestones} milestones</em></div>
+      <div className="tw-pd-command-kpi"><span className="is-amber">◎</span><small>OBJECTIVES</small><strong>{completedGoals}<i> / {data.goals.length}</i></strong><em>{activeGoals.length} active goals</em></div>
+      <div className="tw-pd-command-kpi"><span className="is-cyan">♙</span><small>TEAM</small><strong>{data.teamMembers.length}</strong><em>{taskHealth.unassigned} tasks unassigned</em></div>
+      <div className="tw-pd-command-kpi"><span className="is-pink">◇</span><small>RELATIONSHIPS</small><strong>{data.crmRecords.length}</strong><em>{crmPipeline.totalFollowUps} follow-ups scheduled</em></div>
     </div>
-    <div className="tw-pd-overview-side">
-      <div className="tw-panel tw-pd-quick-actions"><div className="tw-panel-heading"><div><h2>Quick actions</h2><p>Create or record project work</p></div></div><div className="tw-pd-action-grid"><button onClick={() => onQuickAction("task")}><b>＋</b><span>Project task</span></button><button onClick={() => onQuickAction("goal")}><b>◎</b><span>New goal</span></button><button onClick={() => onQuickAction("milestone")}><b>⚑</b><span>Milestone</span></button><button onClick={() => onQuickAction("crm")}><b>♧</b><span>CRM record</span></button><button onClick={() => onQuickAction("activity")}><b>◷</b><span>Log activity</span></button><button onClick={() => onQuickAction("note")}><b>▤</b><span>Project note</span></button></div></div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Goals & outcomes</h2><p>Progress towards project objectives</p></div><button className="tw-text-button" onClick={() => onSelectTab("goals")}>Manage</button></div><strong className="tw-pd-goal-count">{data.goals.filter((goal) => goal.status === "completed").length}<small> / {data.goals.length} completed</small></strong>{activeGoals.slice(0, 3).map((goal) => { const progress = getGoalOutcomeProgress(goal, tasks.filter((task) => (goal.linkedTaskIds ?? []).includes(task.id)), statuses); return <div className="tw-pd-goal-row" key={goal.id}><div><span>{goal.title}</span><b>{progress.percent}%</b></div><div className="tw-progress-track"><span style={{ width: `${progress.percent}%` }}/></div><small>{progress.label}</small></div>; })}</div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>CRM activity</h2><p>Recent project interactions</p></div><button className="tw-text-button" onClick={() => onSelectTab("crm")}>Open CRM</button></div>{latestActivities.length ? latestActivities.map((activity) => <div className="tw-pd-overview-row" key={activity.id}><span className="tw-pd-small-dot"/><div><strong>{activity.title}</strong><small>{titleCase(activity.type)} · {formatDate(activity.occurredAt)}</small></div></div>) : <div className="tw-muted-small">No CRM interactions recorded.</div>}</div>
-      <div className="tw-panel tw-pd-team-capacity"><div className="tw-panel-heading"><div><h2>Team capacity</h2><p>Scheduled work compared with weekly capacity.</p></div><button className="tw-text-button" onClick={() => onSelectTab("team")}>Manage</button></div>{workloadRows.length ? workloadRows.slice(0, 5).map(({ member, workload }) => <div className="tw-pd-capacity-row" key={member.id}><span className="tw-team-avatar" style={{ background: member.color }}>{initials(member.name)}</span><div className="tw-pd-capacity-copy"><div><strong>{member.name}</strong><b className={(workload.capacityPercent ?? 0) > 100 ? "is-over" : ""}>{workload.capacityPercent}%</b></div><div className="tw-progress-track"><span style={{ width: `${Math.min(100, Math.max(0, workload.capacityPercent ?? 0))}%`, background: (workload.capacityPercent ?? 0) > 100 ? "#e47782" : undefined }}/></div><small>{formatMinutes(workload.weeklyEstimatedMinutes)} / {member.weeklyCapacityHours}h this week</small></div></div>) : <div className="tw-muted-small">Add weekly capacity to team members to see workload utilization.</div>}</div>
-      <div className="tw-panel tw-pd-followups"><div className="tw-panel-heading"><div><h2>CRM follow-ups</h2><p>{getCrmPipelineSummary(data.crmRecords, now).overdueFollowUps} overdue · {getCrmPipelineSummary(data.crmRecords, now).dueToday} due today</p></div><button className="tw-text-button" onClick={() => onSelectTab("crm")}>Open CRM</button></div>{followUps.length ? followUps.map((record) => <div className="tw-pd-overview-row" key={record.id}><span className="tw-pd-small-dot"/><div><strong>{record.name}</strong><small>{titleCase(record.lifecycleStage ?? "lead")} · {formatDate(record.nextFollowUpAt as number)}</small></div><span className={`tw-pd-mini-state is-${getCrmFollowUpState(record, now)}`}>{titleCase(getCrmFollowUpState(record, now))}</span></div>) : <div className="tw-muted-small">No CRM follow-ups scheduled.</div>}</div>
-      <div className="tw-panel"><div className="tw-panel-heading"><div><h2>Project notes</h2><p>Recent context and decisions</p></div><button className="tw-text-button" onClick={() => onSelectTab("notes")}>All notes</button></div>{recentNotes.length ? recentNotes.map((note) => <div className="tw-pd-note-row" key={note.id}><span>{note.pinned ? "★" : "▤"}</span><div><strong>{note.title}</strong><small>{note.category ?? "General"} · {formatDate(note.updatedAt)}</small></div></div>) : <div className="tw-muted-small">No project notes yet.</div>}</div>
-      <div className="tw-panel tw-pd-timeline-card"><div className="tw-panel-heading"><div><h2>Timeline</h2><p>Project deadline</p></div><span className="tw-project-status">{project.dueAt ? (daysRemaining !== null && daysRemaining < 0 ? "Overdue" : "Scheduled") : "Unscheduled"}</span></div><strong>{daysRemaining === null ? "—" : daysRemaining < 0 ? `${Math.abs(daysRemaining)} days overdue` : `${daysRemaining} days left`}</strong><small>{project.startAt ? formatDate(project.startAt) : "Start not set"}{project.dueAt ? ` → ${formatDate(project.dueAt)}` : " · No due date"}</small></div>
+
+    <div className="tw-pd-command-grid">
+      <main className="tw-pd-command-main">
+        <section className="tw-panel tw-pd-command-delivery">
+          <header className="tw-pd-command-section-head">
+            <div><span className="tw-pd-section-kicker">EXECUTION OVERVIEW</span><h3>Delivery pulse</h3><p>How the project's work is distributed right now.</p></div>
+            <span className={`tw-pd-command-health is-${healthTone}`}>{healthTone === "clear" ? "STABLE" : healthTone === "danger" ? "ATTENTION REQUIRED" : "NEEDS REVIEW"}</span>
+          </header>
+          <div className="tw-pd-command-progress-row">
+            <div><span>Task completion</span><strong>{taskProgress}%</strong></div>
+            <div className="tw-pd-command-progress-track"><span style={{ width: `${taskProgress}%` }}/></div>
+            <div className="tw-pd-command-progress-foot"><span>{taskHealth.completed} completed</span><span>{taskHealth.active} active</span><span>{taskHealth.cancelled} cancelled</span></div>
+          </div>
+          <div className="tw-pd-command-status-area">
+            <div className="tw-pd-status-stack" role="img" aria-label="Task status distribution">{statusBreakdown.length ? statusBreakdown.map((item) => <span key={item.id} title={`${item.label}: ${item.count}`} style={{ width: `${item.percent}%`, background: item.color }}/>) : <i/>}</div>
+            {statusBreakdown.length ? <div className="tw-pd-command-status-legend">{statusBreakdown.map((item) => <span key={item.id}><i style={{ background: item.color }}/><b>{item.count}</b>{item.label}</span>)}</div> : <div className="tw-muted-small">Create project tasks to build the execution map.</div>}
+          </div>
+          <div className="tw-pd-command-health-strip">
+            <div><strong>{taskHealth.overdue}</strong><span>Overdue tasks</span></div>
+            <div><strong>{taskHealth.unassigned}</strong><span>Unassigned</span></div>
+            <div><strong>{delivery.blockedMilestones}</strong><span>Blocked milestones</span></div>
+            <button type="button" className="tw-text-button" onClick={() => onSelectTab("tasks")}>Open task manager ↗</button>
+          </div>
+        </section>
+
+        <section className="tw-panel tw-pd-command-signals">
+          <header className="tw-pd-command-section-head">
+            <div><span className="tw-pd-section-kicker">RISK & MOMENTUM</span><h3>Delivery intelligence</h3><p>Signals that deserve attention before they become blockers.</p></div>
+            <span className={`tw-pd-command-health is-${healthTone}`}>{delivery.signals[0]?.id === "all-clear" ? "ALL CLEAR" : `${delivery.signals.length} SIGNALS`}</span>
+          </header>
+          <div className="tw-pd-command-signal-list">
+            {delivery.signals.map((signal) => <article className={`tw-pd-command-signal is-${signal.tone}`} key={signal.id}>
+              <span className="tw-pd-command-signal-icon">{signal.tone === "danger" ? "!" : signal.tone === "warning" ? "↗" : "✓"}</span>
+              <div><strong>{signal.title}</strong><small>{signal.detail}</small></div>
+              {signal.id !== "all-clear" && <button type="button" className="tw-text-button" onClick={() => onSelectTab(signalDestination(signal.id))}>Review ↗</button>}
+            </article>)}
+          </div>
+        </section>
+
+        <section className="tw-panel tw-pd-command-roadmap">
+          <header className="tw-pd-command-section-head">
+            <div><span className="tw-pd-section-kicker">MILESTONE TRACKING</span><h3>Roadmap & checkpoints</h3><p>{overdueMilestones ? `${overdueMilestones} overdue checkpoint(s) need attention.` : "The next outcomes on the project timeline."}</p></div>
+            <button type="button" className="tw-text-button" onClick={() => onSelectTab("milestones")}>Open roadmap ↗</button>
+          </header>
+          {visibleMilestones.length ? <div className="tw-pd-command-roadmap-list">{visibleMilestones.map((item) => {
+            const timing = getMilestoneTiming(item, now);
+            const progress = getMilestoneProgress(item, tasks.filter((task) => (item.linkedTaskIds ?? []).includes(task.id)), statuses);
+            return <article className={`tw-pd-command-milestone is-${timing}`} key={item.id}>
+              <span className="tw-pd-command-milestone-node"/>
+              <div className="tw-pd-command-milestone-copy"><div><strong>{item.title}</strong><span>{item.dueAt ? formatDate(item.dueAt) : "No target date"}</span></div><small>{progress.label}</small><div className="tw-pd-command-milestone-track"><span style={{ width: `${progress.percent}%` }}/></div></div>
+              <span className="tw-pd-command-milestone-state">{timing === "overdue" ? "OVERDUE" : timing === "due-today" ? "TODAY" : timing === "due-soon" ? "DUE SOON" : timing === "unscheduled" ? "UNSCHEDULED" : titleCase(item.status)}</span>
+            </article>;
+          })}</div> : <div className="tw-pd-command-empty">No open milestones. Add a checkpoint to make the roadmap actionable.</div>}
+        </section>
+
+        <section className="tw-panel tw-pd-command-tasks">
+          <header className="tw-pd-command-section-head">
+            <div><span className="tw-pd-section-kicker">RECENT EXECUTION</span><h3>Latest work</h3><p>Recently updated tasks, ready to reopen in context.</p></div>
+            <button type="button" className="tw-text-button" onClick={() => onSelectTab("tasks")}>All tasks ↗</button>
+          </header>
+          {recentTasks.length ? <div className="tw-pd-command-task-list">{recentTasks.map((task) => <button type="button" key={task.id} onClick={() => onSelectTask(task.id)}>
+            <span className="tw-pd-command-task-mark">{task.issueKey ? task.issueKey : "TASK"}</span>
+            <span className="tw-pd-command-task-copy"><strong>{task.title}</strong><small>{statuses.find((item) => item.id === task.status)?.label ?? task.status}{task.dueAt ? ` · Due ${formatDate(task.dueAt)}` : ""}</small></span>
+            <span className={`tw-pd-command-task-status ${statuses.find((item) => item.id === task.status)?.isCompleted ? "is-complete" : ""}`}>{statuses.find((item) => item.id === task.status)?.label ?? task.status}</span>
+            <span className="tw-pd-command-task-arrow">↗</span>
+          </button>)}</div> : <div className="tw-pd-command-empty">No tasks yet. Create the first work item to start building momentum.</div>}
+        </section>
+      </main>
+
+      <aside className="tw-pd-command-side">
+        <section className="tw-panel tw-pd-command-actions">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">WORKSPACE SHORTCUTS</span><h3>Quick actions</h3><p>Turn the next decision into progress.</p></div></header>
+          <div className="tw-pd-command-action-grid">
+            <button type="button" onClick={() => onQuickAction("task")}><i>＋</i><span>New task</span></button>
+            <button type="button" onClick={() => onQuickAction("goal")}><i>◎</i><span>New goal</span></button>
+            <button type="button" onClick={() => onQuickAction("milestone")}><i>⚑</i><span>Milestone</span></button>
+            <button type="button" onClick={() => onQuickAction("crm")}><i>♧</i><span>CRM record</span></button>
+            <button type="button" onClick={() => onQuickAction("activity")}><i>◷</i><span>Log activity</span></button>
+            <button type="button" onClick={() => onQuickAction("note")}><i>▤</i><span>Project note</span></button>
+          </div>
+        </section>
+
+        <section className="tw-panel tw-pd-command-goals">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">OUTCOME OWNERSHIP</span><h3>Goals & outcomes</h3><p>Measurable progress against project objectives.</p></div><button type="button" className="tw-text-button" onClick={() => onSelectTab("goals")}>Manage ↗</button></header>
+          <div className="tw-pd-command-goal-summary"><strong>{completedGoals}<small> / {data.goals.length} completed</small></strong><span>{activeGoals.length} active goals</span></div>
+          {visibleGoals.length ? <div className="tw-pd-command-goal-list">{visibleGoals.map((goal) => {
+            const progress = getGoalOutcomeProgress(goal, tasks.filter((task) => (goal.linkedTaskIds ?? []).includes(task.id)), statuses);
+            return <div className="tw-pd-command-goal" key={goal.id}><div><strong>{goal.title}</strong><b>{progress.percent}%</b></div><div className="tw-pd-command-goal-track"><span style={{ width: `${progress.percent}%` }}/></div><small>{progress.label}</small></div>;
+          })}</div> : <div className="tw-pd-command-empty">No active objectives. Add a goal to define the project's outcomes.</div>}
+        </section>
+
+        <section className="tw-panel tw-pd-command-team">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">PEOPLE & CAPACITY</span><h3>Team pulse</h3><p>Weekly workload against declared capacity.</p></div><button type="button" className="tw-text-button" onClick={() => onSelectTab("team")}>Manage ↗</button></header>
+          {workloadRows.length ? <div className="tw-pd-command-capacity-list">{workloadRows.map(({ member, workload }) => <div className="tw-pd-command-capacity" key={member.id}>
+            <span className="tw-team-avatar" style={{ background: member.color }}>{initials(member.name)}</span>
+            <div><div><strong>{member.name}</strong><b className={(workload.capacityPercent ?? 0) > 100 ? "is-over" : ""}>{workload.capacityPercent === null ? "No limit" : `${workload.capacityPercent}%`}</b></div>
+              <div className="tw-pd-command-capacity-track"><span style={{ width: `${Math.min(100, Math.max(0, workload.capacityPercent ?? 0))}%`, background: (workload.capacityPercent ?? 0) > 100 ? "var(--tw-red, #e47782)" : undefined }}/></div>
+              <small>{workload.activeCount} active · {formatMinutes(workload.weeklyEstimatedMinutes)} scheduled{member.weeklyCapacityHours ? ` / ${member.weeklyCapacityHours}h` : ""}</small></div>
+          </div>)}</div> : <div className="tw-pd-command-empty">Add project members and weekly capacity to understand delivery load.</div>}
+        </section>
+
+        <section className="tw-panel tw-pd-command-followups">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">RELATIONSHIP PIPELINE</span><h3>CRM follow-ups</h3><p>{crmPipeline.overdueFollowUps} overdue · {crmPipeline.dueToday} due today</p></div><button type="button" className="tw-text-button" onClick={() => onSelectTab("crm")}>Open CRM ↗</button></header>
+          {followUps.length ? followUps.map((record) => <div className="tw-pd-command-followup" key={record.id}>
+            <span className={`is-${getCrmFollowUpState(record, now)}`}/>
+            <div><strong>{record.name}</strong><small>{titleCase(record.lifecycleStage ?? "lead")} · {formatDate(record.nextFollowUpAt as number)}</small></div>
+            <b>{titleCase(getCrmFollowUpState(record, now))}</b>
+          </div>) : <div className="tw-pd-command-empty">No scheduled follow-ups. Add a next step to keep relationships moving.</div>}
+          {latestActivities.length > 0 && <div className="tw-pd-command-activity-peek"><div className="tw-pd-command-subhead"><strong>Recent interactions</strong><button type="button" className="tw-text-button" onClick={() => onSelectTab("crm")}>View log ↗</button></div>{latestActivities.slice(0, 2).map((activity) => <div key={activity.id}><span>{titleCase(activity.type)}</span><strong>{activity.title}</strong><small>{formatDate(activity.occurredAt)}</small></div>)}</div>}
+        </section>
+
+        <section className="tw-panel tw-pd-command-notes">
+          <header className="tw-pd-command-section-head"><div><span className="tw-pd-section-kicker">PROJECT KNOWLEDGE</span><h3>Recent notes</h3><p>Decisions and context close to the work.</p></div><button type="button" className="tw-text-button" onClick={() => onSelectTab("notes")}>All notes ↗</button></header>
+          {recentNotes.length ? recentNotes.map((note) => <div className="tw-pd-command-note" key={note.id}><span>{note.pinned ? "★" : "▤"}</span><div><strong>{note.title}</strong><small>{note.category ?? "General"} · {formatDate(note.updatedAt)}</small></div></div>) : <div className="tw-pd-command-empty">No notes yet. Capture a decision or a useful reference.</div>}
+        </section>
+      </aside>
     </div>
+
+    <footer className="tw-pd-command-timeline">
+      <div><span className="tw-pd-section-kicker">PROJECT WINDOW</span><strong>Timeline & delivery window</strong><small>{project.startAt ? formatDate(project.startAt) : "Start date not set"} <i/> {project.dueAt ? formatDate(project.dueAt) : "Deadline not set"}</small></div>
+      <div className="tw-pd-command-timeline-meta"><span className={daysRemaining !== null && daysRemaining < 0 ? "is-overdue" : ""}>{timelineLabel}</span><b>{project.progressMode === "manual" ? "MANUAL PROGRESS" : "TASK-DRIVEN PROGRESS"}</b></div>
+      <button type="button" className="tw-text-button" onClick={() => onSelectTab("milestones")}>Review timeline ↗</button>
+    </footer>
   </div>;
 }
 
@@ -961,7 +1240,14 @@ function GoalCard({ goal, onToggle, onEdit, onDelete, owner, linkedTasks, status
   const progress = outcomeProgress.percent;
   const isAtRisk = goal.status !== "completed" && goal.dueAt !== null && goal.dueAt < startOfToday();
   const progressLabel = outcomeProgress.label;
-  return <div className={`tw-goal-card ${goal.status === "completed" ? "is-complete" : ""}`}><div className="tw-goal-card-top"><span className={`tw-project-status ${isAtRisk ? "is-risk" : ""}`}>{isAtRisk ? "At risk" : titleCase(goal.status)}</span><button className="tw-record-edit" onClick={onEdit}>Edit</button><button className="tw-remove-record" onClick={onDelete}>×</button></div><h3>{goal.title}</h3>{goal.description && <p>{goal.description}</p>}<div className="tw-goal-progress-line"><div className="tw-progress-track"><span style={{ width: `${progress}%` }}/></div><strong>{progressLabel}</strong></div><div className="tw-goal-extra"><span>{owner ? `Owner · ${owner.name}` : "No owner"}</span><span>{linkedTasks.length} linked tasks</span>{(goal.keyResults?.length ?? 0) > 0 && <span>{goal.keyResults?.length} key results</span>}{goal.dueAt && <span>Target {formatDate(goal.dueAt)}</span>}</div>{(goal.keyResults ?? []).slice(0, 4).map((keyResult) => { const percent = Math.min(100, Math.max(0, Math.round(keyResult.currentValue / keyResult.targetValue * 100))); return <div className="tw-goal-key-result" key={keyResult.id}><div><span>{keyResult.title}</span><small>{keyResult.currentValue}/{keyResult.targetValue}{keyResult.unit ? ` ${keyResult.unit}` : ""}</small></div><div className="tw-progress-track"><span style={{ width: `${percent}%` }}/></div></div>; })}{linkedTasks.slice(0, 3).map((task) => <button className="tw-goal-linked-task" key={task.id} onClick={() => onSelectTask(task.id)}>↗ {task.issueKey ? `${task.issueKey} · ` : ""}{task.title}</button>)}<button className="tw-secondary-button" onClick={onToggle}>{goal.status === "completed" ? "Reopen goal" : "Mark complete"}</button></div>;
+  return <div className={`tw-goal-card ${goal.status === "completed" ? "is-complete" : ""}`}><div className="tw-goal-card-top"><span className={`tw-project-status ${isAtRisk ? "is-risk" : ""}`}>{isAtRisk ? "At risk" : titleCase(goal.status)}</span><button className="tw-record-edit" onClick={onEdit}>Edit</button><button className="tw-remove-record" onClick={onDelete}>×</button></div><h3>{goal.title}</h3>{goal.description && <p>{goal.description}</p>}<div className="tw-goal-progress-visual" role="progressbar" aria-label={goal.title + " progress"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={progress + "% — " + progressLabel}>
+      <svg className="tw-goal-progress-arc" viewBox="0 0 160 100" aria-hidden="true" focusable="false">
+        <path className="tw-goal-progress-track" d="M 14 78 A 66 66 0 0 1 146 78" pathLength={100}/>
+        <path className="tw-goal-progress-fill" d="M 14 78 A 66 66 0 0 1 146 78" pathLength={100} style={{ strokeDasharray: progress + " 100" }}/>
+        <text className="tw-goal-progress-value" x="80" y="72" textAnchor="middle">{progress}%</text>
+      </svg>
+      <span className="tw-goal-progress-caption">{progressLabel}</span>
+    </div><div className="tw-goal-extra"><span>{owner ? `Owner · ${owner.name}` : "No owner"}</span><span>{linkedTasks.length} linked tasks</span>{(goal.keyResults?.length ?? 0) > 0 && <span>{goal.keyResults?.length} key results</span>}{goal.dueAt && <span>Target {formatDate(goal.dueAt)}</span>}</div>{(goal.keyResults ?? []).slice(0, 4).map((keyResult) => { const percent = Math.min(100, Math.max(0, Math.round(keyResult.currentValue / keyResult.targetValue * 100))); return <div className="tw-goal-key-result" key={keyResult.id}><div><span>{keyResult.title}</span><small>{keyResult.currentValue}/{keyResult.targetValue}{keyResult.unit ? ` ${keyResult.unit}` : ""}</small></div><div className="tw-progress-track"><span style={{ width: `${percent}%` }}/></div></div>; })}{linkedTasks.slice(0, 3).map((task) => <button className="tw-goal-linked-task" key={task.id} onClick={() => onSelectTask(task.id)}>↗ {task.issueKey ? `${task.issueKey} · ` : ""}{task.title}</button>)}<button className="tw-secondary-button" onClick={onToggle}>{goal.status === "completed" ? "Reopen goal" : "Mark complete"}</button></div>;
 }
 
 function CrmRecordRow({ record, linkedCompanyName, ownerName, onEdit, onDelete }: { record: ProjectCrmRecord; linkedCompanyName: string; ownerName: string; onEdit: () => void; onDelete: () => void }) {

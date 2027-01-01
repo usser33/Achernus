@@ -6,7 +6,11 @@ const FALLBACKS = {
   "time-summary": { title: "Time summary", span: 4, height: "compact", limit: 6 },
   "recent-updates": { title: "Recently updated", span: 8, height: "regular", limit: 6 },
   "priority-breakdown": { title: "Priority breakdown", span: 6, height: "regular", limit: 6 },
-  "completion-trend": { title: "Completion trend", span: 6, height: "regular", limit: 6 }
+  "completion-trend": { title: "Completion trend", span: 6, height: "regular", limit: 6 },
+  "heading-block": { title: "New section", span: 12, height: "compact", limit: 6, body: "Add a short introduction for this section." },
+  "text-block": { title: "Text block", span: 6, height: "regular", limit: 6, body: "Start writing here..." },
+  "callout-block": { title: "Key information", span: 6, height: "compact", limit: 6, body: "Add an important note, reminder or idea." },
+  "divider-block": { title: "Divider", span: 12, height: "compact", limit: 6 }
 };
 
 const ALLOWED_SPANS = new Set([4, 6, 8, 12]);
@@ -19,9 +23,11 @@ export function normalizeDashboardWidgetConfiguration(type, value = {}) {
   const title = typeof value.title === "string" && value.title.trim()
     ? value.title.trim().slice(0, 80)
     : fallback.title;
+  const body = typeof value.body === "string" ? value.body.slice(0, 12000) : (fallback.body ?? "");
   return {
     ...value,
     title,
+    ...(Object.prototype.hasOwnProperty.call(fallback, "body") ? { body } : {}),
     span: ALLOWED_SPANS.has(rawSpan) ? rawSpan : fallback.span,
     height: ALLOWED_HEIGHTS.has(value.height) ? value.height : fallback.height,
     limit: Number.isFinite(rawLimit) ? Math.max(1, Math.min(20, Math.round(rawLimit))) : fallback.limit
