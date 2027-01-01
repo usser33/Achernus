@@ -16,6 +16,8 @@ export type WorkspaceEvent =
   | { type: "habits.deleted"; habitId: string }
   | { type: "reviews.changed"; cardId: string }
   | { type: "reviews.deleted"; cardId: string }
+  | { type: "reviews.decks.changed"; deckId: string }
+  | { type: "reviews.decks.deleted"; deckId: string }
   | { type: "habits.entries.changed"; habitId: string; entryId: string }
   | { type: "workspace.restored" }
   | { type: "workspace.metadata.changed" };
