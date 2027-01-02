@@ -1,0 +1,23 @@
+ACHERNUS 2.0.1 RELEASE-PREPARATION PATCH (PowerShell 5.1)
+
+This is an overlay patch for your existing Achernus checkout, not a full repository ZIP.
+Your checkout must already be synchronized with origin/main and contain the source fixes that compiled successfully.
+
+1. Extract all ZIP contents into:
+   C:\Users\User3\OneDrive\Documents\GitHub\Achernus
+
+2. Run in PowerShell from that folder:
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+   .\apply-achernus-2.0.1-release-prep.ps1 .
+
+3. Build:
+   npm.cmd run build
+
+4. Validate:
+   npm.cmd test
+   npm.cmd run test:timezones
+
+The script validates all expected source markers before making backups or writing anything. It updates version metadata and aligns the project-owned metadata test with version 2.0.1 and the existing screenshots folder.
+
+It does NOT modify feature source code, create commits, create tags, or publish a GitHub Release.
+Do not create tag 2.0.1 until build, tests, and manual Obsidian validation are complete.

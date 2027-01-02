@@ -1,5 +1,7 @@
 # Achernus
 
+**Achernus 2.0 — The Integrated Workspace Environment**
+
 ![Achernus Dashboard](screenshots/000.png)
 
 [![Latest Release](https://img.shields.io/github/v/release/usser33/Achernus?display_name=tag&style=for-the-badge&logo=github)](https://github.com/usser33/Achernus/releases)
@@ -179,7 +181,7 @@ Graph exploration and analysis include:
 
 ### Longer-term directions
 
-Deeper Intelligence and agent workflows, together with the Orbital Workspace 3D concept, remain broader development directions. Their mention here does not imply that they are part of this 2.0.0 package.
+Deeper Intelligence and agent workflows, together with the Orbital Workspace 3D concept, remain broader development directions. Their mention here does not imply that they are part of the current 2.0 release line.
 
 ## Features
 
@@ -230,7 +232,7 @@ Project workspaces also support project colors and cover images, plus progress a
 - Calendar month, week, and day views for scheduled tasks.
 - Navigate date ranges and filter by project, status, and priority.
 - Drag tasks from the unscheduled list onto calendar dates to schedule them.
-- Create tasks directly on a selected date and ' existing tasks from calendar entries.
+- Create tasks directly on a selected date and schedule existing tasks from calendar entries.
 - A Gantt timeline with day, week, and month scales; date-aware task bars; task groups; and an unscheduled-task area. Drag tasks onto the timeline, move existing bars, or resize their start and due dates directly on the chart.
 
 ### 6. Global Goals and milestones
@@ -394,4 +396,4 @@ Third-party code and inspiration are documented in [THIRD_PARTY_NOTICES.md](./TH
 
 ## Development status
 
-Prepared source version: **2.0.0** (release candidate). The GitHub Release has not been published. Complete the final CI run, add the final screenshots under `docs/`, and test the production build in Obsidian before tagging the stable release. Back up your vault and Achernus workspace before installing a development build or upgrading.
+Prepared source version: **2.0.1** (release candidate). This patch release follows Achernus 2.0.0 and includes Obsidian compatibility and code-quality fixes. The GitHub Release has not been published. Complete the production build, automated tests, and manual Obsidian validation before tagging. The public screenshot gallery is maintained under `screenshots/`. Back up your vault and Achernus workspace before installing a development build or upgrading.

@@ -14,7 +14,7 @@ test("public manifest identifies Achernus and its author", () => {
   assert.equal(manifest.name, "Achernus");
   assert.equal(manifest.author, "usser33");
   assert.equal(manifest.id, "task-workspace");
-  assert.equal(manifest.version, "2.0.0");
+  assert.equal(manifest.version, "2.0.1");
 });
 
 test("public manifest contains all required Obsidian plugin fields", () => {
@@ -38,11 +38,11 @@ test("package metadata matches the Obsidian manifest", () => {
   assert.equal(packageJson.author, manifest.author);
 });
 
-test("public README identifies the 2.0.0 release candidate and its major integrations", () => {
+test("public README identifies the Achernus 2.0 environment and its major integrations", () => {
   assert.match(readme, /Achernus 2\.0 — The Integrated Workspace Environment/);
   assert.match(readme, /FSRS-6/);
   assert.match(readme, /Qubit Graph/);
-  assert.match(readme, /GitHub Release is not published yet/);
+  assert.match(readme, /GitHub Release has not been published/);
 });
 
 test("public README documents the Workspace Lock security boundary", () => {
@@ -50,17 +50,14 @@ test("public README documents the Workspace Lock security boundary", () => {
 });
 
 test("public README opens with the Achernus identity and documents the workspace modules", () => {
-  // Validate the README elements independently instead of requiring one exact
-  // whitespace/line-break layout. This avoids false failures across CRLF/LF,
-  // blank-line, and Markdown formatting changes while preserving the content checks.
   const normalizedReadme = readme.replace(/^\uFEFF/, "").trimStart();
   const introduction = normalizedReadme.split(/^##\s+/m, 1)[0];
   assert.match(normalizedReadme, /^# Achernus(?:\r?\n|$)/);
 
   const taglineMatch = introduction.match(/\*\*Next-generation\*\*/);
   assert.ok(taglineMatch, "README introduction must include the **Next-generation** tagline");
-  assert.match(readme, /Achernus 2\.0 screenshot gallery will be added manually/);
-  assert.doesNotMatch(readme, /!\[[^\]]*\]\(docs\/[^)]+\.(?:png|jpe?g|webp|gif)\)/i, "The source package should not contain stale screenshot references before the 2.0 gallery is added.");
+  assert.match(readme, /!\[[^\]]*\]\(screenshots\/[^)]+\.(?:png|jpe?g|webp|gif)\)/i);
+  assert.doesNotMatch(readme, /!\[[^\]]*\]\(docs\/[^)]+\.(?:png|jpe?g|webp|gif)\)/i, "Screenshot references should use the screenshots folder.");
 
   for (const feature of [
     "Inbox", "Task Manager", "Projects", "Boards", "Calendar & Scheduler", "Gantt",
