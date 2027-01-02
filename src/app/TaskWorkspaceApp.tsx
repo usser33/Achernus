@@ -690,7 +690,7 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             {activeModule === "notes" && <GeneralNotesView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "notes-dashboard" && <NotesDashboardView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "appearance" && <AppearanceView value={appearanceDraft} savedValue={savedAppearanceSettings} activeSkin={workspaceSkin} onSelectSkin={saveWorkspaceSkin} backgroundImageUrl={customBackgroundUrl} savedBackgroundImageUrl={savedCustomBackgroundUrl} onBackgroundPreviewChange={updateCustomBackgroundPreview} onUploadBackground={onUploadAppearanceBackground} onDeleteBackground={onDeleteAppearanceBackground} onChange={setAppearanceDraft} onSave={saveAppearance} />}
-            {activeModule === "boards" && <BoardManager boards={boards} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null)} statuses={statuses} priorities={priorities} tags={tags} taskTagLinks={taskTagLinks} search={search} boardService={boardService} taskService={taskService} initialBoardId={graphFocusBoardId} onInitialBoardHandled={() => setGraphFocusBoardId(null)} onSelectTask={selectTask} onCreateBoard={() => { setNewBoardName(""); setShowBoardComposer(true); }} onRefresh={refreshWorkspace} />}
+            {activeModule === "boards" && <BoardManager app={app} boards={boards} tasks={tasks} projects={projects.filter((project) => project.archivedAt === null)} statuses={statuses} priorities={priorities} tags={tags} taskTagLinks={taskTagLinks} search={search} boardService={boardService} taskService={taskService} initialBoardId={graphFocusBoardId} onInitialBoardHandled={() => setGraphFocusBoardId(null)} onSelectTask={selectTask} onCreateBoard={() => { setNewBoardName(""); setShowBoardComposer(true); }} onRefresh={refreshWorkspace} />}
             {!( ["overview", "sanctuary", "tasks", "pages", "inbox", "gantt", "entropy-garden", "projects", "goals", "habits", "review", "crm", "calendar", "boards", "time", "analytics", "studio", "activity", "health", "appearance", "security", "notes", "notes-dashboard", "object-graph"] as ModuleId[]).includes(activeModule) && <ModulePlaceholder module={currentItem.label} />}
           </section>
 
@@ -1102,7 +1102,8 @@ function ProjectManager({ projects, tasks, completedStatusIds, loading, onSelect
   </div>;
 }
 
-function BoardManager({ boards, tasks, projects, statuses, priorities, tags, taskTagLinks, search, boardService, taskService, initialBoardId, onInitialBoardHandled, onSelectTask, onCreateBoard, onRefresh }: {
+function BoardManager({ app, boards, tasks, projects, statuses, priorities, tags, taskTagLinks, search, boardService, taskService, initialBoardId, onInitialBoardHandled, onSelectTask, onCreateBoard, onRefresh }: {
+  app: App;
   boards: Board[]; tasks: Task[]; projects: Project[]; statuses: TaskStatusDefinition[]; priorities: PriorityDefinition[];
   tags: Tag[]; taskTagLinks: TaskTag[]; search: string; boardService: BoardService; taskService: TaskService;
   initialBoardId?: string | null; onInitialBoardHandled?: () => void;
