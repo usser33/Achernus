@@ -1251,7 +1251,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
               const historyEntry = webHistory.find((entry) => entry.url === url);
               const title = openTab?.title || historyEntry?.title || url;
               const faviconUrl = openTab?.faviconUrl || historyEntry?.faviconUrl || "";
-              return <button type="button" key={url} className={selectedWebTab?.url === url && !browserPanel ? "is-active" : ""} onClick={() => openWebAddress(url, { title, faviconUrl })} title={title} aria-label={"Open bookmarked tab " + title}><span>{faviconUrl ? <img className="tw-browser-bookmark-favicon" src={faviconUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }}/> : "↗"}</span></button>;
+              return <button type="button" key={url} className={selectedWebTab?.url === url && !browserPanel ? "is-active" : ""} onClick={() => openWebAddress(url, { title, faviconUrl })} title={title} aria-label={"Open bookmarked tab " + title}><span>{faviconUrl ? <img className="tw-browser-bookmark-favicon" src={faviconUrl} alt="" onError={(event) => { event.currentTarget.classList.add("is-favicon-hidden"); }}/> : "↗"}</span></button>;
             })}
           </div>
         </section>}
@@ -1284,7 +1284,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
           </div>)}
           {webTabs.map((tab) => <div key={tab.id} className={selectedWebTabId === tab.id && !browserPanel ? "tw-browser-tab is-active" : "tw-browser-tab"}>
             <button type="button" className="tw-browser-tab-open" aria-current={selectedWebTabId === tab.id && !browserPanel ? "page" : undefined} onClick={() => { setSelectedWebTabId(tab.id); setSelectedId(""); setBrowserPanel(null); setAddressDraft(tab.url); setWebFrameError(false); setWebFrameLoading(true); setShowWebDiagnostics(false); setWebFrameKey((current) => current + 1); }} title={tab.url}>
-              <span className="tw-browser-tab-icon" data-favicon-failed="false">{browserTabIcons["web:" + tab.id] || (tab.faviconUrl && <img className="tw-browser-web-favicon" src={tab.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>)}</span>
+              <span className="tw-browser-tab-icon" data-favicon-failed="false">{browserTabIcons["web:" + tab.id] || (tab.faviconUrl && <img className="tw-browser-web-favicon" src={tab.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.classList.add("is-favicon-hidden"); event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>)}</span>
               <span className="tw-browser-tab-copy"><strong>{tab.title}</strong></span>
             </button>
             <button type="button" className="tw-browser-tab-menu-trigger" onClick={(event) => openTabOptions("web", tab.id, event)} title={"Tab options for " + tab.title} aria-label={"Tab options for " + tab.title} aria-haspopup="menu" aria-expanded={tabMenuTarget?.kind === "web" && tabMenuTarget.id === tab.id}>⋯</button>
@@ -1361,7 +1361,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
           {selectedWebTab && !browserPanel && <section className="tw-browser-web-view" aria-label="External web page">
             <div className="tw-browser-web-meta">
               <span><i/> {selectedWebEmbed?.provider === "youtube" ? "YOUTUBE PLAYER" : selectedWebEmbed?.provider === "x" ? "X EMBED" : "SECURE WEB VIEW"}</span>
-              <span className="tw-browser-web-meta-favicon" data-favicon-failed="false">{selectedWebTab.faviconUrl && <img src={selectedWebTab.faviconUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
+              <span className="tw-browser-web-meta-favicon" data-favicon-failed="false">{selectedWebTab.faviconUrl && <img src={selectedWebTab.faviconUrl} alt="" onError={(event) => { event.currentTarget.classList.add("is-favicon-hidden"); event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
               <strong title={selectedWebTab.url}>{selectedWebTab.title}</strong>
               {!selectedWebEmbed && <span className="tw-browser-web-meta-site-label">WEB PAGE</span>}
               <button type="button" onClick={() => window.open(selectedWebTab.url, "_blank", "noopener,noreferrer")}>Open outside ↗</button>
@@ -1563,7 +1563,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
               ? <div className="tw-browser-history-list">
                   {webHistory.map((entry) => <div className="tw-browser-history-entry" key={entry.id}>
                     <button type="button" className="tw-browser-history-open" onClick={() => openWebAddress(entry.url, entry)} title={entry.url}>
-                      <span className="tw-browser-history-favicon" data-favicon-failed="false">{entry.faviconUrl && <img src={entry.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
+                      <span className="tw-browser-history-favicon" data-favicon-failed="false">{entry.faviconUrl && <img src={entry.faviconUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.classList.add("is-favicon-hidden"); event.currentTarget.parentElement?.setAttribute("data-favicon-failed", "true"); }}/>}</span>
                       <span className="tw-browser-history-copy"><strong>{entry.title}</strong><small>{entry.url}</small></span>
                       <time>{formatBrowserVisit(entry.visitedAt)}</time>
                     </button>
