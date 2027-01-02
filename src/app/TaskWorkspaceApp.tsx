@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { App } from "obsidian";
+import { confirmWithModal, promptWithModal } from "../platform/obsidian/NativeDialogs";
 import type {
   ActivityRecord,
   Board,
@@ -459,7 +460,8 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
 
   const deleteSelectedProject = async () => {
     if (!selectedProject) return;
-    if (!window.confirm(`Delete "${selectedProject.name}"? Its tasks will remain in the workspace but will be unassigned.`)) return;
+    const confirmed = await confirmWithModal(app, { title: "Delete project?", message: `Delete "${selectedProject.name}"? Its tasks will remain in the workspace but will be unassigned.`, confirmLabel: "Delete" });
+    if (!confirmed) return;
     try {
       await projectService.deleteProject(selectedProject.id);
       setSelectedProjectId(null);
@@ -671,20 +673,20 @@ export function TaskWorkspaceApp({ app, taskService, projectService, projectWork
             {(activeModule === "tasks" || activeModule === "inbox") && <TaskManagerView title={activeModule === "inbox" ? "Inbox" : "Tasks"} subtitle={activeModule === "inbox" ? "Capture tasks before organizing them." : "Manage and organize all your tasks in one place."} tasks={filteredTasks} projects={projects} tags={tags} taskTagLinks={taskTagLinks} completedStatusIds={completedStatusIds} statuses={statuses} priorities={priorities} projectWorkspaceService={projectWorkspaceService} taskService={taskService} loading={loading} onToggle={(task) => { void toggleTask(task); }} onSelect={selectTask} onCreate={() => openTaskComposer()} onRefresh={refreshWorkspace} />}
             {activeModule === "projects" && !selectedProject && <ProjectManager projects={filteredProjects} tasks={tasks} completedStatusIds={completedStatusIds} loading={loading} onSelect={selectProject} onCreate={() => setShowProjectComposer(true)} />}
             {activeModule === "projects" && selectedProject && <ProjectDashboard project={selectedProject} notesService={notesService} tasks={tasks} statuses={statuses} priorities={priorities} projectService={projectService} projectWorkspaceService={projectWorkspaceService} taskService={taskService} initialTab={projectInitialTab} initialCrmAction={projectInitialCrmAction ?? undefined} onInitialActionHandled={() => setProjectInitialCrmAction(null)} initialProjectGoalId={graphFocusProjectGoalId} initialMilestoneId={graphFocusMilestoneId} onInitialObjectHandled={() => { setGraphFocusProjectGoalId(null); setGraphFocusMilestoneId(null); }} onBack={() => { setSelectedProjectId(null); setSelectedTaskId(null); }} onRefresh={refreshWorkspace} onSelectTask={selectTask} onDelete={() => void deleteSelectedProject()} />}
-            {activeModule === "goals" && <GlobalGoalsView service={globalGoalsService} projectWorkspaceService={projectWorkspaceService} projects={projects} tasks={tasks} statuses={statuses} onSelectProject={(id, tab) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab(tab ?? "tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} onSelectTask={selectTask} initialGoalId={graphFocusGoalId} onInitialGoalHandled={() => setGraphFocusGoalId(null)} />}
-            {activeModule === "habits" && <HabitsView service={habitService} initialHabitId={graphFocusHabitId} onInitialHabitHandled={() => setGraphFocusHabitId(null)} />}
-            {activeModule === "review" && <ReviewView service={reviewService} ankiImportService={ankiImportService} notes={notes} projects={projects} onOpenNote={onOpenWritingFile} />}
+            {activeModule === "goals" && <GlobalGoalsView app={app} service={globalGoalsService} projectWorkspaceService={projectWorkspaceService} projects={projects} tasks={tasks} statuses={statuses} onSelectProject={(id, tab) => { setSelectedTaskId(null); setSelectedProjectId(id); setProjectInitialTab(tab ?? "tasks"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} onSelectTask={selectTask} initialGoalId={graphFocusGoalId} onInitialGoalHandled={() => setGraphFocusGoalId(null)} />}
+            {activeModule === "habits" && <HabitsView app={app} service={habitService} initialHabitId={graphFocusHabitId} onInitialHabitHandled={() => setGraphFocusHabitId(null)} />}
+            {activeModule === "review" && <ReviewView app={app} service={reviewService} ankiImportService={ankiImportService} notes={notes} projects={projects} onOpenNote={onOpenWritingFile} />}
             {activeModule === "calendar" && <CalendarView tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} onCreateTask={(date) => openTaskComposer(null, date)} onScheduleTask={scheduleTaskOnDate} onCreateTimedTask={async (title, startAt, dueAt) => { await taskService.createTask({ title, status: "todo", projectId: null, startAt, dueAt }); await refreshWorkspace(); }} onUpdateTimedTask={async (taskId, patch) => { await taskService.updateTask(taskId, patch); await refreshWorkspace(); }} />}
             {activeModule === "gantt" && <GanttView tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} onCreateTask={() => openTaskComposer()} onUpdateTask={async (id, patch) => { await taskService.updateTask(id, patch); await refreshWorkspace(); }} /> }
-            {activeModule === "time" && <TimeManagementView tasks={tasks} projects={projects} entries={timeEntries} statuses={statuses} priorities={priorities} timeTrackingService={timeTrackingService} search={search} onSelectTask={selectTask} workspaceSkin={workspaceSkin} />}
+            {activeModule === "time" && <TimeManagementView app={app} tasks={tasks} projects={projects} entries={timeEntries} statuses={statuses} priorities={priorities} timeTrackingService={timeTrackingService} search={search} onSelectTask={selectTask} workspaceSkin={workspaceSkin} />}
             {activeModule === "analytics" && <AnalyticsView tasks={tasks} projects={projects} entries={timeEntries} statuses={statuses} priorities={priorities} search={search} onSelectTask={selectTask} />}
-            {activeModule === "pages" && <WorkspaceStudio browserMode dashboardService={dashboardService} crmService={crmService} projectWorkspaceService={projectWorkspaceService} tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={selectTask} onNavigateToOverview={() => { setSelectedTaskId(null); setSelectedProjectId(null); setActiveModule("overview"); setSearch(""); }} onNavigateToCrm={() => { setSelectedTaskId(null); setActiveModule("crm"); setSearch(""); }} />}
-            {activeModule === "studio" && <WorkspaceStudio dashboardService={dashboardService} crmService={crmService} projectWorkspaceService={projectWorkspaceService} tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={selectTask} onNavigateToCrm={() => { setSelectedTaskId(null); setActiveModule("crm"); setSearch(""); }} />}
+            {activeModule === "pages" && <WorkspaceStudio app={app} browserMode dashboardService={dashboardService} crmService={crmService} projectWorkspaceService={projectWorkspaceService} tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={selectTask} onNavigateToOverview={() => { setSelectedTaskId(null); setSelectedProjectId(null); setActiveModule("overview"); setSearch(""); }} onNavigateToCrm={() => { setSelectedTaskId(null); setActiveModule("crm"); setSearch(""); }} />}
+            {activeModule === "studio" && <WorkspaceStudio app={app} dashboardService={dashboardService} crmService={crmService} projectWorkspaceService={projectWorkspaceService} tasks={tasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} onSelectTask={selectTask} onNavigateToCrm={() => { setSelectedTaskId(null); setActiveModule("crm"); setSearch(""); }} />}
             {activeModule === "security" && <WorkspaceSecurityView lockService={workspaceLockService} />}
             {activeModule === "activity" && <ActivityHistoryView service={activityHistoryService} />}
             {activeModule === "health" && <DataHealthView service={dataHealthService} />}
             {activeModule === "object-graph" && <ObjectGraphView service={objectGraphService} vaultService={vaultGraphService} settings={objectGraphSettings} onChangeSettings={persistObjectGraphSettings} onOpenNode={openGraphNode} graphAnalyticsHistory={graphAnalyticsHistory} onSaveGraphAnalyticsHistory={onSaveGraphAnalyticsHistory} />}
-            {activeModule === "crm" && <CrmView service={crmService} projects={projects.filter((project) => project.archivedAt === null)} tasks={tasks} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} initialObject={graphFocusCrmObject} onInitialObjectHandled={() => setGraphFocusCrmObject(null)} />}
+            {activeModule === "crm" && <CrmView app={app} service={crmService} projects={projects.filter((project) => project.archivedAt === null)} tasks={tasks} onSelectProject={(id) => { selectProject(id); setActiveModule("projects"); }} onSelectTask={selectTask} initialObject={graphFocusCrmObject} onInitialObjectHandled={() => setGraphFocusCrmObject(null)} />}
             {activeModule === "notes" && <GeneralNotesView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "notes-dashboard" && <NotesDashboardView service={notesService} projects={projects} onOpenProject={(projectId) => { setSelectedTaskId(null); setSelectedProjectId(projectId); setProjectInitialTab("notes"); setProjectInitialCrmAction(null); setActiveModule("projects"); setSearch(""); }} />}
             {activeModule === "appearance" && <AppearanceView value={appearanceDraft} savedValue={savedAppearanceSettings} activeSkin={workspaceSkin} onSelectSkin={saveWorkspaceSkin} backgroundImageUrl={customBackgroundUrl} savedBackgroundImageUrl={savedCustomBackgroundUrl} onBackgroundPreviewChange={updateCustomBackgroundPreview} onUploadBackground={onUploadAppearanceBackground} onDeleteBackground={onDeleteAppearanceBackground} onChange={setAppearanceDraft} onSave={saveAppearance} />}
@@ -1100,83 +1102,6 @@ function ProjectManager({ projects, tasks, completedStatusIds, loading, onSelect
   </div>;
 }
 
-function ProjectEditor({ project, tasks, statuses, projectService, onClose, onSaved, onCreateTask, onSelectTask, onDelete }: {
-  project: Project; tasks: Task[]; statuses: TaskStatusDefinition[]; projectService: ProjectService;
-  onClose: () => void; onSaved: () => Promise<void>; onCreateTask: () => void; onSelectTask: (id: string) => void; onDelete: () => void;
-}) {
-  const [name, setName] = useState(project.name);
-  const [description, setDescription] = useState(project.description);
-  const [status, setStatus] = useState(project.status);
-  const [color, setColor] = useState(project.color ?? "#827aff");
-  const [startDate, setStartDate] = useState(toDateInput(project.startAt));
-  const [dueDate, setDueDate] = useState(toDateInput(project.dueAt));
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    setName(project.name); setDescription(project.description); setStatus(project.status);
-    setColor(project.color ?? "#827aff"); setStartDate(toDateInput(project.startAt));
-    setDueDate(toDateInput(project.dueAt)); setError(null); setSaved(false);
-  }, [project.id, project.updatedAt]);
-
-  const linkedTasks = tasks.filter((task) => task.projectId === project.id && task.archivedAt === null);
-  const completedIds = new Set(statuses.filter((item) => item.isCompleted).map((item) => item.id));
-  const completed = linkedTasks.filter((task) => completedIds.has(task.status)).length;
-  const progress = linkedTasks.length ? Math.round((completed / linkedTasks.length) * 100) : 0;
-
-  const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); setSaving(true); setError(null); setSaved(false);
-    try {
-      await projectService.updateProject(project.id, {
-        name, description, status, color,
-        startAt: dateInputToTimestamp(startDate), dueAt: dateInputToTimestamp(dueDate)
-      });
-      await onSaved(); setSaved(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save project.");
-    } finally { setSaving(false); }
-  };
-
-  const toggleArchive = async () => {
-    try {
-      await projectService.updateProject(project.id, { archivedAt: project.archivedAt === null ? Date.now() : null });
-      await onSaved();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not update project archive state."); }
-  };
-
-  return <aside className="tw-inspector tw-project-editor">
-    <div className="tw-inspector-head"><span>PROJECT INSPECTOR</span><button type="button" className="tw-icon-button" onClick={onClose} aria-label="Close project inspector">×</button></div>
-    <form onSubmit={(event) => { void save(event); }}>
-      <div className="tw-inspector-body">
-        <div className="tw-project-inspector-mark" style={{ background: project.color ?? "#827aff" }} />
-        <div className="tw-inspector-label">PROJECT DETAILS</div>
-        <label className="tw-field-label">Project name<input className="tw-field-input tw-title-input" value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required /></label>
-        <label className="tw-field-label">Description<textarea className="tw-field-input tw-textarea" value={description} onChange={(event) => setDescription(event.target.value)} rows={3} placeholder="Describe the outcome or scope..." /></label>
-        <div className="tw-editor-grid">
-          <label className="tw-field-label">Status<select className="tw-field-input" value={status} onChange={(event) => setStatus(event.target.value)}><option value="active">Active</option><option value="on-hold">On hold</option><option value="completed">Completed</option></select></label>
-          <label className="tw-field-label">Color<input className="tw-color-input" type="color" value={color} onChange={(event) => setColor(event.target.value)} /></label>
-        </div>
-        <div className="tw-editor-grid">
-          <label className="tw-field-label">Start date<input className="tw-field-input" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
-          <label className="tw-field-label">Due date<input className="tw-field-input" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
-        </div>
-        <div className="tw-project-progress-box">
-          <div className="tw-project-progress-heading"><span>Task completion</span><strong>{progress}%</strong></div>
-          <div className="tw-progress-track"><span style={{ width: `${progress}%`, background: color }} /></div>
-          <div className="tw-progress-caption"><span>{completed} completed</span><span>{linkedTasks.length - completed} remaining</span></div>
-        </div>
-        <div className="tw-project-tasks-heading"><strong>Project tasks</strong><button type="button" className="tw-text-button" onClick={onCreateTask} disabled={project.archivedAt !== null}>＋ Add task</button></div>
-        {linkedTasks.length ? <div className="tw-project-task-list">{linkedTasks.map((task) => <button type="button" className="tw-project-task-row" key={task.id} onClick={() => onSelectTask(task.id)}><span className={completedIds.has(task.status) ? "is-complete" : ""}>{task.issueKey && <small className="tw-task-issue-key">{task.issueKey}</small>}{task.title}</span><small>{statusLabel(task.status, statuses)}</small></button>)}</div> : <div className="tw-muted-small">No tasks assigned yet. Add a task to start tracking progress.</div>}
-        {error && <div className="tw-error" role="alert">{error}</div>}
-        {saved && <div className="tw-saved-message">Project changes saved.</div>}
-        <div className="tw-editor-actions"><button className="tw-primary-button tw-save-button" type="submit" disabled={saving || !name.trim()}>{saving ? "Saving…" : "Save project"}</button><button className="tw-small-button" type="button" onClick={() => void toggleArchive()}>{project.archivedAt === null ? "Archive project" : "Restore project"}</button><button className="tw-danger-button" type="button" onClick={onDelete}>Delete project & unassign tasks</button></div>
-        <div className="tw-editor-footnote">Created {formatDate(project.createdAt)} · Updated {formatDate(project.updatedAt)}</div>
-      </div>
-    </form>
-  </aside>;
-}
-
 function BoardManager({ boards, tasks, projects, statuses, priorities, tags, taskTagLinks, search, boardService, taskService, initialBoardId, onInitialBoardHandled, onSelectTask, onCreateBoard, onRefresh }: {
   boards: Board[]; tasks: Task[]; projects: Project[]; statuses: TaskStatusDefinition[]; priorities: PriorityDefinition[];
   tags: Tag[]; taskTagLinks: TaskTag[]; search: string; boardService: BoardService; taskService: TaskService;
@@ -1250,14 +1175,15 @@ function BoardManager({ boards, tasks, projects, statuses, priorities, tags, tas
 
   const removeColumn = async (columnId: string, label: string) => {
     if (!board) return;
-    if (!window.confirm(`Remove the "${label}" column from this board? Tasks will keep their status and remain in your workspace.`)) return;
+    const confirmed = await confirmWithModal(app, { title: "Remove board column?", message: `Remove the "${label}" column from this board? Tasks will keep their status and remain in your workspace.`, confirmLabel: "Remove" });
+    if (!confirmed) return;
     try { await boardService.removeColumn(board.id, columnId); }
     catch (cause) { setLocalError(cause instanceof Error ? cause.message : "Could not remove column."); }
   };
 
   const renameBoard = async () => {
     if (!board) return;
-    const name = window.prompt("Board name", board.name);
+    const name = await promptWithModal(app, { title: "Rename board", message: "Enter a new board name.", defaultValue: board.name, confirmLabel: "Save" });
     if (name === null || !name.trim()) return;
     try { await boardService.updateBoard(board.id, { name }); }
     catch (cause) { setLocalError(cause instanceof Error ? cause.message : "Could not rename board."); }
@@ -1265,7 +1191,8 @@ function BoardManager({ boards, tasks, projects, statuses, priorities, tags, tas
 
   const deleteBoard = async () => {
     if (!board) return;
-    if (!window.confirm(`Delete board "${board.name}"? Tasks and projects will not be deleted.`)) return;
+    const confirmed = await confirmWithModal(app, { title: "Delete board?", message: `Delete board "${board.name}"? Tasks and projects will not be deleted.`, confirmLabel: "Delete" });
+    if (!confirmed) return;
     try { await boardService.deleteBoard(board.id); setSelectedBoardId(boards.find((item) => item.id !== board.id)?.id ?? ""); }
     catch (cause) { setLocalError(cause instanceof Error ? cause.message : "Could not delete board."); }
   };
@@ -1397,8 +1324,3 @@ function dateInputToTimestamp(value: string): number | null {
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
-function startOfToday(): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return today.getTime();
-}

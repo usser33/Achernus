@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState, type FormEvent, type ReactNode, ty
 import type {
   Project, ProjectWorkspaceData, ProjectGoal, ProjectMilestone, ProjectCrmRecord,
   ProjectCrmActivity, ProjectFieldDefinition, ProjectMetric, ProjectTeamMember, ProjectGoalKeyResult,
-  Task, TaskPriority, TaskStatusDefinition, PriorityDefinition, ProjectTaskType, Tag, ProjectFieldType, ProjectMetricHistoryPoint, ProjectNote
+  Task, TaskStatusDefinition, PriorityDefinition, ProjectTaskType, Tag, ProjectFieldType, ProjectMetricHistoryPoint, ProjectNote
 } from "../core/models/entities";
 import { ProjectService } from "../domain/projects/ProjectService";
 import { ProjectWorkspaceService } from "../domain/projects/ProjectWorkspaceService";
@@ -305,7 +305,7 @@ export function ProjectDashboard(props: Props) {
         description: String(form.get("description") ?? ""),
         projectId: project.id,
         status: statuses.find((status) => status.isDefault)?.id ?? statuses[0]?.id ?? "todo",
-        priority: Number(form.get("priority") ?? 1) as TaskPriority,
+        priority: Number(form.get("priority") ?? 1),
         dueAt: inputDateToTimestamp(String(form.get("dueAt") ?? "")),
         startAt: inputDateToTimestamp(String(form.get("startAt") ?? "")),
         taskTypeId: String(form.get("taskTypeId") ?? "builtin-task") || null,
@@ -327,7 +327,7 @@ export function ProjectDashboard(props: Props) {
         description: String(form.get("description") ?? ""),
         taskTypeId: String(form.get("taskTypeId") ?? "") || null,
         assigneeIds: form.getAll("assigneeIds").map(String),
-        priority: Number(form.get("priority") ?? editingProjectTask.priority) as TaskPriority,
+        priority: Number(form.get("priority") ?? editingProjectTask.priority),
         startAt: dateInputPreservingTime(String(form.get("startAt") ?? ""), editingProjectTask.startAt),
         dueAt: dateInputPreservingTime(String(form.get("dueAt") ?? ""), editingProjectTask.dueAt)
       });
@@ -431,7 +431,7 @@ export function ProjectDashboard(props: Props) {
   const applyBulkTaskPriority = async () => {
     if (bulkPriority === "" || !selectedProjectTaskIds.length) return;
     try {
-      await Promise.all(selectedProjectTaskIds.map((id) => taskService.updateTask(id, { priority: Number(bulkPriority) as TaskPriority })));
+      await Promise.all(selectedProjectTaskIds.map((id) => taskService.updateTask(id, { priority: Number(bulkPriority) })));
       setSelectedProjectTaskIds([]); setBulkPriority(""); await onRefresh(); setNotice("Selected task priorities updated.");
     } catch (error) { setLoadError(error instanceof Error ? error.message : "Could not update selected priorities."); }
   };
@@ -766,7 +766,7 @@ export function ProjectDashboard(props: Props) {
     catch (error) { setLoadError(error instanceof Error ? error.message : "Could not update task status."); }
   };
   const updateProjectTaskPriority = async (taskId: string, priority: string) => {
-    try { await taskService.updateTask(taskId, { priority: Number(priority) as TaskPriority }); await onRefresh(); }
+    try { await taskService.updateTask(taskId, { priority: Number(priority) }); await onRefresh(); }
     catch (error) { setLoadError(error instanceof Error ? error.message : "Could not update task priority."); }
   };
   const updateProjectTaskDate = async (task: Task, field: "startAt" | "dueAt", value: string) => {
@@ -1042,7 +1042,7 @@ export function ProjectDashboard(props: Props) {
     {editingProjectTask && <ProjectModal title="Edit project task" eyebrow="TASK DETAILS" onClose={() => setEditingProjectTask(null)}><form onSubmit={(event) => void saveEditedProjectTask(event)}><FormLabel label="Task title"><input name="title" required defaultValue={editingProjectTask.title} autoFocus/></FormLabel><FormLabel label="Description"><textarea name="description" rows={3} defaultValue={editingProjectTask.description}/></FormLabel><div className="tw-modal-grid"><FormLabel label="Task type"><select name="taskTypeId" defaultValue={editingProjectTask.taskTypeId ?? "builtin-task"}>{taskTypeOptions.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</select></FormLabel><FormLabel label="Priority"><select name="priority" defaultValue={String(editingProjectTask.priority)}>{priorities.map((priority) => <option key={priority.level} value={priority.level}>{priority.label}</option>)}</select></FormLabel></div><div className="tw-modal-grid"><FormLabel label="Start date"><input name="startAt" type="date" defaultValue={toDateInput(editingProjectTask.startAt)}/></FormLabel><FormLabel label="Due date"><input name="dueAt" type="date" defaultValue={toDateInput(editingProjectTask.dueAt)}/></FormLabel></div><TeamAssigneePicker members={data.teamMembers} selectedIds={editingProjectTask.assigneeIds ?? []} name="assigneeIds"/><ModalActions onCancel={() => setEditingProjectTask(null)} submit="Save task"/></form></ProjectModal>}
     {showTaskTypeManager && <ProjectModal title="Task types" eyebrow="PROJECT CONFIGURATION" onClose={() => { setShowTaskTypeManager(false); setEditingTaskType(null); }}>
       <p className="tw-modal-description">Classify project work with labels such as Brief, Deliverable, Bug or Research. Built-in types are always available.</p>
-      <div className="tw-task-type-list">{taskTypeOptions.map((type) => <div className="tw-task-type-manager-row" key={type.id}><span className="tw-task-type-chip" style={{ color: type.color, borderColor: `${type.color}55`, background: `${type.color}16` }}>{type.name}</span>{type.id.startsWith("builtin-") ? <small>Built-in</small> : <><button type="button" className="tw-record-edit" onClick={() => setEditingTaskType(type as ProjectTaskType)}>Edit</button><button type="button" className="tw-remove-record" onClick={() => void deleteTaskType(type as ProjectTaskType)} title="Delete type">×</button></>}</div>)}</div>
+      <div className="tw-task-type-list">{taskTypeOptions.map((type) => <div className="tw-task-type-manager-row" key={type.id}><span className="tw-task-type-chip" style={{ color: type.color, borderColor: `${type.color}55`, background: `${type.color}16` }}>{type.name}</span>{type.id.startsWith("builtin-") ? <small>Built-in</small> : <><button type="button" className="tw-record-edit" onClick={() => setEditingTaskType(type)}>Edit</button><button type="button" className="tw-remove-record" onClick={() => void deleteTaskType(type)} title="Delete type">×</button></>}</div>)}</div>
       {editingTaskType ? <form onSubmit={(event) => void saveEditedTaskType(event)}><FormLabel label="Type name"><input name="name" required defaultValue={editingTaskType.name} autoFocus/></FormLabel><FormLabel label="Color"><input name="color" type="color" defaultValue={editingTaskType.color}/></FormLabel><ModalActions onCancel={() => setEditingTaskType(null)} submit="Save type"/></form> : <form onSubmit={(event) => void addTaskType(event)}><FormLabel label="New task type"><input name="name" required placeholder="e.g. Campaign" maxLength={40}/></FormLabel><FormLabel label="Color"><input name="color" type="color" defaultValue="#827aff"/></FormLabel><ModalActions onCancel={() => setShowTaskTypeManager(false)} submit="Add type"/></form>}
     </ProjectModal>}
     {showLinkTasks && <ProjectModal title="Link existing tasks" eyebrow="CONNECT WORK" onClose={() => setShowLinkTasks(false)}><p className="tw-modal-description">Choose tasks that are not currently assigned to another project. Their original records and history are preserved.</p><div className="tw-link-task-list">{tasks.filter((task) => task.projectId === null && task.archivedAt === null).map((task) => <button key={task.id} onClick={() => void linkTask(task)}><span><strong>{task.issueKey && <small className="tw-task-issue-key">{task.issueKey}</small>}{task.title}</strong><small>{task.description || "No description"}</small></span><b>Link ↗</b></button>)}{tasks.every((task) => task.projectId !== null || task.archivedAt !== null) && <div className="tw-muted-small">There are no unassigned tasks available to link.</div>}</div></ProjectModal>}

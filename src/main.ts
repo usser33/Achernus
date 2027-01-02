@@ -288,7 +288,7 @@ export default class TaskWorkspacePlugin extends Plugin {
     const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_TASK_WORKSPACE);
     const leaf = existing[0] ?? this.app.workspace.getLeaf("tab");
     await leaf.setViewState({ type: VIEW_TYPE_TASK_WORKSPACE, active: true });
-    this.app.workspace.revealLeaf(leaf);
+    await this.app.workspace.revealLeaf(leaf);
   }
 }
 

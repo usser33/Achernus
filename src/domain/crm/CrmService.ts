@@ -22,17 +22,17 @@ export class CrmService {
   }
   async load(): Promise<CrmWorkspaceData> {
     const [contacts, companies, deals, activities] = await Promise.all([this.persistence.listCrmContacts(), this.persistence.listCrmCompanies(), this.persistence.listCrmDeals(), this.persistence.listCrmActivities()]);
-    return normalizeCrmData({ contacts, companies, deals, activities }) as CrmWorkspaceData;
+    return normalizeCrmData({ contacts, companies, deals, activities });
   }
   async createContact(input: CrmContactInput): Promise<CrmContact> {
     const name = required(input.name, "A contact needs a name."); const now = Date.now();
-    const contact = normalizeCrmData({ contacts: [{ ...input, id: createId(), name, companyId: input.companyId ?? null, lifecycleStage: input.lifecycleStage ?? "lead", nextFollowUpAt: input.nextFollowUpAt ?? null, createdAt: now, updatedAt: now }] }).contacts[0] as CrmContact;
+    const contact = normalizeCrmData({ contacts: [{ ...input, id: createId(), name, companyId: input.companyId ?? null, lifecycleStage: input.lifecycleStage ?? "lead", nextFollowUpAt: input.nextFollowUpAt ?? null, createdAt: now, updatedAt: now }] }).contacts[0];
     await this.validateContact(contact); await this.persistence.saveCrmContact(contact);
     await this.activity.record("crm-contact", contact.id, "crm.contact-created", { name, companyId: contact.companyId }); this.events.emit({ type: "crm.changed", entityType: "contact", entityId: contact.id }); return contact;
   }
   async updateContact(id: string, input: Partial<CrmContactInput>): Promise<CrmContact> {
     const current = await this.persistence.getCrmContact(id); if (!current) throw new Error("This contact no longer exists.");
-    const next = normalizeCrmData({ contacts: [{ ...current, ...input, id, name: input.name ?? current.name, updatedAt: Date.now() }] }).contacts[0] as CrmContact;
+    const next = normalizeCrmData({ contacts: [{ ...current, ...input, id, name: input.name ?? current.name, updatedAt: Date.now() }] }).contacts[0];
     await this.validateContact(next); await this.persistence.saveCrmContact(next);
     await this.activity.record("crm-contact", id, "crm.contact-updated", { name: next.name }); this.events.emit({ type: "crm.changed", entityType: "contact", entityId: id }); return next;
   }
@@ -42,13 +42,13 @@ export class CrmService {
   }
   async createCompany(input: CrmCompanyInput): Promise<CrmCompany> {
     const name = required(input.name, "A company needs a name."); const now = Date.now();
-    const company = normalizeCrmData({ companies: [{ ...input, id: createId(), name, createdAt: now, updatedAt: now }] }).companies[0] as CrmCompany;
+    const company = normalizeCrmData({ companies: [{ ...input, id: createId(), name, createdAt: now, updatedAt: now }] }).companies[0];
     await this.assertUniqueCompanyName(name); await this.validateCompany(company); await this.persistence.saveCrmCompany(company);
     await this.activity.record("crm-company", company.id, "crm.company-created", { name }); this.events.emit({ type: "crm.changed", entityType: "company", entityId: company.id }); return company;
   }
   async updateCompany(id: string, input: Partial<CrmCompanyInput>): Promise<CrmCompany> {
     const current = await this.persistence.getCrmCompany(id); if (!current) throw new Error("This company no longer exists.");
-    const next = normalizeCrmData({ companies: [{ ...current, ...input, id, name: input.name ?? current.name, updatedAt: Date.now() }] }).companies[0] as CrmCompany;
+    const next = normalizeCrmData({ companies: [{ ...current, ...input, id, name: input.name ?? current.name, updatedAt: Date.now() }] }).companies[0];
     await this.assertUniqueCompanyName(next.name, id); await this.validateCompany(next); await this.persistence.saveCrmCompany(next);
     await this.activity.record("crm-company", id, "crm.company-updated", { name: next.name }); this.events.emit({ type: "crm.changed", entityType: "company", entityId: id }); return next;
   }
@@ -93,7 +93,7 @@ export class CrmService {
     this.events.emit({ type: "crm.deleted", entityType: "activity", entityId: id });
   }
   private normalizeDeal(input: Partial<CrmDeal> & { id: string; title: string; stage: CrmDealStage; createdAt: number; updatedAt: number }): CrmDeal {
-    return normalizeCrmData({ deals: [{ ...input, probability: input.probability ?? stageProbability(input.stage), currency: input.currency ?? "USD" }] }).deals[0] as CrmDeal;
+    return normalizeCrmData({ deals: [{ ...input, probability: input.probability ?? stageProbability(input.stage), currency: input.currency ?? "USD" }] }).deals[0];
   }
   private async validateContact(contact: CrmContact): Promise<void> {
     if (contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) throw new Error("Enter a valid email address.");

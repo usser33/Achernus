@@ -1,11 +1,15 @@
 import type { GlobalGoal, Task, TaskStatusDefinition } from '../../core/models/entities';
-export interface GoalDashboardItem {
-  id: string; key: string; source: 'global' | 'project'; title: string; description: string;
+interface GoalDashboardItemBase {
+  id: string; key: string; title: string; description: string;
   status: 'active' | 'completed' | 'on-hold'; priority: 'low' | 'normal' | 'high' | 'critical';
   category: string; owner: string; dueAt: number | null; createdAt: number; updatedAt: number;
   progress: { percent: number; source: string; completed: number; total: number; label: string };
-  projects: Array<{ id: string; name: string }>; linkedTaskIds: string[]; record: GlobalGoal | import('../../core/models/entities').ProjectGoal;
+  projects: Array<{ id: string; name: string }>; linkedTaskIds: string[];
 }
+export type GoalDashboardItem = GoalDashboardItemBase & (
+  | { source: 'global'; record: GlobalGoal }
+  | { source: 'project'; record: import('../../core/models/entities').ProjectGoal }
+);
 export interface GlobalGoalsDashboard {
   total: number; active: number; completed: number; onHold: number; overdue: number; dueSoon: number;
   averageProgress: number; completionRate: number;

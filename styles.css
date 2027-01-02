@@ -2602,6 +2602,9 @@ body.tw-pomodoro-fullscreen-active { overflow: hidden !important; }
 .tw-browser-tab-menu > button.is-danger { color: #dc8585; }
 .tw-browser-tab-menu-separator { height: 1px; margin: 4px 5px; background: var(--tw-border, rgba(255,255,255,.12)); }
 .tw-browser-bookmark-favicon { width: 16px; height: 16px; object-fit: contain; }
+.tw-browser-bookmark-favicon-wrap { width: 16px; height: 16px; display: grid; place-items: center; }
+.tw-browser-bookmark-favicon-wrap.is-favicon-failed::after { content: "↗"; color: var(--tw-text-dim); font-size: 10px; }
+.tw-browser-bookmark-favicon.is-favicon-hidden, .tw-browser-web-favicon.is-favicon-hidden, .tw-browser-web-meta-favicon img.is-favicon-hidden, .tw-browser-history-favicon img.is-favicon-hidden { display: none !important; }
 .tw-browser-new-tab { min-height: 31px; display: flex; align-items: center; gap: 8px; margin: 3px 2px 0; padding: 4px 8px; color: var(--tw-text-muted); background: transparent; border: 0; border-radius: 5px; text-align: left; font: inherit; font-size: 8px; cursor: pointer; }
 .tw-browser-new-tab > span { color: var(--tw-text-dim); font-size: 13px; }
 .tw-browser-new-tab:hover, .tw-browser-new-tab[aria-expanded="true"] { color: var(--tw-text); background: rgba(255,255,255,.045); }

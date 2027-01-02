@@ -7,7 +7,7 @@ import type {
 import { ProjectWorkspaceService } from "../domain/projects/ProjectWorkspaceService";
 import { TaskService } from "../domain/tasks/TaskService";
 import { TASK_VIEW_COLUMNS, DEFAULT_TASK_VIEW_CONFIG, normalizeTaskViewConfig, countTaskViewFilters } from "../domain/tasks/task-view-config.mjs";
-import type { TaskColumnId, TaskViewMode, TaskGroupBy, TaskSortBy, TaskQuickFilter, TaskViewConfig } from "../domain/tasks/task-view-config.mjs";
+import type { TaskColumnId, TaskGroupBy, TaskSortBy, TaskQuickFilter, TaskViewConfig } from "../domain/tasks/task-view-config.mjs";
 import { compareNullableDates } from "../domain/tasks/task-view-config.mjs";
 import { dateInputToTimestamp } from "../domain/tasks/task-date-input.mjs";
 
@@ -58,12 +58,20 @@ export function TaskManagerView(props: Props) {
   useEffect(() => {
     let active = true;
     const projectIds = Array.from(new Set(tasks.map((task) => task.projectId).filter((id): id is string => Boolean(id))));
-    Promise.all(projectIds.map(async (id) => {
-      try {
-        const data = await projectWorkspaceService.load(id);
-        return [id, { members: data.teamMembers, taskTypes: data.taskTypes }] as const;
-      } catch { return [id, { members: [], taskTypes: [] }] as const; }
-    })).then((entries) => { if (active) setWorkspaceByProject(Object.fromEntries(entries)); }).catch((cause) => {
+    const loadProjectSummaries = async () => {
+      const entries: Array<readonly [string, { members: ProjectTeamMember[]; taskTypes: ProjectTaskType[] }]> = await Promise.all(projectIds.map(async (id) => {
+        try {
+          const data = await projectWorkspaceService.load(id);
+          return [id, { members: data.teamMembers, taskTypes: data.taskTypes }] as const;
+        } catch {
+          return [id, { members: [], taskTypes: [] }] as const;
+        }
+      }));
+      const next: Record<string, { members: ProjectTeamMember[]; taskTypes: ProjectTaskType[] }> = {};
+      for (const [id, summary] of entries) next[id] = summary;
+      if (active) setWorkspaceByProject(next);
+    };
+    void loadProjectSummaries().catch((cause) => {
       if (active) setError(cause instanceof Error ? cause.message : "Could not load project workspace details.");
     });
     return () => { active = false; };

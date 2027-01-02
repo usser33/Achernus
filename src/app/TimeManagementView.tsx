@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { App } from "obsidian";
+import { confirmWithModal } from "../platform/obsidian/NativeDialogs";
 import { createPortal } from "react-dom";
 import type { PriorityDefinition, Project, Task, TaskStatusDefinition, TimeEntry } from "../core/models/entities";
 import type { TimeTrackingService } from "../domain/tasks/TimeTrackingService.mjs";
@@ -11,6 +13,7 @@ import {
 } from "../domain/time-tracking/time-dashboard.mjs";
 
 interface Props {
+  app: App;
   tasks: Task[];
   projects: Project[];
   entries: TimeEntry[];
@@ -31,7 +34,7 @@ const PERIODS: Array<{ id: TimeTrackingDashboardPeriod; label: string }> = [
 ];
 
 export function TimeManagementView({
-  tasks, projects, entries, statuses, priorities, timeTrackingService, search, onSelectTask, workspaceSkin
+  app, tasks, projects, entries, statuses, priorities, timeTrackingService, search, onSelectTask, workspaceSkin
 }: Props) {
   const [now, setNow] = useState(Date.now());
   const [period, setPeriod] = useState<TimeTrackingDashboardPeriod>("month");
@@ -235,7 +238,8 @@ export function TimeManagementView({
 
   const deleteEntry = async (entry: TimeEntry) => {
     if (entry.endedAt === null) return;
-    if (!window.confirm("Delete this time entry? The task's tracked total will be recalculated.")) return;
+    const confirmed = await confirmWithModal(app, { title: "Delete time entry?", message: "Delete this time entry? The tracked total for this task will be recalculated.", confirmLabel: "Delete" });
+    if (!confirmed) return;
     setLocalError(null);
     try { await timeTrackingService.deleteEntry(entry.id); }
     catch (error) { setLocalError(error instanceof Error ? error.message : "Could not delete the time entry."); }

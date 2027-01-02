@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { App } from "obsidian";
+import { confirmWithModal } from "../platform/obsidian/NativeDialogs";
 import type { Habit, HabitScheduleRevision, HabitTrackingConfig, HabitTrackingRevision } from "../core/models/entities";
 import type { HabitIsoWeekday, HabitScheduleRule, HabitScheduleProjection } from "../domain/habits/habit-scheduling.mjs";
 import { HabitService } from "../domain/habits/HabitService";
 import { HabitInsights } from "./HabitInsights";
 
 interface Props {
+  app: App;
   service: HabitService;
   initialHabitId?: string | null;
   onInitialHabitHandled?: () => void;
@@ -247,7 +250,7 @@ function buildOverviewStats(rows: HabitRow[]): OverviewStats {
   };
 }
 
-export function HabitsView({ service, initialHabitId, onInitialHabitHandled }: Props) {
+export function HabitsView({ app, service, initialHabitId, onInitialHabitHandled }: Props) {
   const [tab, setTab] = useState<HabitTab>("overview");
   const [rows, setRows] = useState<HabitRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -526,7 +529,8 @@ export function HabitsView({ service, initialHabitId, onInitialHabitHandled }: P
   };
 
   const deleteHabit = async (row: HabitRow) => {
-    if (!window.confirm(`Delete “${row.habit.name}” and its habit history? This cannot be undone.`)) return;
+    const confirmed = await confirmWithModal(app, { title: "Delete habit?", message: `Delete “${row.habit.name}” and its habit history? This cannot be undone.`, confirmLabel: "Delete" });
+    if (!confirmed) return;
     try {
       await service.delete(row.habit.id);
       setNotice("Habit and its history deleted.");
@@ -794,7 +798,7 @@ export function HabitsView({ service, initialHabitId, onInitialHabitHandled }: P
         saving={saving}
         onChange={setEditor}
         onClose={() => setEditorOpen(false)}
-        onSubmit={saveHabit}
+        onSubmit={(event) => { void saveHabit(event); }}
       />}
     </div>
   );

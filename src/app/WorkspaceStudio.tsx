@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { App } from "obsidian";
+import { promptWithModal } from "../platform/obsidian/NativeDialogs";
 import { requestUrl } from "obsidian";
 import type { CrmWorkspaceData, Dashboard, DashboardWidget, PriorityDefinition, Project, ProjectWorkspaceData, Task, TaskStatusDefinition, TimeEntry, WorkspaceEntityReference, WorkspaceLayoutMode, WorkspacePageKind } from "../core/models/entities";
 import { DashboardService, WIDGET_CATALOG, type DashboardWidgetType } from "../domain/dashboards/DashboardService";
@@ -20,7 +22,7 @@ import {
   type AchernusWebHistoryRecord,
   type AchernusWebTabRecord
 } from "../domain/dashboards/achernus-web-session.mjs";
-import { getAchernusPageSlug, getAchernusWorkspaceAddressForPage, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
+import { getAchernusWorkspaceAddressForPage, resolveAchernusPageAddress } from "../domain/dashboards/achernus-pages.mjs";
 import { getCompanyWorkspaceRecords, isWorkspaceWidgetAvailableForPage } from "../domain/dashboards/workspace-page-templates.mjs";
 import type { CrmService } from "../domain/crm/CrmService";
 import type { ProjectWorkspaceService } from "../domain/projects/ProjectWorkspaceService";
@@ -147,6 +149,7 @@ const BROWSER_PLUGIN_CONCEPTS = [
 ] as const;
 
 interface Props {
+  app: App;
   dashboardService: DashboardService;
   crmService: CrmService;
   projectWorkspaceService: ProjectWorkspaceService;
@@ -161,7 +164,7 @@ interface Props {
   browserMode?: boolean;
 }
 
-export function WorkspaceStudio({ dashboardService, crmService, projectWorkspaceService, tasks, projects, statuses, priorities, timeEntries, onSelectTask, onNavigateToOverview, onNavigateToCrm, browserMode = false }: Props) {
+export function WorkspaceStudio({ app, dashboardService, crmService, projectWorkspaceService, tasks, projects, statuses, priorities, timeEntries, onSelectTask, onNavigateToOverview, onNavigateToCrm, browserMode = false }: Props) {
   const [dashboards, setDashboards] = useState<Dashboard[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [widgets, setWidgets] = useState<DashboardWidget[]>([]);
@@ -649,7 +652,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
     }
   };
 
-  const changeBrowserTabLabel = (target: BrowserTabMenuTarget) => {
+  const changeBrowserTabLabel = async (target: BrowserTabMenuTarget) => {
     setTabMenuTarget(null);
     if (target.kind === "page") {
       const page = dashboards.find((item) => item.id === target.id);
@@ -665,16 +668,16 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
     }
     const tab = webTabs.find((item) => item.id === target.id);
     if (!tab) return;
-    const nextLabel = window.prompt("Change tab label", tab.title);
+    const nextLabel = await promptWithModal(app, { title: "Change tab label", message: "Enter a new label for this browser tab.", defaultValue: tab.title, confirmLabel: "Save" });
     if (nextLabel === null) return;
     const normalized = nextLabel.trim().slice(0, 120);
     if (normalized) setWebTabs((current) => current.map((item) => item.id === tab.id ? { ...item, title: normalized } : item));
   };
 
-  const changeBrowserTabIcon = (target: BrowserTabMenuTarget) => {
+  const changeBrowserTabIcon = async (target: BrowserTabMenuTarget) => {
     setTabMenuTarget(null);
     const key = target.kind + ":" + target.id;
-    const nextIcon = window.prompt("Enter a short tab icon or emoji. Leave blank to reset.", browserTabIcons[key] ?? "");
+    const nextIcon = await promptWithModal(app, { title: "Change tab icon", message: "Enter a short tab icon or emoji. Leave blank to reset.", defaultValue: browserTabIcons[key] ?? "", confirmLabel: "Apply" });
     if (nextIcon === null) return;
     const normalized = nextIcon.trim().slice(0, 4);
     setBrowserTabIcons((current) => {
@@ -1233,7 +1236,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
         <div className="tw-browser-window-controls" role="group" aria-label="Browser window controls">
           <button type="button" className="tw-browser-window-control is-minimize" onClick={() => void exitBrowserFullscreen()} disabled={!isFullscreen} title="Exit fullscreen" aria-label="Exit fullscreen">−</button>
           <button type="button" className="tw-browser-window-control is-maximize" onClick={() => void enterBrowserFullscreen()} disabled={isFullscreen} title={isFullscreen ? "Already fullscreen" : "Enter fullscreen"} aria-label={isFullscreen ? "Fullscreen active" : "Enter fullscreen"}>□</button>
-          <button type="button" className="tw-browser-window-control is-close" onClick={returnToOverview} title="Go to Overview" aria-label="Go to Overview">×</button>
+          <button type="button" className="tw-browser-window-control is-close" onClick={() => { void returnToOverview(); }} title="Go to Overview" aria-label="Go to Overview">×</button>
         </div>
       </header>
       <aside className="tw-browser-rail">
@@ -1251,7 +1254,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
               const historyEntry = webHistory.find((entry) => entry.url === url);
               const title = openTab?.title || historyEntry?.title || url;
               const faviconUrl = openTab?.faviconUrl || historyEntry?.faviconUrl || "";
-              return <button type="button" key={url} className={selectedWebTab?.url === url && !browserPanel ? "is-active" : ""} onClick={() => openWebAddress(url, { title, faviconUrl })} title={title} aria-label={"Open bookmarked tab " + title}><span>{faviconUrl ? <img className="tw-browser-bookmark-favicon" src={faviconUrl} alt="" onError={(event) => { event.currentTarget.classList.add("is-favicon-hidden"); }}/> : "↗"}</span></button>;
+              return <button type="button" key={url} className={selectedWebTab?.url === url && !browserPanel ? "is-active" : ""} onClick={() => openWebAddress(url, { title, faviconUrl })} title={title} aria-label={"Open bookmarked tab " + title}><span className="tw-browser-bookmark-favicon-wrap">{faviconUrl ? <img className="tw-browser-bookmark-favicon" src={faviconUrl} alt="" onError={(event) => { event.currentTarget.classList.add("is-favicon-hidden"); event.currentTarget.parentElement?.classList.add("is-favicon-failed"); }}/> : "↗"}</span></button>;
             })}
           </div>
         </section>}
@@ -1296,8 +1299,8 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
               <button type="button" role="menuitem" onClick={() => { setTabMenuTarget(null); setShowSavedPages(true); setShowCreate(false); }}>New Tab Below</button>
               <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) void reloadBrowserTab(tabMenuTarget); }}>Reload Tab</button>
               <div className="tw-browser-tab-menu-separator"/>
-              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) changeBrowserTabLabel(tabMenuTarget); }}>Change Label…</button>
-              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) changeBrowserTabIcon(tabMenuTarget); }}>Change Icon…</button>
+              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) void changeBrowserTabLabel(tabMenuTarget); }}>Change Label…</button>
+              <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) void changeBrowserTabIcon(tabMenuTarget); }}>Change Icon…</button>
               {tabMenuPage && <button type="button" role="menuitem" onClick={() => { togglePin(tabMenuPage.id); setTabMenuTarget(null); }}>{tabMenuIsPinned ? "Unpin Tab" : "Pin Tab"}</button>}
               {tabMenuWeb && <button type="button" role="menuitem" onClick={() => toggleWebBookmark(tabMenuWeb)}>{tabMenuIsBookmarked ? "Remove Bookmark" : "Bookmark Tab…"}</button>}
               <button type="button" role="menuitem" onClick={() => { if (tabMenuTarget) void duplicateBrowserTab(tabMenuTarget); }}>Duplicate Tab</button>
@@ -1596,7 +1599,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
             {widgets.length === 0 ? <div className="tw-studio-empty tw-browser-empty"><div className="tw-studio-empty-mark">▦</div><h2>This page is empty</h2><p>Add native widgets, text blocks and callouts to shape this space around your workflow.</p><button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse page blocks</button></div> : <div className={`tw-studio-grid tw-browser-block-grid layout-${selectedDashboard.layoutMode ?? "freeform"} ${editingLayout ? "is-editing" : ""}`}>
               {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <div className={`tw-studio-widget-shell span-${normalizeDashboardWidgetConfiguration(widget.type, widget.configuration).span} ${editingLayout ? "is-editing" : ""}`} key={widget.id}>
                 <StudioWidgetCard widget={widget} editing={editingLayout} layoutMode={selectedDashboard.layoutMode ?? "freeform"} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
-                  <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)} onMoveWidgetIntoColumn={moveWidgetIntoColumn}/>
+                  <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)} onMoveWidgetIntoColumn={(sourceWidgetId, targetWidgetId, columnId) => { void moveWidgetIntoColumn(sourceWidgetId, targetWidgetId, columnId); }}/>
                 </StudioWidgetCard>
                 {editingLayout && <InsertBlockControl catalog={availableWidgetCatalog} open={insertAfterWidgetId === widget.id} onToggle={() => setInsertAfterWidgetId((current) => current === widget.id ? null : widget.id)} onSelect={(type) => void addWidget(type, widget.id)} />}
               </div>)}
@@ -1647,7 +1650,7 @@ export function WorkspaceStudio({ dashboardService, crmService, projectWorkspace
       {loading ? <div className="tw-empty-inline">Loading dashboards…</div> : !selectedDashboard ? <div className="tw-studio-empty"><h2>No dashboard available</h2><p>Create a dashboard to start building your workspace.</p><button className="tw-primary-button" onClick={() => setShowCreate(true)}>Create dashboard</button></div> : widgets.length === 0 ? <div className="tw-studio-empty"><div className="tw-studio-empty-mark">▦</div><h2>Your dashboard is empty</h2><p>Add widgets to turn this space into your personal operations center.</p><button className="tw-primary-button" onClick={() => { setShowCatalog(true); setEditingLayout(true); }}>＋ Browse widgets</button></div> : <div className={`tw-studio-grid layout-${selectedDashboard.layoutMode ?? "freeform"} ${editingLayout ? "is-editing" : ""}`}>
         {widgets.slice().sort((a, b) => a.order - b.order).map((widget) => <div className={`tw-studio-widget-shell span-${normalizeDashboardWidgetConfiguration(widget.type, widget.configuration).span} ${editingLayout ? "is-editing" : ""}`} key={widget.id}>
           <StudioWidgetCard widget={widget} editing={editingLayout} layoutMode={selectedDashboard.layoutMode ?? "freeform"} onUpdate={(patch) => void updateWidget(widget, patch)} onRemove={() => void run(() => dashboardService.removeWidget(widget.id), selectedId)} onMove={(direction) => void moveWidget(widget.id, direction)} onDragStart={(event) => { const target = event.target as HTMLElement; if (target.closest("button,input,select,textarea,a")) { event.preventDefault(); return; } draggedWidgetId.current = widget.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", widget.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); void dropWidget(widget.id); }} onDragEnd={() => { draggedWidgetId.current = null; }}>
-            <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)} onMoveWidgetIntoColumn={moveWidgetIntoColumn}/>
+            <WidgetContent widget={widget} tasks={tasks} activeTasks={activeTasks} projects={projects} statuses={statuses} priorities={priorities} timeEntries={timeEntries} crmData={crmWorkspaceData} projectWorkspaceData={teamWorkspaceData} pageEntityRef={selectedDashboard?.entityRef} onSelectTask={onSelectTask} editing={editingLayout} onUpdate={(patch) => void updateWidget(widget, patch)} onMoveWidgetIntoColumn={(sourceWidgetId, targetWidgetId, columnId) => { void moveWidgetIntoColumn(sourceWidgetId, targetWidgetId, columnId); }}/>
           </StudioWidgetCard>
           {editingLayout && <InsertBlockControl catalog={availableWidgetCatalog} open={insertAfterWidgetId === widget.id} onToggle={() => setInsertAfterWidgetId((current) => current === widget.id ? null : widget.id)} onSelect={(type) => void addWidget(type, widget.id)} />}
         </div>)}

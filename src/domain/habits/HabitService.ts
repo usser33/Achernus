@@ -101,7 +101,7 @@ export class HabitService {
     };
     await this.validateLinks(next);
     await this.persistence.saveHabit(next);
-    await this.events.emit({ type: "habits.changed", habitId: id });
+    this.events.emit({ type: "habits.changed", habitId: id });
     return next;
   }
   async setStatus(id: string, status: "active" | "paused" | "archived", effectiveFrom: string): Promise<Habit> {

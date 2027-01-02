@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import type { App } from 'obsidian';
+import { confirmWithModal } from '../platform/obsidian/NativeDialogs';
 import type { GlobalGoal, Project, ProjectGoal, Task, TaskStatusDefinition } from '../core/models/entities';
 import { GlobalGoalsService, type GlobalGoalInput } from '../domain/goals/GlobalGoalsService';
 import { getGlobalGoalProgress, buildGlobalGoalsDashboard, filterAndSortGlobalGoals, type GoalDashboardItem } from '../domain/goals/global-goals.mjs';
@@ -6,6 +8,7 @@ import { getGoalOutcomeProgress } from '../domain/projects/project-operations.mj
 import { ProjectWorkspaceService } from '../domain/projects/ProjectWorkspaceService';
 
 interface Props {
+  app: App;
   service: GlobalGoalsService;
   projectWorkspaceService: ProjectWorkspaceService;
   projects: Project[];
@@ -18,24 +21,7 @@ interface Props {
 }
 
 type SourceKind = 'global' | 'project';
-type GoalRow = {
-  id: string;
-  key: string;
-  source: SourceKind;
-  title: string;
-  description: string;
-  status: 'active' | 'completed' | 'on-hold';
-  priority: 'low' | 'normal' | 'high' | 'critical';
-  category: string;
-  owner: string;
-  dueAt: number | null;
-  createdAt: number;
-  updatedAt: number;
-  progress: { percent: number; source: string; completed: number; total: number; label: string };
-  projects: Array<{ id: string; name: string }>;
-  linkedTaskIds: string[];
-  record: GlobalGoal | ProjectGoal;
-};
+type GoalRow = GoalDashboardItem;
 type ProjectGoalRow = { goal: ProjectGoal; project: Project };
 type EditorValue = {
   title: string; description: string; category: string; priority: GlobalGoal['priority']; status: GlobalGoal['status'];
@@ -48,7 +34,7 @@ const EMPTY_EDITOR: EditorValue = {
   currentValue: '', targetValue: '', unit: '', owner: '', linkedProjectIds: [], linkedProjectGoalIds: [], linkedTaskIds: []
 };
 
-export function GlobalGoalsView({ service, projectWorkspaceService, projects, tasks, statuses, onSelectProject, onSelectTask, initialGoalId, onInitialGoalHandled }: Props) {
+export function GlobalGoalsView({ app, service, projectWorkspaceService, projects, tasks, statuses, onSelectProject, onSelectTask, initialGoalId, onInitialGoalHandled }: Props) {
   const [globalGoals, setGlobalGoals] = useState<GlobalGoal[]>([]);
   const [projectGoalRows, setProjectGoalRows] = useState<ProjectGoalRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -212,7 +198,8 @@ export function GlobalGoalsView({ service, projectWorkspaceService, projects, ta
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update goal.'); }
   };
   const deleteGlobalGoal = async (goal: GlobalGoal) => {
-    if (!window.confirm(`Delete the global goal “${goal.title}”? This will not delete any linked project goals or tasks.`)) return;
+    const confirmed = await confirmWithModal(app, { title: 'Delete global goal?', message: `Delete the global goal “${goal.title}”? This will not delete any linked project goals or tasks.`, confirmLabel: 'Delete' });
+    if (!confirmed) return;
     try { await service.delete(goal.id); setNotice('Global goal deleted.'); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not delete goal.'); }
   };
@@ -275,17 +262,17 @@ export function GlobalGoalsView({ service, projectWorkspaceService, projects, ta
 
             <section className="tw-panel tw-goals-deadline-panel">
               <div className="tw-goals-panel-heading"><div><span className="tw-eyebrow">DELIVERY RADAR</span><h2>Upcoming deadlines</h2><p>Near-term objectives requiring attention.</p></div><span className="tw-goals-panel-icon">◷</span></div>
-              {metrics.upcoming.length ? <div className="tw-goals-deadline-list">{metrics.upcoming.map((goal: GoalRow) => <GoalCompactRow key={goal.key} goal={goal as GoalRow} onOpen={() => goal.source === 'project' ? openProjectGoal(goal as GoalRow) : openEdit(goal.record as GlobalGoal)} />)}</div> : <GoalEmpty title="No upcoming deadlines" detail="Goals with target dates will be shown here."/>}
+              {metrics.upcoming.length ? <div className="tw-goals-deadline-list">{metrics.upcoming.map((goal) => <GoalCompactRow key={goal.key} goal={goal} onOpen={() => goal.source === 'project' ? openProjectGoal(goal) : openEdit(goal.record)} />)}</div> : <GoalEmpty title="No upcoming deadlines" detail="Goals with target dates will be shown here."/>}
             </section>
 
             <section className="tw-panel tw-goals-risk-panel">
               <div className="tw-goals-panel-heading"><div><span className="tw-eyebrow">ATTENTION REQUIRED</span><h2>At-risk goals</h2><p>Active goals whose target date has passed.</p></div><span className="tw-goals-risk-count">{metrics.overdue}</span></div>
-              {metrics.atRisk.length ? <div className="tw-goals-risk-list">{metrics.atRisk.map((goal: GoalRow) => <GoalCompactRow key={goal.key} goal={goal} risk onOpen={() => goal.source === 'project' ? openProjectGoal(goal) : openEdit(goal.record as GlobalGoal)} />)}</div> : <div className="tw-goals-clear-state"><span>✓</span><strong>All clear</strong><small>No active goals are past their deadline.</small></div>}
+              {metrics.atRisk.length ? <div className="tw-goals-risk-list">{metrics.atRisk.map((goal) => <GoalCompactRow key={goal.key} goal={goal} risk onOpen={() => goal.source === 'project' ? openProjectGoal(goal) : openEdit(goal.record)} />)}</div> : <div className="tw-goals-clear-state"><span>✓</span><strong>All clear</strong><small>No active goals are past their deadline.</small></div>}
             </section>
 
             <section className="tw-panel tw-goals-recent-panel">
               <div className="tw-goals-panel-heading"><div><span className="tw-eyebrow">WORKSPACE MOMENTUM</span><h2>Recently updated</h2><p>Latest changes across global and project goals.</p></div><button className="tw-text-button" onClick={() => { setTab('all'); setSourceFilter('all'); }}>View all</button></div>
-              {metrics.recent.length ? <div className="tw-goals-recent-list">{metrics.recent.map((goal: GoalRow) => <GoalCompactRow key={goal.key} goal={goal as GoalRow} onOpen={() => goal.source === 'project' ? openProjectGoal(goal as GoalRow) : openEdit(goal.record as GlobalGoal)} />)}</div> : <GoalEmpty title="No goals to show" detail="Create a global goal or add goals from a project."/>}
+              {metrics.recent.length ? <div className="tw-goals-recent-list">{metrics.recent.map((goal) => <GoalCompactRow key={goal.key} goal={goal} onOpen={() => goal.source === 'project' ? openProjectGoal(goal) : openEdit(goal.record)} />)}</div> : <GoalEmpty title="No goals to show" detail="Create a global goal or add goals from a project."/>}
             </section>
           </div>
         </>
@@ -300,7 +287,7 @@ export function GlobalGoalsView({ service, projectWorkspaceService, projects, ta
             <div className="tw-goals-view-switch"><button className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')} aria-label="Grid view">▦</button><button className={view === 'list' ? 'is-active' : ''} onClick={() => setView('list')} aria-label="List view">☷</button></div>
           </div>
           <div className="tw-goals-results-line"><span>{filtered.length} goals</span><span>{sourceFilter === 'all' ? 'Global + project goals' : sourceFilter === 'global' ? 'Workspace goals' : 'Project goals'}</span></div>
-          {loading ? <GoalEmpty title="Loading goals" detail="Collecting workspace and project outcomes..."/> : filtered.length ? <div className={view === 'grid' ? 'tw-goals-card-grid' : 'tw-goals-card-list'}>{filtered.map((goal) => <GoalCard key={goal.key} goal={goal as GoalRow} onEdit={goal.source === 'global' ? () => openEdit(goal.record as GlobalGoal) : undefined} onDelete={goal.source === 'global' ? () => void deleteGlobalGoal(goal.record as GlobalGoal) : undefined} onComplete={goal.source === 'global' ? () => void changeGlobalStatus(goal.record as GlobalGoal, goal.status === 'completed' ? 'active' : 'completed') : undefined} onOpenProject={goal.source === 'project' ? () => openProjectGoal(goal) : (projectId) => { if (projectId) onSelectProject(projectId, 'goals'); }} onSelectTask={onSelectTask} />)}</div> : <GoalEmpty title="No matching goals" detail="Adjust your filters or create a new global goal." action={<button className="tw-primary-button" onClick={openCreate}>＋ New global goal</button>}/>}
+          {loading ? <GoalEmpty title="Loading goals" detail="Collecting workspace and project outcomes..."/> : filtered.length ? <div className={view === 'grid' ? 'tw-goals-card-grid' : 'tw-goals-card-list'}>{filtered.map((goal) => <GoalCard key={goal.key} goal={goal} onEdit={goal.source === 'global' ? () => openEdit(goal.record) : undefined} onDelete={goal.source === 'global' ? () => void deleteGlobalGoal(goal.record) : undefined} onComplete={goal.source === 'global' ? () => void changeGlobalStatus(goal.record, goal.status === 'completed' ? 'active' : 'completed') : undefined} onOpenProject={goal.source === 'project' ? () => openProjectGoal(goal) : (projectId) => { if (projectId) onSelectProject(projectId, 'goals'); }} onSelectTask={onSelectTask} />)}</div> : <GoalEmpty title="No matching goals" detail="Adjust your filters or create a new global goal." action={<button className="tw-primary-button" onClick={openCreate}>＋ New global goal</button>}/>}
         </>
       )}
 

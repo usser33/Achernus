@@ -227,8 +227,11 @@ export function QuickLauncher(props: Props) {
       for (const file of app.vault.getMarkdownFiles()) {
         const cache = app.metadataCache.getFileCache(file);
         const tags = (cache?.tags ?? []).map((tag) => tag.tag);
-        const frontmatterTags = cache?.frontmatter?.tags;
-        const allTags = [...tags, ...(Array.isArray(frontmatterTags) ? frontmatterTags.map(String) : typeof frontmatterTags === "string" ? [frontmatterTags] : [])];
+        const frontmatterTags: unknown = cache?.frontmatter?.tags;
+        const normalizedFrontmatterTags = Array.isArray(frontmatterTags)
+          ? frontmatterTags.map((tag: unknown) => String(tag))
+          : typeof frontmatterTags === "string" ? [frontmatterTags] : [];
+        const allTags = [...tags, ...normalizedFrontmatterTags];
         for (const tag of Array.from(new Set(allTags))) {
           const s = score(tag);
           if (!q || s >= 0) add({ id: `tag:${tag}:${file.path}`, kind: "TAG", title: tag, subtitle: file.path, icon: "#", run: () => { void app.workspace.openLinkText(file.path, "", true); onClose(); } }, s);

@@ -237,7 +237,7 @@ export class WorkspaceDatabase extends Dexie {
       await transaction.table("taskSequences").put({ id: "tasks", prefix: "UVO", nextNumber: normalized.nextNumber });
 
       // Keep any pending task upserts aligned with their newly assigned permanent identifiers.
-      const syncTable = transaction.table("syncChanges");
+      const syncTable = transaction.table<SyncChange>("syncChanges");
       const pending = await syncTable.where("entityType").equals("task").toArray();
       const issueByTaskId = new Map(normalized.tasks.map((task) => [task.id, task.issueKey]));
       for (const change of pending) {

@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { App } from "obsidian";
+import { confirmWithModal } from "../platform/obsidian/NativeDialogs";
 import type { Project, ReviewCard, ReviewDeck, ReviewLog, ReviewMediaFile, ReviewRating, ReviewConfidence } from "../core/models/entities";
 import type { VaultNote } from "../domain/notes/VaultNotesService";
 import type { ReviewService } from "../domain/review/ReviewService";
@@ -14,6 +16,7 @@ import { buildReviewStatistics } from "../domain/review/review-statistics.mjs";
 type ReviewTab = "today" | "library" | "radar" | "insights";
 type AnkiImportPreview = Awaited<ReturnType<AnkiImportService["preview"]>>;
 interface Props {
+  app: App;
   service: ReviewService;
   ankiImportService: AnkiImportService;
   notes: VaultNote[];
@@ -28,7 +31,7 @@ const RATING_OPTIONS: Array<{ value: ReviewRating; label: string }> = [
   { value: "easy", label: "Easy" }
 ];
 
-export function ReviewView({ service, ankiImportService, notes, projects, onOpenNote }: Props) {
+export function ReviewView({ app, service, ankiImportService, notes, projects, onOpenNote }: Props) {
   const [cards, setCards] = useState<ReviewCard[]>([]);
   const [logs, setLogs] = useState<ReviewLog[]>([]);
   const [tab, setTab] = useState<ReviewTab>("today");
@@ -175,7 +178,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
 
   const bulkDeleteLibraryCards = async () => {
     if (!selectedLibraryCards.length) return;
-    if (!window.confirm("Delete " + selectedLibraryCards.length + " selected cards?")) return;
+    const confirmed = await confirmWithModal(app, { title: "Delete selected cards?", message: `Delete ${selectedLibraryCards.length} selected cards?`, confirmLabel: "Delete" });
+    if (!confirmed) return;
     try {
       await service.deleteCards(selectedLibraryCards);
       setSelectedLibraryCards([]);
@@ -195,7 +199,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   };
 
   const deleteAnkiDeck = async (deck: ReviewDeck) => {
-    if (!window.confirm(`Remove “${deck.name}” and its imported cards and media from Achernus?`)) return;
+    const confirmed = await confirmWithModal(app, { title: "Remove imported deck?", message: `Remove “${deck.name}” and its imported cards and media from Achernus?`, confirmLabel: "Remove" });
+    if (!confirmed) return;
     try {
       await ankiImportService.deleteDeck(deck.id);
       if (selectedLibraryDeck.startsWith(deck.id + "::")) setSelectedLibraryDeck("all");
@@ -382,7 +387,8 @@ export function ReviewView({ service, ankiImportService, notes, projects, onOpen
   };
 
   const deleteCard = async (card: ReviewCard) => {
-    if (!window.confirm(`Delete “${card.title}” and its review history?`)) return;
+    const confirmed = await confirmWithModal(app, { title: "Delete review card?", message: `Delete “${card.title}” and its review history?`, confirmLabel: "Delete" });
+    if (!confirmed) return;
     try { await service.deleteCard(card.id); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "The card could not be deleted."); }
   };

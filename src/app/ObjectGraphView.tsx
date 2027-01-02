@@ -222,7 +222,6 @@ export function ObjectGraphView({ service, vaultService, settings, onChangeSetti
   );
   const visibleNodes = neighborhoodProjection.nodes;
   const visibleEdges = neighborhoodProjection.edges;
-  const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
   const canFocusSelection = Boolean(selectedNodeId && candidateVisibleNodeIds.has(selectedNodeId));
   const isClusterLayout = settings.layoutMode === "cluster";
   const graphLayout = useMemo(

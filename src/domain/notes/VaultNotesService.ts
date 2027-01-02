@@ -140,7 +140,7 @@ export class VaultNotesService {
         unindexedFiles.push({ filePath: file.path, reason: "unreadable-frontmatter" });
         continue;
       }
-      const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined
+      const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter
         ?? parseNoteDocumentFrontmatter(raw) ?? undefined;
       if (typeof frontmatter?.[NOTE_ID_KEY] !== "string" || !String(frontmatter[NOTE_ID_KEY]).trim()) {
         unindexedFiles.push({ filePath: file.path, reason: "missing-note-id" });
@@ -356,7 +356,7 @@ export class VaultNotesService {
     if (this.disposed) return;
     const markdownFiles = this.app.vault.getMarkdownFiles();
     const notes = await Promise.all(markdownFiles.map(async (file) => {
-      const cached = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
+      const cached = this.app.metadataCache.getFileCache(file)?.frontmatter;
       let frontmatter = cached;
       let raw: string | null = null;
       if (typeof frontmatter?.[NOTE_ID_KEY] !== "string" && file.path.startsWith(`${ACHERNUS_NOTES_ROOT}/`)) {
@@ -388,7 +388,7 @@ export class VaultNotesService {
     if (!(file instanceof TFile)) { this.scheduleRefresh(); return; }
     const indexed = this.notes.find((note) => note.filePath === file.path);
     const isInNotesFolder = file.path.startsWith(`${ACHERNUS_NOTES_ROOT}/`);
-    const hasNoteId = (this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined)?.[NOTE_ID_KEY] !== undefined;
+    const hasNoteId = (this.app.metadataCache.getFileCache(file)?.frontmatter)?.[NOTE_ID_KEY] !== undefined;
     if (!isInNotesFolder && !hasNoteId && !indexed) return;
     if (file.extension.toLowerCase() !== "md") return;
     if (this.suppressedFileEvents.has(file.path)) { this.scheduleRefresh(); return; }
@@ -430,7 +430,7 @@ export class VaultNotesService {
   private async recordExternalNoteChange(file: TFile, action: "note.created" | "note.content-modified"): Promise<void> {
     try {
       const raw = await this.app.vault.cachedRead(file);
-      const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined
+      const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter
         ?? parseNoteDocumentFrontmatter(raw) ?? undefined;
       const id = frontmatter?.[NOTE_ID_KEY];
       if (typeof id !== "string" || !id.trim()) return;
@@ -464,7 +464,7 @@ export class VaultNotesService {
 
   private async findFileByNoteId(id: string): Promise<TFile | null> {
     for (const file of this.app.vault.getMarkdownFiles()) {
-      const cache = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
+      const cache = this.app.metadataCache.getFileCache(file)?.frontmatter;
       if (cache?.[NOTE_ID_KEY] === id) return file;
       if (file.path.startsWith(`${ACHERNUS_NOTES_ROOT}/`)) {
         const raw = await this.app.vault.cachedRead(file);
@@ -475,7 +475,7 @@ export class VaultNotesService {
   }
 
   private async readProjectIdFromFile(file: TFile): Promise<string | null> {
-    let frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
+    let frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
     if (typeof frontmatter?.[PROJECT_ID_KEY] !== "string") {
       frontmatter = parseNoteDocumentFrontmatter(await this.app.vault.cachedRead(file)) ?? frontmatter;
     }

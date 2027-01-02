@@ -322,7 +322,7 @@ export class DashboardService {
       const target = widgets.find((widget) => widget.id === targetWidgetId);
       if (!target || target.id === source.id) throw new Error("Choose a different column section for this widget.");
       if (target.type !== "columns-block") throw new Error("Widgets can only be moved into a column section.");
-      if (source.type === "columns-block" || !isWorkspaceWidgetAvailableForPage(source.type as DashboardWidgetType, dashboard.pageKind ?? "general")) {
+      if (source.type === "columns-block" || !isWorkspaceWidgetAvailableForPage(source.type, dashboard.pageKind ?? "general")) {
         throw new Error("This widget cannot be nested in the current workspace.");
       }
       const columns = normalizeWorkspaceColumns(target.configuration.columns);

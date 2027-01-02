@@ -4,7 +4,7 @@ import type {
 } from "../../core/models/entities";
 import type { EventBus } from "../../core/events/EventBus";
 import type { PersistenceAdapter } from "../../core/storage/PersistenceAdapter";
-import { readAnkiApkgFile } from "./anki-apkg-reader.mjs";
+import { readAnkiApkgFile, type ParsedAnkiCard } from "./anki-apkg-reader.mjs";
 import { extractAnkiPlainText } from "./anki-template-renderer.mjs";
 
 const MEDIA_ROOT = "Achernus/Review Media";
@@ -28,36 +28,6 @@ export interface ReviewMediaBackupDocument {
   dataBase64: string;
 }
 
-interface ParsedAnkiCard {
-  sourceNoteId: number;
-  sourceCardId: number;
-  sourceNoteGuid: string;
-  sourceModifiedAt: number;
-  noteTypeId: string;
-  noteTypeName: string;
-  noteTypeKind: "standard" | "cloze" | "image-occlusion" | "unknown";
-  cardOrdinal: number;
-  templateName: string;
-  cardFlag: number;
-  frontTemplate: string;
-  backTemplate: string;
-  css: string;
-  fields: Record<string, string>;
-  tags: string[];
-  deckId: string;
-  deckName: string;
-}
-
-interface ParsedAnkiPackage {
-  packageName: string;
-  packageFormat: 1 | 2 | 3;
-  rootDeckName: string;
-  decks: Array<{ id: string; name: string; description: string }>;
-  noteTypes: ReviewAnkiNoteType[];
-  cards: ParsedAnkiCard[];
-  media: Array<{ originalName: string; mimeType: string; data: Uint8Array; sizeBytes: number }>;
-  noteCount: number;
-}
 
 export class AnkiImportService {
   constructor(
@@ -70,7 +40,7 @@ export class AnkiImportService {
     packageName: string; packageFormat: number; rootDeckName: string;
     cards: number; notes: number; mediaFiles: number; mediaBytes: number; noteTypes: number; deckNames: string[];
   }> {
-    const parsed = await readAnkiApkgFile(file) as ParsedAnkiPackage;
+    const parsed = await readAnkiApkgFile(file);
     return {
       packageName: parsed.packageName,
       packageFormat: parsed.packageFormat,
@@ -85,8 +55,8 @@ export class AnkiImportService {
   }
 
   async importFile(file: File): Promise<AnkiImportSummary> {
-    const parsed = await readAnkiApkgFile(file) as ParsedAnkiPackage;
-    const fingerprint = await fingerprintFile(file);
+    const parsed = await readAnkiApkgFile(file);
+    const fingerprint = fingerprintFile(file);
     const deckId = stableDeckId(parsed.rootDeckName, parsed.noteTypes);
     const now = Date.now();
     const existingDeck = await this.persistence.getReviewDeck(deckId);
@@ -229,7 +199,11 @@ export class AnkiImportService {
       for (const path of newlyWrittenPaths) {
         const fileToRemove = this.app.vault.getAbstractFileByPath(path);
         if (fileToRemove instanceof TFile) {
-          try { await this.app.vault.delete(fileToRemove); } catch {}
+          try {
+            await this.app.fileManager.trashFile(fileToRemove);
+          } catch (cleanupError) {
+            console.warn("Achernus: could not roll back imported Anki media", path, cleanupError);
+          }
         }
       }
       throw error;
@@ -254,14 +228,20 @@ export class AnkiImportService {
       if (!record.vaultPath.startsWith(MEDIA_ROOT + "/" + deckId + "/")) continue;
       const file = this.app.vault.getAbstractFileByPath(record.vaultPath);
       if (file instanceof TFile) {
-        try { await this.app.vault.delete(file); } catch (error) {
+        try {
+          await this.app.fileManager.trashFile(file);
+        } catch (error) {
           console.warn("Achernus: could not remove an imported Anki media file", record.vaultPath, error);
         }
       }
     }
     const folder = this.app.vault.getAbstractFileByPath(MEDIA_ROOT + "/" + deckId);
     if (folder instanceof TFolder && folder.children.length === 0) {
-      try { await this.app.vault.delete(folder); } catch {}
+      try {
+        await this.app.fileManager.trashFile(folder);
+      } catch (error) {
+        console.warn("Achernus: could not remove the empty imported Anki media folder", folder.path, error);
+      }
     }
     this.events.emit({ type: "reviews.decks.deleted", deckId });
   }
